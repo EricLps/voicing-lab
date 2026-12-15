@@ -1,0 +1,958 @@
+package com.ericlopes.voicinglab.audio;
+
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.SourceDataLine;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Low-latency, zero-allocation software synthesizer with pre-allocated voice pool,
+ * lock-free MPSC event queue, clean musical timbres, and stereo Schroeder reverb.
+ */
+public final class StudioSynthEngine implements AudioEngine {
+
+    public static final int SAMPLE_RATE = 44_100;
+    public static final int CHANNELS = 2;
+    public static final int BLOCK_FRAMES = 256;
+    public static final int MAX_VOICES = 48;
+    public static final int DEFAULT_REVERB_PERCENT = 20;
+    public static final int MIN_REVERB_PERCENT = 0;
+    public static final int MAX_REVERB_PERCENT = 70;
+
+    private static final int QUEUE_CAPACITY = 256;
+    private static final int QUEUE_MASK = QUEUE_CAPACITY - 1;
+    private static final int BYTES_PER_FRAME = CHANNELS * 2;
+    private static final int LINE_BUFFER_BYTES = BLOCK_FRAMES * BYTES_PER_FRAME * 8;
+    private static final long THREAD_JOIN_TIMEOUT_MS = 1_500L;
+
+    private static final double INV_SAMPLE_RATE = 1.0 / SAMPLE_RATE;
+    private static final double TWO_PI = Math.PI * 2.0;
+    private static final double NYQUIST = SAMPLE_RATE * 0.5;
+    private static final double HARMONIC_GUARD_HZ = NYQUIST * 0.90;
+    private static final double PAD_DETUNE_UP = Math.pow(2.0, 4.0 / 1200.0);
+    private static final double PAD_DETUNE_DOWN = Math.pow(2.0, -4.0 / 1200.0);
+    private static final float DENORMAL_EPS = 1e-18f;
+    private static final float MASTER_GAIN = 0.62f;
+
+    private static final int EVENT_NOTE = 1;
+    private static final int EVENT_CLICK = 2;
+
+    private static final int[] SUCCESS_CHIME_MIDIS = {72, 79, 83, 86};
+    private static final float[] SUCCESS_CHIME_VELOCITIES = {0.46f, 0.44f, 0.42f, 0.48f};
+
+    private static final int[] COMB_LENGTHS_L = {1557, 1617, 1491, 1422};
+    private static final int[] COMB_LENGTHS_R = {1580, 1640, 1514, 1445};
+    private static final int[] ALLPASS_LENGTHS_L = {556, 441};
+    private static final int[] ALLPASS_LENGTHS_R = {579, 464};
+    private static final float COMB_FEEDBACK = 0.79f;
+    private static final float COMB_DAMP = 0.28f;
+    private static final float ALLPASS_FEEDBACK = 0.50f;
+    private static final float REVERB_WET_SCALE = 0.58f;
+
+    private static final float MAX_SAFE_LP_HZ = (float) (SAMPLE_RATE * 0.42);
+    private static final double ARPEGGIO_STEP_SEC = 0.028;
+    private static final double CHIME_STEP_SEC = 0.055;
+
+    private final NoteEvent[] eventQueue;
+    private final AtomicInteger writePos = new AtomicInteger(0);
+    private int readPos = 0;
+
+    private final SynthVoice[] voices;
+    private final StereoReverb reverb;
+    private final float[] mixL;
+    private final float[] mixR;
+    private final byte[] pcmBytes;
+
+    private volatile Timbre timbre = Timbre.PIANO;
+    private volatile int reverbPercent = DEFAULT_REVERB_PERCENT;
+    private volatile boolean running;
+    private volatile boolean closed;
+    private volatile boolean hardwareAvailable;
+
+    private Thread audioThread;
+    private SourceDataLine dataLine;
+
+    public StudioSynthEngine() {
+        this.eventQueue = new NoteEvent[QUEUE_CAPACITY];
+        for (int i = 0; i < QUEUE_CAPACITY; i++) {
+            this.eventQueue[i] = new NoteEvent(i);
+        }
+        this.voices = new SynthVoice[MAX_VOICES];
+        for (int i = 0; i < MAX_VOICES; i++) {
+            this.voices[i] = new SynthVoice();
+        }
+        this.reverb = new StereoReverb();
+        this.mixL = new float[BLOCK_FRAMES];
+        this.mixR = new float[BLOCK_FRAMES];
+        this.pcmBytes = new byte[BLOCK_FRAMES * BYTES_PER_FRAME];
+    }
+
+    @Override
+    public synchronized void start() {
+        if (closed || running) {
+            return;
+        }
+        AudioFormat format = new AudioFormat(SAMPLE_RATE, 16, CHANNELS, true, false);
+        SourceDataLine openedLine = null;
+        try {
+            openedLine = AudioSystem.getSourceDataLine(format);
+            openedLine.open(format, LINE_BUFFER_BYTES);
+            openedLine.start();
+        } catch (LineUnavailableException | SecurityException | IllegalArgumentException ex) {
+            if (openedLine != null) {
+                closeLineQuietly(openedLine);
+            }
+            hardwareAvailable = false;
+            return;
+        }
+
+        dataLine = openedLine;
+        hardwareAvailable = true;
+        running = true;
+
+        Thread thread = new Thread(this::audioLoop, "voicing-lab-audio");
+        thread.setDaemon(true);
+        thread.setPriority(Math.min(Thread.MAX_PRIORITY, Thread.NORM_PRIORITY + 2));
+        audioThread = thread;
+        thread.start();
+    }
+
+    @Override
+    public void playNote(int midi, double durationSec) {
+        if (closed) {
+            return;
+        }
+        enqueueNote(midi, durationSec, 0.72f, timbre, 0);
+    }
+
+    @Override
+    public void playChord(int[] midis, double durationSec, boolean arpeggio) {
+        if (closed || midis == null || midis.length == 0) {
+            return;
+        }
+        Timbre currentTimbre = timbre;
+        int noteCount = midis.length;
+        float velocity = chordVelocity(noteCount);
+        int stepSamples = arpeggio ? (int) (ARPEGGIO_STEP_SEC * SAMPLE_RATE) : 0;
+
+        int delayIndex = 0;
+        for (int midi : midis) {
+            if (midi >= 0 && midi <= 127) {
+                enqueueNote(midi, durationSec, velocity, currentTimbre, delayIndex * stepSamples);
+                delayIndex++;
+            }
+        }
+    }
+
+    @Override
+    public void playClick(boolean downbeat) {
+        if (closed) {
+            return;
+        }
+        enqueueClick(downbeat);
+    }
+
+    @Override
+    public void playSuccessChime() {
+        if (closed) {
+            return;
+        }
+        int stepSamples = (int) (CHIME_STEP_SEC * SAMPLE_RATE);
+        for (int i = 0; i < SUCCESS_CHIME_MIDIS.length; i++) {
+            enqueueNote(
+                    SUCCESS_CHIME_MIDIS[i],
+                    0.75,
+                    SUCCESS_CHIME_VELOCITIES[i],
+                    Timbre.RHODES,
+                    i * stepSamples
+            );
+        }
+    }
+
+    /**
+     * Enqueues a note immediately with zero delay for deterministic synthesis and tests.
+     */
+    public void enqueueNoteImmediate(int midi, double durationSec, float velocity, Timbre noteTimbre) {
+        if (closed) {
+            return;
+        }
+        enqueueNote(midi, durationSec, velocity, noteTimbre == null ? timbre : noteTimbre, 0);
+    }
+
+    @Override
+    public void setTimbre(Timbre timbre) {
+        if (timbre != null) {
+            this.timbre = timbre;
+        }
+    }
+
+    @Override
+    public Timbre getTimbre() {
+        return timbre;
+    }
+
+    @Override
+    public void setReverbPercent(int percent) {
+        this.reverbPercent = clampInt(percent, MIN_REVERB_PERCENT, MAX_REVERB_PERCENT);
+    }
+
+    @Override
+    public int getReverbPercent() {
+        return reverbPercent;
+    }
+
+    @Override
+    public boolean isHardwareAvailable() {
+        return hardwareAvailable;
+    }
+
+    /**
+     * Renders a stereo block of floating-point samples into the caller-provided buffers.
+     * Performs zero heap allocations. Must be called by a single consumer thread (either
+     * the internal audio thread or offline tests when {@link #start()} is not running).
+     */
+    public void renderBlock(float[] left, float[] right, int frames) {
+        if (left == null || right == null) {
+            throw new IllegalArgumentException("Output buffers must not be null");
+        }
+        if (frames < 0 || frames > left.length || frames > right.length) {
+            throw new IllegalArgumentException("Invalid frame count: " + frames);
+        }
+        if (frames == 0) {
+            return;
+        }
+
+        drainEvents();
+
+        for (int i = 0; i < frames; i++) {
+            left[i] = 0.0f;
+            right[i] = 0.0f;
+        }
+
+        for (int v = 0; v < MAX_VOICES; v++) {
+            SynthVoice voice = voices[v];
+            if (!voice.active) {
+                continue;
+            }
+            for (int i = 0; i < frames; i++) {
+                if (!voice.active) {
+                    break;
+                }
+                if (voice.delaySamples > 0) {
+                    voice.delaySamples--;
+                    continue;
+                }
+                float sample = voice.nextSample();
+                left[i] += sample * voice.gainL;
+                right[i] += sample * voice.gainR;
+            }
+        }
+
+        float wet = (reverbPercent / 100.0f) * REVERB_WET_SCALE;
+        for (int i = 0; i < frames; i++) {
+            float dryL = sanitizeFinite(left[i]);
+            float dryR = sanitizeFinite(right[i]);
+
+            float outL;
+            float outR;
+            if (wet > 0.0f) {
+                reverb.process(dryL, dryR);
+                outL = dryL + reverb.outL * wet;
+                outR = dryR + reverb.outR * wet;
+            } else {
+                outL = dryL;
+                outR = dryR;
+            }
+
+            left[i] = softLimit(outL * MASTER_GAIN);
+            right[i] = softLimit(outR * MASTER_GAIN);
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        running = false;
+        hardwareAvailable = false;
+
+        SourceDataLine lineToClose = dataLine;
+        dataLine = null;
+        if (lineToClose != null) {
+            try {
+                lineToClose.stop();
+                lineToClose.flush();
+            } catch (RuntimeException ignored) {
+                // Ignore line stop failure during shutdown.
+            }
+        }
+
+        Thread threadToJoin = audioThread;
+        audioThread = null;
+        if (threadToJoin != null && threadToJoin != Thread.currentThread()) {
+            threadToJoin.interrupt();
+            try {
+                threadToJoin.join(THREAD_JOIN_TIMEOUT_MS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        if (lineToClose != null) {
+            closeLineQuietly(lineToClose);
+        }
+    }
+
+    private void audioLoop() {
+        while (running) {
+            SourceDataLine line = dataLine;
+            if (line == null || !line.isOpen()) {
+                break;
+            }
+            renderBlock(mixL, mixR, BLOCK_FRAMES);
+            encodePcm16StereoLE(mixL, mixR, pcmBytes, BLOCK_FRAMES);
+            try {
+                int written = line.write(pcmBytes, 0, pcmBytes.length);
+                if (written < 0) {
+                    break;
+                }
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                break;
+            }
+        }
+        hardwareAvailable = false;
+    }
+
+    private static void encodePcm16StereoLE(float[] left, float[] right, byte[] out, int frames) {
+        int byteIdx = 0;
+        for (int i = 0; i < frames; i++) {
+            int sL = floatToPcm16(left[i]);
+            out[byteIdx++] = (byte) (sL & 0xFF);
+            out[byteIdx++] = (byte) ((sL >>> 8) & 0xFF);
+
+            int sR = floatToPcm16(right[i]);
+            out[byteIdx++] = (byte) (sR & 0xFF);
+            out[byteIdx++] = (byte) ((sR >>> 8) & 0xFF);
+        }
+    }
+
+    private static int floatToPcm16(float sample) {
+        float clamped = sample;
+        if (clamped > 1.0f) {
+            clamped = 1.0f;
+        } else if (clamped < -1.0f) {
+            clamped = -1.0f;
+        }
+        return (int) Math.round(clamped * 32767.0);
+    }
+
+    private void enqueueNote(int midi, double durationSec, float velocity, Timbre noteTimbre, int delaySamples) {
+        int clampedMidi = clampInt(midi, 12, 108);
+        double clampedDur = clampDouble(durationSec, 0.03, 10.0);
+        float clampedVel = clampFloat(velocity, 0.02f, 1.0f);
+        int clampedDelay = Math.max(0, delaySamples);
+        int durSamples = Math.max(1, (int) Math.round(clampedDur * SAMPLE_RATE));
+
+        NoteEvent slot = claimWriteSlot();
+        if (slot == null) {
+            return;
+        }
+        slot.type = EVENT_NOTE;
+        slot.midi = clampedMidi;
+        slot.durationSamples = durSamples;
+        slot.velocity = clampedVel;
+        slot.timbre = noteTimbre == null ? Timbre.PIANO : noteTimbre;
+        slot.delaySamples = clampedDelay;
+        slot.downbeat = false;
+        slot.sequence.set(slot.claimedPos + 1);
+    }
+
+    private void enqueueClick(boolean downbeat) {
+        NoteEvent slot = claimWriteSlot();
+        if (slot == null) {
+            return;
+        }
+        slot.type = EVENT_CLICK;
+        slot.midi = 0;
+        slot.durationSamples = downbeat ? (int) (0.045 * SAMPLE_RATE) : (int) (0.036 * SAMPLE_RATE);
+        slot.velocity = downbeat ? 0.42f : 0.28f;
+        slot.timbre = Timbre.PIANO;
+        slot.delaySamples = 0;
+        slot.downbeat = downbeat;
+        slot.sequence.set(slot.claimedPos + 1);
+    }
+
+    private NoteEvent claimWriteSlot() {
+        while (true) {
+            int pos = writePos.get();
+            NoteEvent slot = eventQueue[pos & QUEUE_MASK];
+            int seq = slot.sequence.get();
+            int diff = seq - pos;
+            if (diff == 0) {
+                if (writePos.compareAndSet(pos, pos + 1)) {
+                    slot.claimedPos = pos;
+                    return slot;
+                }
+            } else if (diff < 0) {
+                // Queue is full; drop event rather than blocking or allocating.
+                return null;
+            }
+            // Another producer claimed pos; retry.
+        }
+    }
+
+    private void drainEvents() {
+        while (true) {
+            NoteEvent slot = eventQueue[readPos & QUEUE_MASK];
+            int seq = slot.sequence.get();
+            int diff = seq - (readPos + 1);
+            if (diff != 0) {
+                break;
+            }
+            SynthVoice voice = allocateVoice();
+            if (slot.type == EVENT_CLICK) {
+                voice.triggerClick(slot.downbeat, slot.velocity, slot.durationSamples);
+            } else {
+                voice.triggerNote(slot.midi, slot.durationSamples, slot.velocity, slot.timbre, slot.delaySamples);
+            }
+            slot.sequence.set(readPos + QUEUE_CAPACITY);
+            readPos++;
+        }
+    }
+
+    private SynthVoice allocateVoice() {
+        for (int i = 0; i < MAX_VOICES; i++) {
+            SynthVoice candidate = voices[i];
+            if (!candidate.active) {
+                return candidate;
+            }
+        }
+
+        // Pool full: steal quietest/oldest sounding voice (protect pending delayed notes when possible).
+        int bestIndex = 0;
+        float bestScore = Float.POSITIVE_INFINITY;
+        boolean foundSounding = false;
+
+        for (int i = 0; i < MAX_VOICES; i++) {
+            SynthVoice v = voices[i];
+            boolean sounding = v.delaySamples == 0;
+            if (sounding && !foundSounding) {
+                foundSounding = true;
+                bestIndex = i;
+                bestScore = v.stealScore();
+            } else if (sounding == foundSounding) {
+                float score = v.stealScore();
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestIndex = i;
+                }
+            }
+        }
+        return voices[bestIndex];
+    }
+
+    private static float chordVelocity(int noteCount) {
+        if (noteCount <= 1) {
+            return 0.72f;
+        }
+        float scaled = 0.72f / (float) Math.sqrt(noteCount * 0.62);
+        return clampFloat(scaled, 0.34f, 0.66f);
+    }
+
+    private static double midiToFrequency(int midi) {
+        return 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
+    }
+
+    private static float softLimit(float x) {
+        float clean = sanitizeFinite(x);
+        float limited = (float) Math.tanh(clean);
+        if (limited > 1.0f) {
+            return 1.0f;
+        }
+        if (limited < -1.0f) {
+            return -1.0f;
+        }
+        return flushDenormal(limited);
+    }
+
+    private static float sanitizeFinite(float x) {
+        if (Float.isNaN(x) || Float.isInfinite(x)) {
+            return 0.0f;
+        }
+        return flushDenormal(x);
+    }
+
+    private static float flushDenormal(float x) {
+        return Math.abs(x) < DENORMAL_EPS ? 0.0f : x;
+    }
+
+    private static float lowpassAlpha(float cutoffHz) {
+        float clamped = clampFloat(cutoffHz, 60.0f, MAX_SAFE_LP_HZ);
+        return 1.0f - (float) Math.exp(-TWO_PI * clamped * INV_SAMPLE_RATE);
+    }
+
+    private static void closeLineQuietly(SourceDataLine line) {
+        try {
+            line.close();
+        } catch (RuntimeException ignored) {
+            // Ignore shutdown errors.
+        }
+    }
+
+    private static int clampInt(int value, int min, int max) {
+        if (value < min) {
+            return min;
+        }
+        return Math.min(value, max);
+    }
+
+    private static float clampFloat(float value, float min, float max) {
+        if (value < min) {
+            return min;
+        }
+        return Math.min(value, max);
+    }
+
+    private static double clampDouble(double value, double min, double max) {
+        if (value < min) {
+            return min;
+        }
+        return Math.min(value, max);
+    }
+
+    private static float triangle(double phase) {
+        double p = phase - Math.floor(phase);
+        if (p < 0.25) {
+            return (float) (4.0 * p);
+        }
+        if (p < 0.75) {
+            return (float) (2.0 - 4.0 * p);
+        }
+        return (float) (4.0 * p - 4.0);
+    }
+
+    private static final class NoteEvent {
+        final AtomicInteger sequence;
+        int claimedPos;
+        int type;
+        int midi;
+        int durationSamples;
+        float velocity;
+        Timbre timbre = Timbre.PIANO;
+        int delaySamples;
+        boolean downbeat;
+
+        NoteEvent(int initialSequence) {
+            this.sequence = new AtomicInteger(initialSequence);
+        }
+    }
+
+    private static final class SynthVoice {
+        boolean active;
+        boolean isClick;
+        Timbre timbre = Timbre.PIANO;
+
+        int delaySamples;
+        int elapsedSamples;
+        int durationSamples;
+        int ageSamples;
+
+        double baseFreq;
+        double phase;
+        double phaseInc;
+        double phaseUp;
+        double phaseUpInc;
+        double phaseDown;
+        double phaseDownInc;
+
+        float velocity;
+        float gainL;
+        float gainR;
+
+        float attackInc;
+        float env;
+        float fastEnv;
+        float fastDecayMul;
+        float slowEnv;
+        float slowDecayMul;
+        float releaseMul;
+        boolean releasing;
+
+        float harm2Env;
+        float harm2DecayMul;
+        float harm3Env;
+        float harm3DecayMul;
+        float thumpEnv;
+        float thumpDecayMul;
+        float fmIndex;
+        float fmDecayMul;
+
+        float harm2Guard;
+        float harm3Guard;
+        float thumpGuard;
+
+        float lpState;
+        float lpAlpha;
+        float lpAlphaTarget;
+        float lpAlphaStep;
+
+        float clickStartFreq;
+        float clickEndFreq;
+        float clickDecayMul;
+        float clickEnv;
+
+        void triggerNote(int midi, int durSamples, float vel, Timbre noteTimbre, int delay) {
+            this.active = true;
+            this.isClick = false;
+            this.timbre = noteTimbre;
+            this.delaySamples = delay;
+            this.elapsedSamples = 0;
+            this.durationSamples = durSamples;
+            this.ageSamples = 0;
+            this.releasing = false;
+
+            this.baseFreq = midiToFrequency(midi);
+            this.phase = 0.0;
+            this.phaseInc = baseFreq * INV_SAMPLE_RATE;
+            this.phaseUp = 0.0;
+            this.phaseUpInc = (baseFreq * PAD_DETUNE_UP) * INV_SAMPLE_RATE;
+            this.phaseDown = 0.0;
+            this.phaseDownInc = (baseFreq * PAD_DETUNE_DOWN) * INV_SAMPLE_RATE;
+
+            this.velocity = vel;
+            float pan = clampFloat((midi - 60) / 48.0f, -0.40f, 0.40f);
+            this.gainL = (float) Math.sqrt(0.5f * (1.0f - pan));
+            this.gainR = (float) Math.sqrt(0.5f * (1.0f + pan));
+
+            this.harm2Guard = (baseFreq * 2.0 < HARMONIC_GUARD_HZ) ? 1.0f : 0.0f;
+            this.harm3Guard = (baseFreq * 3.0 < HARMONIC_GUARD_HZ) ? 1.0f : 0.0f;
+            this.thumpGuard = (baseFreq * 2.0 < HARMONIC_GUARD_HZ) ? 1.0f : 0.0f;
+
+            this.env = 0.0f;
+            this.fastEnv = 1.0f;
+            this.slowEnv = 1.0f;
+            this.harm2Env = 1.0f;
+            this.harm3Env = 1.0f;
+            this.thumpEnv = 1.0f;
+            this.lpState = 0.0f;
+            this.fmIndex = 0.0f;
+            this.fmDecayMul = 1.0f;
+
+            float pitchDecayScale = clampFloat((float) (1.28 - (midi - 36) * 0.011), 0.48f, 1.35f);
+
+            switch (noteTimbre) {
+                case PIANO -> {
+                    this.attackInc = 1.0f / (float) (0.0025 * SAMPLE_RATE);
+                    this.fastDecayMul = expCoeff(0.16 * pitchDecayScale);
+                    this.slowDecayMul = expCoeff(2.15 * pitchDecayScale);
+                    this.releaseMul = expCoeff(0.055);
+                    this.harm2DecayMul = expCoeff(0.48 * pitchDecayScale);
+                    this.harm3DecayMul = expCoeff(0.24 * pitchDecayScale);
+                    this.thumpDecayMul = expCoeff(0.006);
+                    float startCut = 2100.0f + 4100.0f * vel;
+                    float endCut = 680.0f + 500.0f * pitchDecayScale;
+                    this.lpAlpha = lowpassAlpha(startCut);
+                    this.lpAlphaTarget = lowpassAlpha(endCut);
+                    this.lpAlphaStep = 0.00018f;
+                }
+                case RHODES -> {
+                    this.attackInc = 1.0f / (float) (0.004 * SAMPLE_RATE);
+                    this.fastDecayMul = expCoeff(0.28 * pitchDecayScale);
+                    this.slowDecayMul = expCoeff(2.60 * pitchDecayScale);
+                    this.releaseMul = expCoeff(0.065);
+                    this.harm2DecayMul = expCoeff(0.85 * pitchDecayScale);
+                    this.harm3DecayMul = expCoeff(0.20 * pitchDecayScale);
+                    this.thumpDecayMul = expCoeff(0.005);
+                    this.fmIndex = 0.52f * vel;
+                    this.fmDecayMul = expCoeff(0.075);
+                    this.lpAlpha = lowpassAlpha(3600.0f);
+                    this.lpAlphaTarget = lowpassAlpha(2100.0f);
+                    this.lpAlphaStep = 0.00009f;
+                }
+                case FELT -> {
+                    this.attackInc = 1.0f / (float) (0.018 * SAMPLE_RATE);
+                    this.fastDecayMul = expCoeff(0.32 * pitchDecayScale);
+                    this.slowDecayMul = expCoeff(2.10 * pitchDecayScale);
+                    this.releaseMul = expCoeff(0.085);
+                    this.harm2DecayMul = expCoeff(0.60 * pitchDecayScale);
+                    this.harm3DecayMul = expCoeff(0.20 * pitchDecayScale);
+                    this.thumpDecayMul = expCoeff(0.006);
+                    this.lpAlpha = lowpassAlpha(1280.0f + 320.0f * vel);
+                    this.lpAlphaTarget = lowpassAlpha(620.0f);
+                    this.lpAlphaStep = 0.00012f;
+                }
+                case PAD -> {
+                    this.attackInc = 1.0f / (float) (0.220 * SAMPLE_RATE);
+                    this.fastDecayMul = expCoeff(1.80);
+                    this.slowDecayMul = expCoeff(4.20);
+                    this.releaseMul = expCoeff(0.220);
+                    this.harm2DecayMul = expCoeff(2.0);
+                    this.harm3DecayMul = expCoeff(1.5);
+                    this.thumpDecayMul = expCoeff(0.01);
+                    this.lpAlpha = lowpassAlpha(440.0f);
+                    this.lpAlphaTarget = lowpassAlpha(2200.0f);
+                    this.lpAlphaStep = 0.000055f;
+                }
+            }
+        }
+
+        void triggerClick(boolean downbeat, float vel, int durSamples) {
+            this.active = true;
+            this.isClick = true;
+            this.delaySamples = 0;
+            this.elapsedSamples = 0;
+            this.durationSamples = durSamples;
+            this.ageSamples = 0;
+            this.releasing = false;
+
+            this.phase = 0.0;
+            this.velocity = vel;
+            this.gainL = 0.7071f;
+            this.gainR = 0.7071f;
+
+            this.clickStartFreq = downbeat ? 1320.0f : 960.0f;
+            this.clickEndFreq = downbeat ? 880.0f : 660.0f;
+            this.clickDecayMul = expCoeff(downbeat ? 0.012 : 0.009);
+            this.clickEnv = 1.0f;
+            this.env = 1.0f;
+        }
+
+        float stealScore() {
+            float effective = releasing ? env * 0.25f : env;
+            return effective - (ageSamples * 1.0e-7f);
+        }
+
+        float nextSample() {
+            ageSamples++;
+            if (isClick) {
+                return nextClickSample();
+            }
+
+            elapsedSamples++;
+            if (!releasing && elapsedSamples >= durationSamples) {
+                releasing = true;
+            }
+
+            float raw;
+            switch (timbre) {
+                case PIANO -> raw = synthesizePiano();
+                case RHODES -> raw = synthesizeRhodes();
+                case FELT -> raw = synthesizeFelt();
+                case PAD -> raw = synthesizePad();
+                default -> raw = synthesizePiano();
+            }
+
+            // Dynamic 1-pole lowpass filter per voice.
+            lpAlpha += (lpAlphaTarget - lpAlpha) * lpAlphaStep;
+            lpState = flushDenormal(lpState + lpAlpha * (raw - lpState));
+
+            float stageEnv;
+            if (!releasing) {
+                if (env < 1.0f) {
+                    env += attackInc;
+                    if (env > 1.0f) {
+                        env = 1.0f;
+                    }
+                }
+                fastEnv = flushDenormal(fastEnv * fastDecayMul);
+                slowEnv = flushDenormal(slowEnv * slowDecayMul);
+                stageEnv = (timbre == Timbre.PAD)
+                        ? env * slowEnv
+                        : env * (0.40f * fastEnv + 0.60f * slowEnv);
+            } else {
+                env = flushDenormal(env * releaseMul);
+                fastEnv = flushDenormal(fastEnv * releaseMul);
+                slowEnv = flushDenormal(slowEnv * releaseMul);
+                stageEnv = (timbre == Timbre.PAD)
+                        ? env * slowEnv
+                        : env * (0.40f * fastEnv + 0.60f * slowEnv);
+            }
+
+            if ((releasing || slowEnv < 1.0e-4f) && stageEnv < 1.0e-4f) {
+                active = false;
+                return 0.0f;
+            }
+
+            return lpState * stageEnv * velocity;
+        }
+
+        private float synthesizePiano() {
+            double p = advancePhase();
+            float s1 = (float) Math.sin(TWO_PI * p);
+            float tri = triangle(p);
+            float s2 = harm2Guard * (float) Math.sin(TWO_PI * p * 2.0) * harm2Env;
+            float s3 = harm3Guard * (float) Math.sin(TWO_PI * p * 3.0) * harm3Env;
+            float thump = thumpGuard * (float) Math.sin(TWO_PI * p * 2.0) * thumpEnv;
+
+            harm2Env = flushDenormal(harm2Env * harm2DecayMul);
+            harm3Env = flushDenormal(harm3Env * harm3DecayMul);
+            thumpEnv = flushDenormal(thumpEnv * thumpDecayMul);
+
+            return (0.64f * s1 + 0.16f * tri + 0.19f * s2 + 0.08f * s3 + 0.10f * thump);
+        }
+
+        private float synthesizeRhodes() {
+            double p = advancePhase();
+            float mod = harm3Guard * (float) Math.sin(TWO_PI * p * 3.0) * fmIndex;
+            float carrier = (float) Math.sin(TWO_PI * p + mod);
+            float s2 = harm2Guard * (float) Math.sin(TWO_PI * p * 2.0) * harm2Env;
+
+            fmIndex = flushDenormal(fmIndex * fmDecayMul);
+            harm2Env = flushDenormal(harm2Env * harm2DecayMul);
+
+            return 0.78f * carrier + 0.11f * s2;
+        }
+
+        private float synthesizeFelt() {
+            double p = advancePhase();
+            float s1 = (float) Math.sin(TWO_PI * p);
+            float s2 = harm2Guard * (float) Math.sin(TWO_PI * p * 2.0) * harm2Env;
+
+            harm2Env = flushDenormal(harm2Env * harm2DecayMul);
+            return 0.80f * s1 + 0.08f * s2;
+        }
+
+        private float synthesizePad() {
+            double p = advancePhase();
+            phaseUp += phaseUpInc;
+            if (phaseUp >= 1.0) {
+                phaseUp -= 1.0;
+            }
+            phaseDown += phaseDownInc;
+            if (phaseDown >= 1.0) {
+                phaseDown -= 1.0;
+            }
+
+            float center = triangle(p);
+            float up = (float) Math.sin(TWO_PI * phaseUp);
+            float down = (float) Math.sin(TWO_PI * phaseDown);
+            return 0.34f * center + 0.33f * up + 0.33f * down;
+        }
+
+        private float nextClickSample() {
+            elapsedSamples++;
+            float progress = Math.min(1.0f, elapsedSamples / (float) (0.012 * SAMPLE_RATE));
+            float freq = clickStartFreq + (clickEndFreq - clickStartFreq) * progress;
+            phase += freq * INV_SAMPLE_RATE;
+            if (phase >= 1.0) {
+                phase -= 1.0;
+            }
+            float sample = (float) Math.sin(TWO_PI * phase) * clickEnv * velocity;
+            clickEnv = flushDenormal(clickEnv * clickDecayMul);
+            env = clickEnv;
+            if (elapsedSamples >= durationSamples || clickEnv < 1.0e-4f) {
+                active = false;
+            }
+            return sample;
+        }
+
+        private double advancePhase() {
+            double current = phase;
+            phase += phaseInc;
+            if (phase >= 1.0) {
+                phase -= 1.0;
+            }
+            return current;
+        }
+
+        private static float expCoeff(double tauSeconds) {
+            return (float) Math.exp(-1.0 / (tauSeconds * SAMPLE_RATE));
+        }
+    }
+
+    private static final class StereoReverb {
+        private final CombFilter[] combsL;
+        private final CombFilter[] combsR;
+        private final AllpassFilter[] allpassL;
+        private final AllpassFilter[] allpassR;
+
+        float outL;
+        float outR;
+
+        StereoReverb() {
+            this.combsL = new CombFilter[COMB_LENGTHS_L.length];
+            this.combsR = new CombFilter[COMB_LENGTHS_R.length];
+            for (int i = 0; i < COMB_LENGTHS_L.length; i++) {
+                combsL[i] = new CombFilter(COMB_LENGTHS_L[i], COMB_FEEDBACK, COMB_DAMP);
+                combsR[i] = new CombFilter(COMB_LENGTHS_R[i], COMB_FEEDBACK, COMB_DAMP);
+            }
+            this.allpassL = new AllpassFilter[ALLPASS_LENGTHS_L.length];
+            this.allpassR = new AllpassFilter[ALLPASS_LENGTHS_R.length];
+            for (int i = 0; i < ALLPASS_LENGTHS_L.length; i++) {
+                allpassL[i] = new AllpassFilter(ALLPASS_LENGTHS_L[i], ALLPASS_FEEDBACK);
+                allpassR[i] = new AllpassFilter(ALLPASS_LENGTHS_R[i], ALLPASS_FEEDBACK);
+            }
+        }
+
+        void process(float inL, float inR) {
+            float mono = (inL + inR) * 0.25f;
+            float sumL = 0.0f;
+            float sumR = 0.0f;
+
+            for (int i = 0; i < combsL.length; i++) {
+                sumL += combsL[i].process(mono);
+                sumR += combsR[i].process(mono);
+            }
+            for (int i = 0; i < allpassL.length; i++) {
+                sumL = allpassL[i].process(sumL);
+                sumR = allpassR[i].process(sumR);
+            }
+
+            this.outL = flushDenormal(sumL);
+            this.outR = flushDenormal(sumR);
+        }
+    }
+
+    private static final class CombFilter {
+        private final float[] buffer;
+        private final float feedback;
+        private final float damp;
+        private final float oneMinusDamp;
+        private int index;
+        private float filterStore;
+
+        CombFilter(int size, float feedback, float damp) {
+            this.buffer = new float[size];
+            this.feedback = feedback;
+            this.damp = damp;
+            this.oneMinusDamp = 1.0f - damp;
+        }
+
+        float process(float input) {
+            float output = buffer[index];
+            filterStore = flushDenormal(output * oneMinusDamp + filterStore * damp);
+            buffer[index] = flushDenormal(input + filterStore * feedback);
+            index++;
+            if (index >= buffer.length) {
+                index = 0;
+            }
+            return output;
+        }
+    }
+
+    private static final class AllpassFilter {
+        private final float[] buffer;
+        private final float feedback;
+        private int index;
+
+        AllpassFilter(int size, float feedback) {
+            this.buffer = new float[size];
+            this.feedback = feedback;
+        }
+
+        float process(float input) {
+            float buffered = buffer[index];
+            float vn = flushDenormal(input + buffered * feedback);
+            buffer[index] = vn;
+            float output = flushDenormal(buffered - vn * feedback);
+            index++;
+            if (index >= buffer.length) {
+                index = 0;
+            }
+            return output;
+        }
+    }
+}
