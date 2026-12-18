@@ -8,11 +8,23 @@ import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.ChordQuality;
 import com.ericlopes.voicinglab.theory.ChordTone;
 import com.ericlopes.voicinglab.theory.Hand;
+import com.ericlopes.voicinglab.theory.ModeId;
 import com.ericlopes.voicinglab.theory.NoteName;
 import com.ericlopes.voicinglab.theory.VoicingEngine;
 import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.MainFrame;
+import com.ericlopes.voicinglab.ui.PianoDockPanel;
 import com.ericlopes.voicinglab.ui.StudioTheme;
+import com.ericlopes.voicinglab.ui.views.ArpeggioPanel;
+import com.ericlopes.voicinglab.ui.views.EarPanel;
+import com.ericlopes.voicinglab.ui.views.GridPanel;
+import com.ericlopes.voicinglab.ui.views.InputPanel;
+import com.ericlopes.voicinglab.ui.views.JamPanel;
+import com.ericlopes.voicinglab.ui.views.LessonsPanel;
+import com.ericlopes.voicinglab.ui.views.MetronomePanel;
+import com.ericlopes.voicinglab.ui.views.ReharmPanel;
+import com.ericlopes.voicinglab.ui.views.VoiceLeadingPanel;
+import com.ericlopes.voicinglab.ui.views.WorkoutPanel;
 
 import javax.swing.SwingUtilities;
 import java.io.IOException;
@@ -50,8 +62,35 @@ public final class VoicingLabApp {
             AppController controller = new AppController();
             Runtime.getRuntime().addShutdownHook(new Thread(controller::close, "voicing-lab-shutdown"));
             MainFrame frame = new MainFrame(controller);
+            registerAllViews(frame, controller);
+            frame.selectMode(ModeId.LESSONS);
             frame.setVisible(true);
         });
+    }
+
+    private static void registerAllViews(MainFrame frame, AppController controller) {
+        PianoDockPanel dock = frame.getPianoDock();
+        ArpeggioPanel arpeggioPanel = new ArpeggioPanel(controller, dock);
+        java.util.function.Consumer<ModeId> navigate = target -> {
+            if (target == ModeId.ARPEGGIO) {
+                arpeggioPanel.loadCustomSource();
+            }
+            frame.selectMode(target);
+        };
+
+        frame.registerView(ModeId.LESSONS, new LessonsPanel(controller, dock, frame::selectMode));
+        frame.registerView(ModeId.GRID, new GridPanel(controller, dock, navigate));
+        frame.registerView(ModeId.METRONOME, new MetronomePanel(controller, dock));
+        frame.registerView(ModeId.INPUT, new InputPanel(controller, dock, (rootOffset, quality) -> {
+            arpeggioPanel.loadSingleChord(rootOffset, quality);
+            frame.selectMode(ModeId.ARPEGGIO);
+        }));
+        frame.registerView(ModeId.EAR, new EarPanel(controller, dock));
+        frame.registerView(ModeId.ARPEGGIO, arpeggioPanel);
+        frame.registerView(ModeId.VOICE_LEADING, new VoiceLeadingPanel(controller, dock));
+        frame.registerView(ModeId.REHARM, new ReharmPanel(controller, dock, navigate));
+        frame.registerView(ModeId.JAM, new JamPanel(controller, dock));
+        frame.registerView(ModeId.WORKOUT, new WorkoutPanel(controller, dock));
     }
 
     private static int runSelfTest() {

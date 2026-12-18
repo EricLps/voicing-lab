@@ -233,8 +233,21 @@ public final class MainFrame extends JFrame {
         pianoDock.setShowNotes(controller.isShowPianoNotes());
         pianoDock.setShowQwerty(controller.isShowPianoQwerty());
         pianoDock.setCallbacks(
-                midi -> controller.playNote(midi, 1.3),
-                null,
+                midi -> {
+                    pianoDock.setPressedKey(midi, true);
+                    controller.playNote(midi, 1.1);
+                    ModeView active = views.get(controller.getCurrentMode());
+                    if (active != null) {
+                        active.onMidiNoteOn(midi, 100);
+                    }
+                },
+                midi -> {
+                    pianoDock.setPressedKey(midi, false);
+                    ModeView active = views.get(controller.getCurrentMode());
+                    if (active != null) {
+                        active.onMidiNoteOff(midi);
+                    }
+                },
                 controller::setShowPianoNotes,
                 controller::setShowPianoQwerty
         );
