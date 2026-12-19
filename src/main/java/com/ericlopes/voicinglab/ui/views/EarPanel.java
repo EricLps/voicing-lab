@@ -27,6 +27,10 @@ import javax.swing.JProgressBar;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -57,6 +61,7 @@ public final class EarPanel extends JPanel implements ModeView {
 
     private static final int SESSION_GOAL = 8;
     private static final int SLOW_ARP_STEP_MS = 380;
+    private static final int MAX_ANSWER_LENGTH = 32;
 
     private static final String MODE_NOTES = "notes";
     private static final String MODE_BASIC = "basic";
@@ -294,6 +299,9 @@ public final class EarPanel extends JPanel implements ModeView {
         fieldRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
 
         answerField = new JTextField();
+        if (answerField.getDocument() instanceof AbstractDocument doc) {
+            doc.setDocumentFilter(new AnswerLengthFilter(MAX_ANSWER_LENGTH));
+        }
         answerField.setFont(StudioTheme.FONT_MONO_BOLD);
         answerField.setBackground(StudioTheme.CARD);
         answerField.setForeground(StudioTheme.FG);
@@ -440,6 +448,41 @@ public final class EarPanel extends JPanel implements ModeView {
         challenge = CurriculumCatalog.generateEarChallenge(
                 contentMode, controller.getKeyPc(), controller.getAccidentalMode(), controller.getNotationStyle(), rng
         );
+    }
+
+    private static final class AnswerLengthFilter extends DocumentFilter {
+        private final int maxLength;
+
+        private AnswerLengthFilter(int maxLength) {
+            this.maxLength = maxLength;
+        }
+
+        @Override
+        public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
+                throws BadLocationException {
+            if (string == null) {
+                return;
+            }
+            int remaining = maxLength - fb.getDocument().getLength();
+            if (remaining <= 0) {
+                return;
+            }
+            super.insertString(fb, offset, string.length() > remaining ? string.substring(0, remaining) : string, attr);
+        }
+
+        @Override
+        public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                throws BadLocationException {
+            if (text == null) {
+                super.replace(fb, offset, length, null, attrs);
+                return;
+            }
+            int remaining = maxLength - (fb.getDocument().getLength() - length);
+            if (remaining <= 0) {
+                return;
+            }
+            super.replace(fb, offset, length, text.length() > remaining ? text.substring(0, remaining) : text, attrs);
+        }
     }
 
     @Override

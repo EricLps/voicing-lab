@@ -315,12 +315,19 @@ public class AppState {
         if (raw.indexOf('\0') >= 0 || raw.length() > MAX_SOUNDFONT_PATH_LENGTH) {
             return "";
         }
+        if (raw.startsWith("\\\\") || raw.startsWith("//")) {
+            return "";
+        }
         for (int i = 0; i < raw.length(); i++) {
             if (Character.isISOControl(raw.charAt(i))) {
                 return "";
             }
         }
-        return raw.trim();
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("\\\\") || trimmed.startsWith("//")) {
+            return "";
+        }
+        return trimmed;
     }
 
     private static List<String> sanitizeStringList(List<String> raw, int maxItems, int maxItemLen) {

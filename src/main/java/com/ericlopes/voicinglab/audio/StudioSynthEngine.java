@@ -33,7 +33,22 @@ public final class StudioSynthEngine implements AudioEngine {
     private static final double PAD_DETUNE_UP = Math.pow(2.0, 4.0 / 1200.0);
     private static final double PAD_DETUNE_DOWN = Math.pow(2.0, -4.0 / 1200.0);
     private static final float DENORMAL_EPS = 1e-18f;
+    private static final float IDLE_ENERGY_EPS = 1e-6f;
+    private static final int REVERB_IDLE_THRESHOLD_SAMPLES = SAMPLE_RATE * 2;
     private static final float MASTER_GAIN = 0.62f;
+
+    private static final double[] MIDI_FREQ_LUT = new double[128];
+    private static final float[] PAN_GAIN_L = new float[128];
+    private static final float[] PAN_GAIN_R = new float[128];
+
+    static {
+        for (int midi = 0; midi < 128; midi++) {
+            MIDI_FREQ_LUT[midi] = 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
+            float pan = clampFloat((midi - 60) / 48.0f, -0.40f, 0.40f);
+            PAN_GAIN_L[midi] = (float) Math.sqrt(0.5f * (1.0f - pan));
+            PAN_GAIN_R[midi] = (float) Math.sqrt(0.5f * (1.0f + pan));
+        }
+    }
 
     private static final int EVENT_NOTE = 1;
     private static final int EVENT_CLICK = 2;
@@ -71,7 +86,8 @@ public final class StudioSynthEngine implements AudioEngine {
     private volatile boolean hardwareAvailable;
 
     private Thread audioThread;
-    private SourceDataLine dataLine;
+    private volatile SourceDataLine dataLine;
+    private int reverbSilentSamples = REVERB_IDLE_THRESHOLD_SAMPLES;
 
     public StudioSynthEngine() {
         this.eventQueue = new NoteEvent[QUEUE_CAPACITY];
@@ -95,27 +111,41 @@ public final class StudioSynthEngine implements AudioEngine {
         }
         AudioFormat format = new AudioFormat(SAMPLE_RATE, 16, CHANNELS, true, false);
         SourceDataLine openedLine = null;
+        boolean started = false;
         try {
             openedLine = AudioSystem.getSourceDataLine(format);
             openedLine.open(format, LINE_BUFFER_BYTES);
             openedLine.start();
+
+            dataLine = openedLine;
+            hardwareAvailable = true;
+            running = true;
+
+            Thread thread = new Thread(this::audioLoop, "voicing-lab-audio");
+            thread.setDaemon(true);
+            thread.setPriority(Math.min(Thread.MAX_PRIORITY, Thread.NORM_PRIORITY + 2));
+            audioThread = thread;
+            thread.start();
+            started = true;
         } catch (LineUnavailableException | SecurityException | IllegalArgumentException ex) {
-            if (openedLine != null) {
+            hardwareAvailable = false;
+            running = false;
+            audioThread = null;
+            if (dataLine == openedLine) {
+                dataLine = null;
+            }
+            return;
+        } finally {
+            if (!started && openedLine != null) {
+                running = false;
+                hardwareAvailable = false;
+                audioThread = null;
+                if (dataLine == openedLine) {
+                    dataLine = null;
+                }
                 closeLineQuietly(openedLine);
             }
-            hardwareAvailable = false;
-            return;
         }
-
-        dataLine = openedLine;
-        hardwareAvailable = true;
-        running = true;
-
-        Thread thread = new Thread(this::audioLoop, "voicing-lab-audio");
-        thread.setDaemon(true);
-        thread.setPriority(Math.min(Thread.MAX_PRIORITY, Thread.NORM_PRIORITY + 2));
-        audioThread = thread;
-        thread.start();
     }
 
     @Override
@@ -230,26 +260,38 @@ public final class StudioSynthEngine implements AudioEngine {
             right[i] = 0.0f;
         }
 
+        int activeVoiceCount = 0;
         for (int v = 0; v < MAX_VOICES; v++) {
             SynthVoice voice = voices[v];
             if (!voice.active) {
                 continue;
             }
-            for (int i = 0; i < frames; i++) {
-                if (!voice.active) {
-                    break;
-                }
-                if (voice.delaySamples > 0) {
-                    voice.delaySamples--;
+            activeVoiceCount++;
+            int startFrame = 0;
+            if (voice.delaySamples > 0) {
+                if (voice.delaySamples >= frames) {
+                    voice.delaySamples -= frames;
                     continue;
                 }
+                startFrame = voice.delaySamples;
+                voice.delaySamples = 0;
+            }
+            for (int i = startFrame; i < frames; i++) {
                 float sample = voice.nextSample();
                 left[i] += sample * voice.gainL;
                 right[i] += sample * voice.gainR;
+                if (!voice.active) {
+                    break;
+                }
             }
         }
 
+        if (activeVoiceCount == 0 && reverbSilentSamples >= REVERB_IDLE_THRESHOLD_SAMPLES) {
+            return;
+        }
+
         float wet = (reverbPercent / 100.0f) * REVERB_WET_SCALE;
+        boolean hasEnergy = activeVoiceCount > 0;
         for (int i = 0; i < frames; i++) {
             float dryL = sanitizeFinite(left[i]);
             float dryR = sanitizeFinite(right[i]);
@@ -258,15 +300,30 @@ public final class StudioSynthEngine implements AudioEngine {
             float outR;
             if (wet > 0.0f) {
                 reverb.process(dryL, dryR);
-                outL = dryL + reverb.outL * wet;
-                outR = dryR + reverb.outR * wet;
+                float rvL = reverb.outL;
+                float rvR = reverb.outR;
+                if (!hasEnergy && (Math.abs(rvL) > IDLE_ENERGY_EPS || Math.abs(rvR) > IDLE_ENERGY_EPS)) {
+                    hasEnergy = true;
+                }
+                outL = dryL + rvL * wet;
+                outR = dryR + rvR * wet;
             } else {
                 outL = dryL;
                 outR = dryR;
             }
 
+            if (!hasEnergy && (Math.abs(dryL) > IDLE_ENERGY_EPS || Math.abs(dryR) > IDLE_ENERGY_EPS)) {
+                hasEnergy = true;
+            }
+
             left[i] = softLimit(outL * MASTER_GAIN);
             right[i] = softLimit(outR * MASTER_GAIN);
+        }
+
+        if (hasEnergy) {
+            reverbSilentSamples = 0;
+        } else if (reverbSilentSamples < REVERB_IDLE_THRESHOLD_SAMPLES) {
+            reverbSilentSamples = Math.min(REVERB_IDLE_THRESHOLD_SAMPLES, reverbSilentSamples + frames);
         }
     }
 
@@ -307,23 +364,46 @@ public final class StudioSynthEngine implements AudioEngine {
     }
 
     private void audioLoop() {
-        while (running) {
-            SourceDataLine line = dataLine;
-            if (line == null || !line.isOpen()) {
-                break;
-            }
-            renderBlock(mixL, mixR, BLOCK_FRAMES);
-            encodePcm16StereoLE(mixL, mixR, pcmBytes, BLOCK_FRAMES);
-            try {
-                int written = line.write(pcmBytes, 0, pcmBytes.length);
-                if (written < 0) {
+        SourceDataLine line = dataLine;
+        int zeroWrites = 0;
+        try {
+            while (running) {
+                line = dataLine;
+                if (line == null || !line.isOpen()) {
                     break;
                 }
-            } catch (IllegalArgumentException | IllegalStateException ex) {
-                break;
+                renderBlock(mixL, mixR, BLOCK_FRAMES);
+                encodePcm16StereoLE(mixL, mixR, pcmBytes, BLOCK_FRAMES);
+                try {
+                    int written = line.write(pcmBytes, 0, pcmBytes.length);
+                    if (written < 0) {
+                        break;
+                    }
+                    if (written == 0) {
+                        if (!line.isOpen()) {
+                            break;
+                        }
+                        zeroWrites++;
+                        if (zeroWrites >= 4) {
+                            Thread.onSpinWait();
+                            Thread.yield();
+                            zeroWrites = 0;
+                        }
+                    } else {
+                        zeroWrites = 0;
+                    }
+                } catch (IllegalArgumentException | IllegalStateException ex) {
+                    break;
+                }
+            }
+        } finally {
+            hardwareAvailable = false;
+            running = false;
+            if (line != null && line == dataLine) {
+                dataLine = null;
+                closeLineQuietly(line);
             }
         }
-        hardwareAvailable = false;
     }
 
     private static void encodePcm16StereoLE(float[] left, float[] right, byte[] out, int frames) {
@@ -340,13 +420,14 @@ public final class StudioSynthEngine implements AudioEngine {
     }
 
     private static int floatToPcm16(float sample) {
-        float clamped = sample;
-        if (clamped > 1.0f) {
-            clamped = 1.0f;
-        } else if (clamped < -1.0f) {
-            clamped = -1.0f;
+        float scaled = sample * 32767.0f;
+        if (scaled >= 32767.0f) {
+            return 32767;
         }
-        return (int) Math.round(clamped * 32767.0);
+        if (scaled <= -32767.0f) {
+            return -32767;
+        }
+        return scaled >= 0.0f ? (int) (scaled + 0.5f) : (int) (scaled - 0.5f);
     }
 
     private void enqueueNote(int midi, double durationSec, float velocity, Timbre noteTimbre, int delaySamples) {
@@ -424,27 +505,23 @@ public final class StudioSynthEngine implements AudioEngine {
     }
 
     private SynthVoice allocateVoice() {
-        for (int i = 0; i < MAX_VOICES; i++) {
-            SynthVoice candidate = voices[i];
-            if (!candidate.active) {
-                return candidate;
-            }
-        }
-
-        // Pool full: steal quietest/oldest sounding voice (protect pending delayed notes when possible).
+        // Single pass: return first inactive voice, or track quietest/oldest sounding voice to steal.
         int bestIndex = 0;
         float bestScore = Float.POSITIVE_INFINITY;
         boolean foundSounding = false;
 
         for (int i = 0; i < MAX_VOICES; i++) {
-            SynthVoice v = voices[i];
-            boolean sounding = v.delaySamples == 0;
+            SynthVoice candidate = voices[i];
+            if (!candidate.active) {
+                return candidate;
+            }
+            boolean sounding = candidate.delaySamples == 0;
             if (sounding && !foundSounding) {
                 foundSounding = true;
                 bestIndex = i;
-                bestScore = v.stealScore();
+                bestScore = candidate.stealScore();
             } else if (sounding == foundSounding) {
-                float score = v.stealScore();
+                float score = candidate.stealScore();
                 if (score < bestScore) {
                     bestScore = score;
                     bestIndex = i;
@@ -462,13 +539,8 @@ public final class StudioSynthEngine implements AudioEngine {
         return clampFloat(scaled, 0.34f, 0.66f);
     }
 
-    private static double midiToFrequency(int midi) {
-        return 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
-    }
-
     private static float softLimit(float x) {
-        float clean = sanitizeFinite(x);
-        float limited = (float) Math.tanh(clean);
+        float limited = fastTanh(x);
         if (limited > 1.0f) {
             return 1.0f;
         }
@@ -476,6 +548,17 @@ public final class StudioSynthEngine implements AudioEngine {
             return -1.0f;
         }
         return flushDenormal(limited);
+    }
+
+    private static float fastTanh(float x) {
+        if (x <= -3.0f) {
+            return -1.0f;
+        }
+        if (x >= 3.0f) {
+            return 1.0f;
+        }
+        float x2 = x * x;
+        return x * (27.0f + x2) / (27.0f + 9.0f * x2);
     }
 
     private static float sanitizeFinite(float x) {
@@ -592,7 +675,6 @@ public final class StudioSynthEngine implements AudioEngine {
 
         float harm2Guard;
         float harm3Guard;
-        float thumpGuard;
 
         float lpState;
         float lpAlpha;
@@ -614,7 +696,8 @@ public final class StudioSynthEngine implements AudioEngine {
             this.ageSamples = 0;
             this.releasing = false;
 
-            this.baseFreq = midiToFrequency(midi);
+            int safeMidi = clampInt(midi, 0, 127);
+            this.baseFreq = MIDI_FREQ_LUT[safeMidi];
             this.phase = 0.0;
             this.phaseInc = baseFreq * INV_SAMPLE_RATE;
             this.phaseUp = 0.0;
@@ -623,13 +706,11 @@ public final class StudioSynthEngine implements AudioEngine {
             this.phaseDownInc = (baseFreq * PAD_DETUNE_DOWN) * INV_SAMPLE_RATE;
 
             this.velocity = vel;
-            float pan = clampFloat((midi - 60) / 48.0f, -0.40f, 0.40f);
-            this.gainL = (float) Math.sqrt(0.5f * (1.0f - pan));
-            this.gainR = (float) Math.sqrt(0.5f * (1.0f + pan));
+            this.gainL = PAN_GAIN_L[safeMidi];
+            this.gainR = PAN_GAIN_R[safeMidi];
 
             this.harm2Guard = (baseFreq * 2.0 < HARMONIC_GUARD_HZ) ? 1.0f : 0.0f;
             this.harm3Guard = (baseFreq * 3.0 < HARMONIC_GUARD_HZ) ? 1.0f : 0.0f;
-            this.thumpGuard = (baseFreq * 2.0 < HARMONIC_GUARD_HZ) ? 1.0f : 0.0f;
 
             this.env = 0.0f;
             this.fastEnv = 1.0f;
@@ -783,22 +864,33 @@ public final class StudioSynthEngine implements AudioEngine {
             double p = advancePhase();
             float s1 = (float) Math.sin(TWO_PI * p);
             float tri = triangle(p);
-            float s2 = harm2Guard * (float) Math.sin(TWO_PI * p * 2.0) * harm2Env;
-            float s3 = harm3Guard * (float) Math.sin(TWO_PI * p * 3.0) * harm3Env;
-            float thump = thumpGuard * (float) Math.sin(TWO_PI * p * 2.0) * thumpEnv;
+            float h2Mix = 0.0f;
+            if (harm2Guard != 0.0f && (harm2Env > 1e-4f || thumpEnv > 1e-4f)) {
+                h2Mix = (float) Math.sin(TWO_PI * p * 2.0) * (0.19f * harm2Env + 0.10f * thumpEnv);
+            }
+            float s3 = 0.0f;
+            if (harm3Guard != 0.0f && harm3Env > 1e-4f) {
+                s3 = (float) Math.sin(TWO_PI * p * 3.0) * harm3Env;
+            }
 
             harm2Env = flushDenormal(harm2Env * harm2DecayMul);
             harm3Env = flushDenormal(harm3Env * harm3DecayMul);
             thumpEnv = flushDenormal(thumpEnv * thumpDecayMul);
 
-            return (0.64f * s1 + 0.16f * tri + 0.19f * s2 + 0.08f * s3 + 0.10f * thump);
+            return 0.64f * s1 + 0.16f * tri + h2Mix + 0.08f * s3;
         }
 
         private float synthesizeRhodes() {
             double p = advancePhase();
-            float mod = harm3Guard * (float) Math.sin(TWO_PI * p * 3.0) * fmIndex;
+            float mod = 0.0f;
+            if (harm3Guard != 0.0f && fmIndex > 1e-4f) {
+                mod = (float) Math.sin(TWO_PI * p * 3.0) * fmIndex;
+            }
             float carrier = (float) Math.sin(TWO_PI * p + mod);
-            float s2 = harm2Guard * (float) Math.sin(TWO_PI * p * 2.0) * harm2Env;
+            float s2 = 0.0f;
+            if (harm2Guard != 0.0f && harm2Env > 1e-4f) {
+                s2 = (float) Math.sin(TWO_PI * p * 2.0) * harm2Env;
+            }
 
             fmIndex = flushDenormal(fmIndex * fmDecayMul);
             harm2Env = flushDenormal(harm2Env * harm2DecayMul);
@@ -809,7 +901,10 @@ public final class StudioSynthEngine implements AudioEngine {
         private float synthesizeFelt() {
             double p = advancePhase();
             float s1 = (float) Math.sin(TWO_PI * p);
-            float s2 = harm2Guard * (float) Math.sin(TWO_PI * p * 2.0) * harm2Env;
+            float s2 = 0.0f;
+            if (harm2Guard != 0.0f && harm2Env > 1e-4f) {
+                s2 = (float) Math.sin(TWO_PI * p * 2.0) * harm2Env;
+            }
 
             harm2Env = flushDenormal(harm2Env * harm2DecayMul);
             return 0.80f * s1 + 0.08f * s2;

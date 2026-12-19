@@ -53,7 +53,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -504,6 +503,16 @@ public final class StudioComponents {
             private final Font centerFont = StudioTheme.FONT_CHORD_MD;
             private int hoveredIdx = -1;
 
+            private int lastW = -1;
+            private int lastH = -1;
+            private double centerX;
+            private double centerY;
+            private Ellipse2D.Double outerCircle;
+            private Ellipse2D.Double innerCircle;
+            private final Arc2D.Double[] wedges = new Arc2D.Double[12];
+            private final double[] labelX = new double[12];
+            private final double[] labelY = new double[12];
+
             private WheelCanvas(AppController controller, JPopupMenu owner) {
                 this.controller = controller;
                 this.owner = owner;
@@ -563,23 +572,45 @@ public final class StudioComponents {
                 return Math.min(11, (int) (angle / 30.0));
             }
 
+            private void ensureGeometry() {
+                int w = getWidth();
+                int h = getHeight();
+                if (w == lastW && h == lastH && outerCircle != null) {
+                    return;
+                }
+                lastW = w;
+                lastH = h;
+                centerX = w * 0.5;
+                centerY = h * 0.5;
+                outerCircle = new Ellipse2D.Double(centerX - OUTER_R, centerY - OUTER_R, OUTER_R * 2, OUTER_R * 2);
+                innerCircle = new Ellipse2D.Double(centerX - INNER_R, centerY - INNER_R, INNER_R * 2, INNER_R * 2);
+                for (int i = 0; i < 12; i++) {
+                    double startDeg = 90.0 - i * 30.0 - 15.0;
+                    wedges[i] = new Arc2D.Double(
+                            centerX - OUTER_R, centerY - OUTER_R, OUTER_R * 2, OUTER_R * 2,
+                            startDeg, 30.0, Arc2D.PIE
+                    );
+                    double rad = Math.toRadians(i * 30.0 - 90.0);
+                    labelX[i] = centerX + Math.cos(rad) * LABEL_R;
+                    labelY[i] = centerY + Math.sin(rad) * LABEL_R;
+                }
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
+                ensureGeometry();
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     StudioTheme.applyHints(g2);
-                    double cx = getWidth() * 0.5;
-                    double cy = getHeight() * 0.5;
                     int activePc = controller.getKeyPc();
                     AccidentalMode acc = controller.getAccidentalMode();
 
                     // Outer matte disk
                     g2.setColor(StudioTheme.BG);
-                    g2.fill(new Ellipse2D.Double(cx - OUTER_R, cy - OUTER_R, OUTER_R * 2, OUTER_R * 2));
+                    g2.fill(outerCircle);
 
                     for (int i = 0; i < 12; i++) {
                         int pc = NoteName.COF_ORDER[i];
-                        double startDeg = 90.0 - i * 30.0 - 15.0;
                         boolean active = pc == activePc;
                         boolean hovered = i == hoveredIdx;
 
@@ -592,10 +623,7 @@ public final class StudioComponents {
                             fill = (i % 2 == 0) ? StudioTheme.CARD : StudioTheme.SIDEBAR;
                         }
 
-                        Arc2D.Double wedge = new Arc2D.Double(
-                                cx - OUTER_R, cy - OUTER_R, OUTER_R * 2, OUTER_R * 2,
-                                startDeg, 30.0, Arc2D.PIE
-                        );
+                        Arc2D.Double wedge = wedges[i];
                         g2.setColor(fill);
                         g2.fill(wedge);
                         g2.setColor(StudioTheme.BORDER);
@@ -605,26 +633,23 @@ public final class StudioComponents {
 
                     // Inner cutout circle
                     g2.setColor(StudioTheme.CARD);
-                    g2.fill(new Ellipse2D.Double(cx - INNER_R, cy - INNER_R, INNER_R * 2, INNER_R * 2));
+                    g2.fill(innerCircle);
                     g2.setColor(StudioTheme.BORDER_STRONG);
                     g2.setStroke(StudioTheme.STROKE_1);
-                    g2.draw(new Ellipse2D.Double(cx - INNER_R, cy - INNER_R, INNER_R * 2, INNER_R * 2));
+                    g2.draw(innerCircle);
 
                     // Outer hairline ring
-                    g2.draw(new Ellipse2D.Double(cx - OUTER_R, cy - OUTER_R, OUTER_R * 2, OUTER_R * 2));
+                    g2.draw(outerCircle);
 
                     // Wedge labels
                     g2.setFont(wedgeFont);
                     FontMetrics fm = g2.getFontMetrics();
                     for (int i = 0; i < 12; i++) {
                         int pc = NoteName.COF_ORDER[i];
-                        double rad = Math.toRadians(i * 30.0 - 90.0);
-                        double lx = cx + Math.cos(rad) * LABEL_R;
-                        double ly = cy + Math.sin(rad) * LABEL_R;
                         String name = NoteName.format(pc, acc);
                         g2.setColor(pc == activePc ? StudioTheme.PRIMARY_FG : StudioTheme.FG);
-                        int tx = (int) Math.round(lx - fm.stringWidth(name) * 0.5);
-                        int ty = (int) Math.round(ly + (fm.getAscent() - fm.getDescent()) * 0.5);
+                        int tx = (int) Math.round(labelX[i] - fm.stringWidth(name) * 0.5);
+                        int ty = (int) Math.round(labelY[i] + (fm.getAscent() - fm.getDescent()) * 0.5);
                         g2.drawString(name, tx, ty);
                     }
 
@@ -635,8 +660,8 @@ public final class StudioComponents {
                     g2.setColor(StudioTheme.FG);
                     g2.drawString(
                             centerLabel,
-                            (int) Math.round(cx - cfm.stringWidth(centerLabel) * 0.5),
-                            (int) Math.round(cy + (cfm.getAscent() - cfm.getDescent()) * 0.5)
+                            (int) Math.round(centerX - cfm.stringWidth(centerLabel) * 0.5),
+                            (int) Math.round(centerY + (cfm.getAscent() - cfm.getDescent()) * 0.5)
                     );
                 } finally {
                     g2.dispose();
@@ -710,7 +735,11 @@ public final class StudioComponents {
                 int val = reverbSlider.getValue();
                 reverbValueLabel.setText(val + "%");
                 if (!updating) {
-                    controller.setReverbPercent(val);
+                    if (reverbSlider.getValueIsAdjusting()) {
+                        controller.setReverbPercentLive(val);
+                    } else {
+                        controller.setReverbPercent(val);
+                    }
                 }
             });
             alignLeft(reverbSlider);
@@ -721,6 +750,7 @@ public final class StudioComponents {
             content.add(sectionLabel("SOUNDFONT (.SF2 / .DLS)"));
             content.add(Box.createVerticalStrut(4));
             soundFontLabel = new JLabel(controller.getSoundFontDisplayName());
+            soundFontLabel.putClientProperty("html.disable", Boolean.TRUE);
             soundFontLabel.setFont(StudioTheme.FONT_UI_SM);
             soundFontLabel.setForeground(StudioTheme.MUTED);
             alignLeft(soundFontLabel);
@@ -840,18 +870,22 @@ public final class StudioComponents {
             int res = chooser.showOpenDialog(parent);
             if (res == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
                 Path path = chooser.getSelectedFile().toPath();
-                try {
-                    controller.loadSoundFont(path);
+                soundFontLabel.setText("Carregando...");
+                soundFontLabel.setForeground(StudioTheme.MUTED);
+                clearSfButton.setEnabled(false);
+                controller.loadSoundFontAsync(path, error -> {
                     refreshFromController();
-                    controller.showToast("SoundFont carregado: " + controller.getSoundFontDisplayName());
-                } catch (IllegalArgumentException | IOException ex) {
-                    JOptionPane.showMessageDialog(
-                            parent,
-                            "Não foi possível carregar o SoundFont:\n" + ex.getMessage(),
-                            "Erro ao carregar SoundFont",
-                            JOptionPane.ERROR_MESSAGE
-                    );
-                }
+                    if (error == null) {
+                        controller.showToast("SoundFont carregado: " + controller.getSoundFontDisplayName());
+                    } else {
+                        JOptionPane.showMessageDialog(
+                                parent,
+                                "Não foi possível carregar o SoundFont:\n" + error,
+                                "Erro ao carregar SoundFont",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    }
+                });
             }
         }
 

@@ -3,12 +3,13 @@ package com.ericlopes.voicinglab.theory;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.TreeSet;
 
 /**
  * Identifies chords from arbitrary MIDI note collections and suggests natural harmonic continuations.
  */
 public final class ChordDetector {
+
+    private static final ChordQuality[] ALL_QUALITIES = ChordQuality.values();
 
     private ChordDetector() {
     }
@@ -28,50 +29,85 @@ public final class ChordDetector {
         }
     }
 
+    private record MatchResult(ChordQuality quality, int rootPc, boolean exact) {
+    }
+
     public static Optional<DetectedChord> detect(
             Collection<Integer> midiNotes,
             AccidentalMode acc,
             NotationStyle not
     ) {
-        if (midiNotes == null || midiNotes.size() < 2) {
+        MatchResult match = findBestMatch(midiNotes);
+        if (match == null) {
             return Optional.empty();
         }
         AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
         NotationStyle safeNot = not == null ? NotationStyle.BR : not;
 
-        TreeSet<Integer> pcs = new TreeSet<>();
+        String symbol = match.quality().formatSymbol(match.rootPc(), safeAcc, safeNot);
+        List<NextSuggestion> suggestions = buildSuggestions(match.rootPc(), match.quality(), safeAcc, safeNot);
+
+        return Optional.of(new DetectedChord(
+                symbol,
+                match.quality().formula(),
+                match.quality().vibe(),
+                match.exact(),
+                suggestions
+        ));
+    }
+
+    /**
+     * Identifies only the formatted chord symbol without constructing continuation suggestions.
+     */
+    public static Optional<String> detectSymbolOnly(
+            Collection<Integer> midiNotes,
+            AccidentalMode acc,
+            NotationStyle not
+    ) {
+        MatchResult match = findBestMatch(midiNotes);
+        if (match == null) {
+            return Optional.empty();
+        }
+        AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
+        NotationStyle safeNot = not == null ? NotationStyle.BR : not;
+        return Optional.of(match.quality().formatSymbol(match.rootPc(), safeAcc, safeNot));
+    }
+
+    private static MatchResult findBestMatch(Collection<Integer> midiNotes) {
+        if (midiNotes == null || midiNotes.size() < 2) {
+            return null;
+        }
+
+        int inputMask = 0;
         int bassMidi = Integer.MAX_VALUE;
         for (Integer midi : midiNotes) {
-            if (midi == null || midi < 0 || midi > 127) {
+            if (midi == null) {
                 continue;
             }
-            pcs.add(NoteName.wrapPc(midi));
-            if (midi < bassMidi) {
-                bassMidi = midi;
+            int m = midi;
+            if (m < 0 || m > 127) {
+                continue;
+            }
+            inputMask |= (1 << NoteName.wrapPc(m));
+            if (m < bassMidi) {
+                bassMidi = m;
             }
         }
-        if (pcs.size() < 2 || bassMidi == Integer.MAX_VALUE) {
-            return Optional.empty();
+        int inputCount = Integer.bitCount(inputMask);
+        if (inputCount < 2 || bassMidi == Integer.MAX_VALUE) {
+            return null;
         }
 
         int bassPc = NoteName.wrapPc(bassMidi);
-        int inputMask = 0;
-        for (int pc : pcs) {
-            inputMask |= (1 << pc);
-        }
-        int inputCount = Integer.bitCount(inputMask);
 
         ChordQuality bestQuality = null;
         int bestRoot = 0;
         boolean bestExact = false;
         double bestScore = -1.0;
 
-        for (ChordQuality q : ChordQuality.values()) {
-            int qMask = 0;
-            for (int off : q.uniquePitchClassOffsets()) {
-                qMask |= (1 << off);
-            }
-            int qCount = Integer.bitCount(qMask);
+        for (ChordQuality q : ALL_QUALITIES) {
+            int qMask = q.pcMask();
+            int qCount = q.pcCount();
 
             for (int root = 0; root < 12; root++) {
                 int shiftedMask = rotateMask12(qMask, root);
@@ -108,20 +144,7 @@ public final class ChordDetector {
             }
         }
 
-        if (bestQuality == null) {
-            return Optional.empty();
-        }
-
-        String symbol = bestQuality.formatSymbol(bestRoot, safeAcc, safeNot);
-        List<NextSuggestion> suggestions = buildSuggestions(bestRoot, bestQuality, safeAcc, safeNot);
-
-        return Optional.of(new DetectedChord(
-                symbol,
-                bestQuality.formula(),
-                bestQuality.vibe(),
-                bestExact,
-                suggestions
-        ));
+        return bestQuality == null ? null : new MatchResult(bestQuality, bestRoot, bestExact);
     }
 
     private static List<NextSuggestion> buildSuggestions(

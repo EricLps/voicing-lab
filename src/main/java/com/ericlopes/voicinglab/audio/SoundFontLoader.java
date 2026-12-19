@@ -1,11 +1,14 @@
 package com.ericlopes.voicinglab.audio;
 
+import com.ericlopes.voicinglab.persistence.AppState;
+
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MidiChannel;
 import javax.sound.midi.MidiSystem;
 import javax.sound.midi.MidiUnavailableException;
 import javax.sound.midi.Soundbank;
 import javax.sound.midi.Synthesizer;
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -22,14 +25,16 @@ import java.util.Locale;
 public final class SoundFontLoader implements AutoCloseable {
 
     public static final long MIN_FILE_BYTES = 12L;
-    public static final long MAX_FILE_BYTES = 512L * 1024L * 1024L;
+    public static final long MAX_FILE_BYTES = 256L * 1024L * 1024L;
 
     private static final int HEADER_BYTES = 12;
+    private static final int STREAM_BUFFER_BYTES = 65_536;
     private static final byte[] MAGIC_RIFF = "RIFF".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] MAGIC_SFBK = "sfbk".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] MAGIC_DLS = "DLS ".getBytes(StandardCharsets.US_ASCII);
 
     private Synthesizer synthesizer;
+    private MidiChannel primaryChannel;
     private Path loadedPath;
 
     /**
@@ -38,19 +43,33 @@ public final class SoundFontLoader implements AutoCloseable {
      * @throws IllegalArgumentException if the path, extension, file type, size, or magic header is invalid
      */
     public static Path validatePath(String rawPath) {
+        return validatePath(resolveAndCheckString(rawPath));
+    }
+
+    private static Path resolveAndCheckString(String rawPath) {
         if (rawPath == null || rawPath.isBlank()) {
             throw new IllegalArgumentException("SoundFont path must not be null or blank");
+        }
+        if (rawPath.length() > AppState.MAX_SOUNDFONT_PATH_LENGTH) {
+            throw new IllegalArgumentException("SoundFont path exceeds maximum allowed length");
         }
         if (rawPath.indexOf('\0') >= 0) {
             throw new IllegalArgumentException("SoundFont path contains illegal null character");
         }
+        if (isUncPath(rawPath)) {
+            throw new IllegalArgumentException("SoundFont UNC paths are not allowed");
+        }
+        String trimmed = rawPath.trim();
+        if (trimmed.isEmpty() || isUncPath(trimmed)) {
+            throw new IllegalArgumentException("SoundFont UNC paths are not allowed");
+        }
         final Path parsed;
         try {
-            parsed = Path.of(rawPath.trim());
+            parsed = Path.of(trimmed);
         } catch (InvalidPathException ex) {
             throw new IllegalArgumentException("SoundFont path is malformed", ex);
         }
-        return validatePath(parsed);
+        return resolveAndCheckMetadata(parsed);
     }
 
     /**
@@ -59,106 +78,63 @@ public final class SoundFontLoader implements AutoCloseable {
      * @throws IllegalArgumentException if the path, extension, file type, size, or magic header is invalid
      */
     public static Path validatePath(Path path) {
-        if (path == null) {
-            throw new IllegalArgumentException("SoundFont path must not be null");
-        }
-        String rawText = path.toString();
-        if (rawText.isBlank() || rawText.indexOf('\0') >= 0) {
-            throw new IllegalArgumentException("SoundFont path is invalid");
-        }
-
-        final Path realPath;
-        try {
-            realPath = path.toAbsolutePath().normalize().toRealPath(LinkOption.NOFOLLOW_LINKS);
-        } catch (IOException | SecurityException ex) {
-            throw new IllegalArgumentException("SoundFont file does not exist or cannot be resolved", ex);
-        }
-
-        if (!Files.isRegularFile(realPath, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IllegalArgumentException("SoundFont path is not a regular file");
-        }
-        if (!Files.isReadable(realPath)) {
-            throw new IllegalArgumentException("SoundFont file is not readable");
-        }
-
-        Path fileName = realPath.getFileName();
-        if (fileName == null) {
-            throw new IllegalArgumentException("SoundFont path has no file name");
-        }
-        String lowerName = fileName.toString().toLowerCase(Locale.ROOT);
-        boolean isSf2 = lowerName.endsWith(".sf2");
-        boolean isDls = lowerName.endsWith(".dls");
-        if (!isSf2 && !isDls) {
-            throw new IllegalArgumentException("Unsupported soundfont extension; allowed: .sf2, .dls");
-        }
-
-        long size;
-        try {
-            size = Files.size(realPath);
-        } catch (IOException | SecurityException ex) {
-            throw new IllegalArgumentException("Unable to determine SoundFont file size", ex);
-        }
-        if (size < MIN_FILE_BYTES || size > MAX_FILE_BYTES) {
-            throw new IllegalArgumentException("SoundFont file size out of allowed range (12 bytes to 512 MB)");
-        }
-
-        byte[] header = new byte[HEADER_BYTES];
+        Path realPath = resolveAndCheckMetadata(path);
+        boolean isSf2 = isSf2File(realPath);
         try (InputStream in = Files.newInputStream(realPath, LinkOption.NOFOLLOW_LINKS)) {
-            int offset = 0;
-            while (offset < HEADER_BYTES) {
-                int read = in.read(header, offset, HEADER_BYTES - offset);
-                if (read < 0) {
-                    throw new IllegalArgumentException("SoundFont file header is truncated");
-                }
-                offset += read;
-            }
+            validateHeader(in, isSf2);
         } catch (IOException | SecurityException ex) {
             throw new IllegalArgumentException("Unable to read SoundFont header", ex);
-        }
-
-        if (!matches(header, 0, MAGIC_RIFF)) {
-            throw new IllegalArgumentException("Invalid SoundFont header: missing RIFF signature");
-        }
-        boolean validForm = isSf2
-                ? matches(header, 8, MAGIC_SFBK)
-                : matches(header, 8, MAGIC_DLS);
-        if (!validForm) {
-            throw new IllegalArgumentException("Invalid SoundFont header signature for extension");
         }
         return realPath;
     }
 
     /**
-     * Validates and loads a soundfont file, closing any previously opened synthesizer first.
+     * Validates and loads a soundfont file, preserving any previously loaded synthesizer if loading fails.
      */
     public synchronized void load(String rawPath) throws IOException {
-        Path validPath = validatePath(rawPath);
+        Path validPath = resolveAndCheckString(rawPath);
         loadValidated(validPath);
     }
 
     /**
-     * Validates and loads a soundfont file, closing any previously opened synthesizer first.
+     * Validates and loads a soundfont file, preserving any previously loaded synthesizer if loading fails.
      */
     public synchronized void load(Path path) throws IOException {
-        Path validPath = validatePath(path);
+        Path validPath = resolveAndCheckMetadata(path);
         loadValidated(validPath);
     }
 
     private void loadValidated(Path validPath) throws IOException {
-        unload();
-
+        boolean isSf2 = isSf2File(validPath);
         Synthesizer newSynth = null;
-        try {
-            Soundbank soundbank = MidiSystem.getSoundbank(validPath.toFile());
+        try (BufferedInputStream bis = new BufferedInputStream(
+                Files.newInputStream(validPath, LinkOption.NOFOLLOW_LINKS), STREAM_BUFFER_BYTES)) {
+            long size = Files.size(validPath);
+            if (size < MIN_FILE_BYTES || size > MAX_FILE_BYTES) {
+                throw new IllegalArgumentException("SoundFont file size out of allowed range (12 bytes to 256 MB)");
+            }
+            bis.mark(16);
+            validateHeader(bis, isSf2);
+            bis.reset();
+
+            Soundbank soundbank = MidiSystem.getSoundbank(bis);
             newSynth = MidiSystem.getSynthesizer();
             newSynth.open();
             boolean loaded = newSynth.loadAllInstruments(soundbank);
             if (!loaded) {
                 throw new IOException("Synthesizer failed to load instruments from soundfont");
             }
+            MidiChannel[] channels = newSynth.getChannels();
+            MidiChannel firstChannel = (channels != null && channels.length > 0) ? channels[0] : null;
+
+            // Only replace the previously working synthesizer once the new one is completely ready.
+            unload();
             this.synthesizer = newSynth;
+            this.primaryChannel = firstChannel;
             this.loadedPath = validPath;
             newSynth = null;
+        } catch (OutOfMemoryError err) {
+            throw new IOException("SoundFont excede a memória disponível.", err);
         } catch (InvalidMidiDataException | MidiUnavailableException | SecurityException ex) {
             throw new IOException("Failed to load SoundFont: " + ex.getMessage(), ex);
         } finally {
@@ -173,26 +149,20 @@ public final class SoundFontLoader implements AutoCloseable {
     }
 
     public synchronized void playNote(int midi, int velocity) {
-        if (synthesizer == null || !synthesizer.isOpen()) {
+        if (synthesizer == null || !synthesizer.isOpen() || primaryChannel == null) {
             return;
         }
         int clampedMidi = clamp(midi, 0, 127);
         int clampedVel = clamp(velocity, 0, 127);
-        MidiChannel[] channels = synthesizer.getChannels();
-        if (channels != null && channels.length > 0 && channels[0] != null) {
-            channels[0].noteOn(clampedMidi, clampedVel);
-        }
+        primaryChannel.noteOn(clampedMidi, clampedVel);
     }
 
     public synchronized void noteOff(int midi) {
-        if (synthesizer == null || !synthesizer.isOpen()) {
+        if (synthesizer == null || !synthesizer.isOpen() || primaryChannel == null) {
             return;
         }
         int clampedMidi = clamp(midi, 0, 127);
-        MidiChannel[] channels = synthesizer.getChannels();
-        if (channels != null && channels.length > 0 && channels[0] != null) {
-            channels[0].noteOff(clampedMidi);
-        }
+        primaryChannel.noteOff(clampedMidi);
     }
 
     public synchronized boolean isLoaded() {
@@ -219,9 +189,11 @@ public final class SoundFontLoader implements AutoCloseable {
                 // Ignore shutdown failures.
             } finally {
                 synthesizer = null;
+                primaryChannel = null;
                 loadedPath = null;
             }
         } else {
+            primaryChannel = null;
             loadedPath = null;
         }
     }
@@ -229,6 +201,81 @@ public final class SoundFontLoader implements AutoCloseable {
     @Override
     public synchronized void close() {
         unload();
+    }
+
+    private static Path resolveAndCheckMetadata(Path path) {
+        if (path == null) {
+            throw new IllegalArgumentException("SoundFont path must not be null");
+        }
+        String rawText = path.toString();
+        if (rawText.isBlank() || rawText.length() > AppState.MAX_SOUNDFONT_PATH_LENGTH
+                || rawText.indexOf('\0') >= 0 || isUncPath(rawText)) {
+            throw new IllegalArgumentException("SoundFont path is invalid");
+        }
+
+        final Path realPath;
+        try {
+            realPath = path.toAbsolutePath().normalize().toRealPath(LinkOption.NOFOLLOW_LINKS);
+        } catch (IOException | SecurityException ex) {
+            throw new IllegalArgumentException("SoundFont file does not exist or cannot be resolved", ex);
+        }
+
+        if (!Files.isRegularFile(realPath, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException("SoundFont path is not a regular file");
+        }
+        if (!Files.isReadable(realPath)) {
+            throw new IllegalArgumentException("SoundFont file is not readable");
+        }
+
+        Path fileName = realPath.getFileName();
+        if (fileName == null) {
+            throw new IllegalArgumentException("SoundFont path has no file name");
+        }
+        String lowerName = fileName.toString().toLowerCase(Locale.ROOT);
+        if (!lowerName.endsWith(".sf2") && !lowerName.endsWith(".dls")) {
+            throw new IllegalArgumentException("Unsupported soundfont extension; allowed: .sf2, .dls");
+        }
+
+        long size;
+        try {
+            size = Files.size(realPath);
+        } catch (IOException | SecurityException ex) {
+            throw new IllegalArgumentException("Unable to determine SoundFont file size", ex);
+        }
+        if (size < MIN_FILE_BYTES || size > MAX_FILE_BYTES) {
+            throw new IllegalArgumentException("SoundFont file size out of allowed range (12 bytes to 256 MB)");
+        }
+        return realPath;
+    }
+
+    private static boolean isSf2File(Path path) {
+        Path fileName = path.getFileName();
+        return fileName != null && fileName.toString().toLowerCase(Locale.ROOT).endsWith(".sf2");
+    }
+
+    private static boolean isUncPath(String text) {
+        return text.startsWith("\\\\") || text.startsWith("//");
+    }
+
+    private static void validateHeader(InputStream in, boolean isSf2) throws IOException {
+        byte[] header = new byte[HEADER_BYTES];
+        int offset = 0;
+        while (offset < HEADER_BYTES) {
+            int read = in.read(header, offset, HEADER_BYTES - offset);
+            if (read < 0) {
+                throw new IllegalArgumentException("SoundFont file header is truncated");
+            }
+            offset += read;
+        }
+        if (!matches(header, 0, MAGIC_RIFF)) {
+            throw new IllegalArgumentException("Invalid SoundFont header: missing RIFF signature");
+        }
+        boolean validForm = isSf2
+                ? matches(header, 8, MAGIC_SFBK)
+                : matches(header, 8, MAGIC_DLS);
+        if (!validForm) {
+            throw new IllegalArgumentException("Invalid SoundFont header signature for extension");
+        }
     }
 
     private static boolean matches(byte[] data, int offset, byte[] magic) {

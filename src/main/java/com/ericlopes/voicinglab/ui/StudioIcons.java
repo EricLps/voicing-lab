@@ -24,7 +24,13 @@ public final class StudioIcons {
     private static final int DEFAULT_SIZE = 16;
     private static final int LG_SIZE = 20;
 
-    private static final Map<String, Icon> CACHE = new ConcurrentHashMap<>();
+    private static final int MAX_CACHE_SIZE = 512;
+
+    private record IconKey(Glyph glyph, int size, int rgb) {
+    }
+
+    private static final Map<IconKey, Icon> CACHE = new ConcurrentHashMap<>();
+    private static final Map<Integer, Icon> LOGO_CACHE = new ConcurrentHashMap<>();
 
     private StudioIcons() {
     }
@@ -185,7 +191,14 @@ public final class StudioIcons {
 
     public static Icon get(Glyph glyph, int size, Color color) {
         Color safeColor = color == null ? StudioTheme.FG : color;
-        String key = glyph.name() + ':' + size + ':' + safeColor.getRGB();
+        IconKey key = new IconKey(glyph, size, safeColor.getRGB());
+        Icon cached = CACHE.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        if (CACHE.size() >= MAX_CACHE_SIZE) {
+            CACHE.clear();
+        }
         return CACHE.computeIfAbsent(key, k -> new VectorIcon(glyph, size, safeColor));
     }
 
@@ -203,8 +216,14 @@ public final class StudioIcons {
      * Brand mark for the IconRail: crisp geometric piano voicing bars (zero glow, flat studio colors).
      */
     public static Icon logoBars(int size) {
-        String key = "LOGO:" + size;
-        return CACHE.computeIfAbsent(key, k -> new LogoBarsIcon(size));
+        Icon cached = LOGO_CACHE.get(size);
+        if (cached != null) {
+            return cached;
+        }
+        if (LOGO_CACHE.size() >= MAX_CACHE_SIZE) {
+            LOGO_CACHE.clear();
+        }
+        return LOGO_CACHE.computeIfAbsent(size, LogoBarsIcon::new);
     }
 
     private static final class LogoBarsIcon implements Icon {

@@ -25,9 +25,14 @@ import javax.swing.JSlider;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
+import javax.swing.Timer;
 import javax.swing.WindowConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -66,6 +71,7 @@ public final class CifraComposerDialog extends JDialog {
     private final Consumer<Result> onApply;
 
     private final JTextField cifraField;
+    private final Timer previewDebounceTimer;
     private final JPanel previewStrip;
     private final JLabel previewCountLabel;
     private final JButton[] rootButtons = new JButton[12];
@@ -107,9 +113,13 @@ public final class CifraComposerDialog extends JDialog {
         getContentPane().setBackground(StudioTheme.CONTENT);
         setLayout(new BorderLayout());
 
+        previewDebounceTimer = new Timer(60, e -> updatePreview());
+        previewDebounceTimer.setRepeats(false);
+
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
+                previewDebounceTimer.stop();
                 controller.stopSequence();
             }
         });
@@ -117,6 +127,7 @@ public final class CifraComposerDialog extends JDialog {
         // Escape closes cleanly
         getRootPane().registerKeyboardAction(
                 e -> {
+                    previewDebounceTimer.stop();
                     controller.stopSequence();
                     dispose();
                 },
@@ -136,6 +147,9 @@ public final class CifraComposerDialog extends JDialog {
         inputInner.setLayout(new BoxLayout(inputInner, BoxLayout.Y_AXIS));
 
         cifraField = new JTextField(initialCifra == null ? "" : initialCifra);
+        if (cifraField.getDocument() instanceof AbstractDocument doc) {
+            doc.setDocumentFilter(new LengthLimitFilter(ChordParser.MAX_INPUT_LENGTH));
+        }
         cifraField.setFont(StudioTheme.FONT_MONO_BOLD.deriveFont(15.0f));
         cifraField.setBackground(StudioTheme.BG);
         cifraField.setForeground(StudioTheme.FG);
@@ -149,17 +163,17 @@ public final class CifraComposerDialog extends JDialog {
         cifraField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                updatePreview();
+                previewDebounceTimer.restart();
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                updatePreview();
+                previewDebounceTimer.restart();
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                updatePreview();
+                previewDebounceTimer.restart();
             }
         });
         inputInner.add(cifraField);
@@ -486,14 +500,56 @@ public final class CifraComposerDialog extends JDialog {
         controller.playChordSequence(chords, selectedBpm);
     }
 
+    @Override
+    public void dispose() {
+        previewDebounceTimer.stop();
+        super.dispose();
+    }
+
     private void applyAndClose() {
         List<ChordParser.ParsedChord> parsed = ChordParser.parseProgression(cifraField.getText());
         if (parsed.isEmpty()) {
             return;
         }
+        previewDebounceTimer.stop();
         controller.stopSequence();
         Result result = new Result(cifraField.getText().trim(), selectedStyle, selectedBpm, selectedBeats);
         onApply.accept(result);
         dispose();
+    }
+
+    private static final class LengthLimitFilter extends DocumentFilter {
+        private final int maxLength;
+
+        private LengthLimitFilter(int maxLength) {
+            this.maxLength = maxLength;
+        }
+
+        @Override
+        public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
+                throws BadLocationException {
+            if (string == null) {
+                return;
+            }
+            int remaining = maxLength - fb.getDocument().getLength();
+            if (remaining <= 0) {
+                return;
+            }
+            super.insertString(fb, offset, string.length() > remaining ? string.substring(0, remaining) : string, attr);
+        }
+
+        @Override
+        public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                throws BadLocationException {
+            if (text == null) {
+                super.replace(fb, offset, length, null, attrs);
+                return;
+            }
+            int remaining = maxLength - (fb.getDocument().getLength() - length);
+            if (remaining <= 0) {
+                return;
+            }
+            super.replace(fb, offset, length, text.length() > remaining ? text.substring(0, remaining) : text, attrs);
+        }
     }
 }

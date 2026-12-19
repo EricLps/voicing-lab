@@ -57,11 +57,19 @@ public final class VoicingLabApp {
             }
         }
 
-        StudioTheme.apply();
         SwingUtilities.invokeLater(() -> {
+            StudioTheme.apply();
             AppController controller = new AppController();
-            Runtime.getRuntime().addShutdownHook(new Thread(controller::close, "voicing-lab-shutdown"));
+            Thread shutdownHook = new Thread(controller::close, "voicing-lab-shutdown");
+            Runtime.getRuntime().addShutdownHook(shutdownHook);
             MainFrame frame = new MainFrame(controller);
+            frame.setOnCleanDispose(() -> {
+                try {
+                    Runtime.getRuntime().removeShutdownHook(shutdownHook);
+                } catch (IllegalStateException ignored) {
+                    // JVM shutdown is already in progress.
+                }
+            });
             registerAllViews(frame, controller);
             frame.selectMode(ModeId.LESSONS);
             frame.setVisible(true);

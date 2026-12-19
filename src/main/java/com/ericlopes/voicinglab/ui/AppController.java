@@ -30,6 +30,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -46,6 +50,7 @@ public final class AppController implements AutoCloseable {
     private static final int SF_ARP_STEP_MS = 28;
     private static final int SF_TICK_MS = 25;
     private static final int SF_DEFAULT_VEL = 94;
+    private static final int MAX_PENDING_SF_NOTES = 256;
 
     static {
         Map<Integer, Integer> k2m = new LinkedHashMap<>();
@@ -88,29 +93,32 @@ public final class AppController implements AutoCloseable {
     }
 
     private final StateRepository repository;
+    private final Object stateLock = new Object();
     private final AppState state;
     private final AudioEngine audioEngine;
     private final SoundFontLoader soundFontLoader;
     private final MidiInputManager midiManager;
+    private final ExecutorService sfLoaderExecutor;
 
     private final List<Runnable> stateListeners = new CopyOnWriteArrayList<>();
     private final List<Runnable> midiListeners = new CopyOnWriteArrayList<>();
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
     // Tracked SoundFont scheduled events (single timer, zero timer leaks)
+    private final Object sfQueueLock = new Object();
     private final Map<Integer, Long> sfNoteOffDeadlinesMs = new HashMap<>();
     private final List<PendingSfNoteOn> sfPendingNoteOns = new ArrayList<>();
-    private Timer sfTickTimer;
+    private volatile Timer sfTickTimer;
 
     // Tracked chord sequence playback timer
-    private Timer sequenceTimer;
+    private volatile Timer sequenceTimer;
 
     // Runtime UI state
-    private ModeId currentMode = ModeId.LESSONS;
-    private boolean zenMode;
-    private Consumer<ModeId> modeNavigator;
-    private Consumer<String> toastHandler;
-    private Supplier<ModeView> activeViewSupplier;
+    private volatile ModeId currentMode = ModeId.LESSONS;
+    private volatile boolean zenMode;
+    private volatile Consumer<ModeId> modeNavigator;
+    private volatile Consumer<String> toastHandler;
+    private volatile Supplier<ModeView> activeViewSupplier;
 
     private record PendingSfNoteOn(int midi, int velocity, long fireAtMs, long durationMs) {
     }
@@ -126,11 +134,22 @@ public final class AppController implements AutoCloseable {
         this.state.sanitize();
 
         this.soundFontLoader = new SoundFontLoader();
-        this.audioEngine.setTimbre(Timbre.fromName(state.getTimbre()));
-        this.audioEngine.setReverbPercent(state.getReverbPercent());
+        this.sfLoaderExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "voicing-lab-sf-loader");
+            t.setDaemon(true);
+            return t;
+        });
+        Timbre initialTimbre;
+        int initialReverb;
+        synchronized (stateLock) {
+            initialTimbre = Timbre.fromName(state.getTimbre());
+            initialReverb = state.getReverbPercent();
+        }
+        this.audioEngine.setTimbre(initialTimbre);
+        this.audioEngine.setReverbPercent(initialReverb);
         this.audioEngine.start();
 
-        restoreSavedSoundFont();
+        scheduleRestoreSavedSoundFont();
 
         this.midiManager = new MidiInputManager(new MidiNoteListener() {
             @Override
@@ -163,15 +182,36 @@ public final class AppController implements AutoCloseable {
         });
     }
 
-    private void restoreSavedSoundFont() {
-        String rawPath = state.getSoundFontPath();
+    private void scheduleRestoreSavedSoundFont() {
+        String rawPath;
+        synchronized (stateLock) {
+            rawPath = state.getSoundFontPath();
+        }
         if (rawPath == null || rawPath.isBlank()) {
             return;
         }
         try {
-            soundFontLoader.load(rawPath);
-        } catch (IllegalArgumentException | IOException ex) {
-            state.setSoundFontPath("");
+            sfLoaderExecutor.execute(() -> {
+                if (closed.get()) {
+                    return;
+                }
+                try {
+                    soundFontLoader.load(rawPath);
+                    if (!closed.get()) {
+                        notifyStateChanged();
+                    }
+                } catch (IllegalArgumentException | IOException ex) {
+                    synchronized (stateLock) {
+                        state.setSoundFontPath("");
+                    }
+                    if (!closed.get()) {
+                        saveState();
+                        notifyStateChanged();
+                    }
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // Executor already shutting down.
         }
     }
 
@@ -191,6 +231,18 @@ public final class AppController implements AutoCloseable {
         if (listener != null) {
             midiListeners.add(listener);
         }
+    }
+
+    public void removeMidiStatusListener(Runnable listener) {
+        midiListeners.remove(listener);
+    }
+
+    public void clearShellBindings() {
+        this.modeNavigator = null;
+        this.toastHandler = null;
+        this.activeViewSupplier = null;
+        stateListeners.clear();
+        midiListeners.clear();
     }
 
     public void setModeNavigator(Consumer<ModeId> navigator) {
@@ -247,27 +299,47 @@ public final class AppController implements AutoCloseable {
     // --- State Accessors ---
 
     public int getKeyPc() {
-        return state.getKeyPc();
+        synchronized (stateLock) {
+            return state.getKeyPc();
+        }
     }
 
     public void setKeyPc(int keyPc, boolean announce) {
         int wrapped = NoteName.wrapPc(keyPc);
-        if (state.getKeyPc() == wrapped) {
-            return;
+        boolean changed;
+        AccidentalMode acc;
+        synchronized (stateLock) {
+            if (state.getKeyPc() == wrapped) {
+                return;
+            }
+            state.setKeyPc(wrapped);
+            changed = true;
+            acc = getAccidentalModeLocked();
         }
-        state.setKeyPc(wrapped);
-        saveState();
-        notifyStateChanged();
-        if (announce) {
-            showToast("Tom: " + NoteName.format(wrapped, getAccidentalMode()));
+        if (changed) {
+            saveState();
+            notifyStateChanged();
+            if (announce) {
+                showToast("Tom: " + NoteName.format(wrapped, acc));
+            }
         }
     }
 
     public void transposeKey(int semitones) {
-        setKeyPc(state.getKeyPc() + semitones, true);
+        int next;
+        synchronized (stateLock) {
+            next = state.getKeyPc() + semitones;
+        }
+        setKeyPc(next, true);
     }
 
     public AccidentalMode getAccidentalMode() {
+        synchronized (stateLock) {
+            return getAccidentalModeLocked();
+        }
+    }
+
+    private AccidentalMode getAccidentalModeLocked() {
         return "SHARP".equalsIgnoreCase(state.getAccidentalMode())
                 ? AccidentalMode.SHARP
                 : AccidentalMode.FLAT;
@@ -278,16 +350,21 @@ public final class AppController implements AutoCloseable {
             return;
         }
         String value = mode == AccidentalMode.SHARP ? "SHARP" : "FLAT";
-        if (value.equals(state.getAccidentalMode())) {
-            return;
+        synchronized (stateLock) {
+            if (value.equals(state.getAccidentalMode())) {
+                return;
+            }
+            state.setAccidentalMode(value);
         }
-        state.setAccidentalMode(value);
         saveState();
         notifyStateChanged();
     }
 
     public NotationStyle getNotationStyle() {
-        String raw = state.getNotationStyle();
+        String raw;
+        synchronized (stateLock) {
+            raw = state.getNotationStyle();
+        }
         if (raw == null) {
             return NotationStyle.BR;
         }
@@ -307,24 +384,30 @@ public final class AppController implements AutoCloseable {
             case US -> "US";
             case JAZZ -> "INTL";
         };
-        if (serialized.equals(state.getNotationStyle())) {
-            return;
+        synchronized (stateLock) {
+            if (serialized.equals(state.getNotationStyle())) {
+                return;
+            }
+            state.setNotationStyle(serialized);
         }
-        state.setNotationStyle(serialized);
         saveState();
         notifyStateChanged();
     }
 
     public String getPreferredStyle() {
-        return state.getPreferredStyle();
+        synchronized (stateLock) {
+            return state.getPreferredStyle();
+        }
     }
 
     public void setPreferredStyle(String style) {
         String safe = (style == null || style.isBlank()) ? "Nenhum" : style.trim();
-        if (safe.equals(state.getPreferredStyle())) {
-            return;
+        synchronized (stateLock) {
+            if (safe.equals(state.getPreferredStyle())) {
+                return;
+            }
+            state.setPreferredStyle(safe);
         }
-        state.setPreferredStyle(safe);
         saveState();
         notifyStateChanged();
     }
@@ -338,7 +421,9 @@ public final class AppController implements AutoCloseable {
             return;
         }
         audioEngine.setTimbre(timbre);
-        state.setTimbre(timbre.name());
+        synchronized (stateLock) {
+            state.setTimbre(timbre.name());
+        }
         saveState();
         notifyStateChanged();
     }
@@ -347,49 +432,71 @@ public final class AppController implements AutoCloseable {
         return audioEngine.getReverbPercent();
     }
 
+    public void setReverbPercentLive(int percent) {
+        int clamped = Math.max(AppState.MIN_REVERB_PERCENT, Math.min(AppState.MAX_REVERB_PERCENT, percent));
+        audioEngine.setReverbPercent(clamped);
+        synchronized (stateLock) {
+            state.setReverbPercent(clamped);
+        }
+    }
+
     public void setReverbPercent(int percent) {
         int clamped = Math.max(AppState.MIN_REVERB_PERCENT, Math.min(AppState.MAX_REVERB_PERCENT, percent));
         audioEngine.setReverbPercent(clamped);
-        state.setReverbPercent(clamped);
+        synchronized (stateLock) {
+            state.setReverbPercent(clamped);
+        }
         saveState();
         notifyStateChanged();
     }
 
     public boolean isArpeggio() {
-        return state.isArpeggio();
+        synchronized (stateLock) {
+            return state.isArpeggio();
+        }
     }
 
     public void setArpeggio(boolean arpeggio) {
-        if (state.isArpeggio() == arpeggio) {
-            return;
+        synchronized (stateLock) {
+            if (state.isArpeggio() == arpeggio) {
+                return;
+            }
+            state.setArpeggio(arpeggio);
         }
-        state.setArpeggio(arpeggio);
         saveState();
         notifyStateChanged();
     }
 
     public boolean isShowPianoNotes() {
-        return state.isShowPianoNotes();
+        synchronized (stateLock) {
+            return state.isShowPianoNotes();
+        }
     }
 
     public void setShowPianoNotes(boolean show) {
-        if (state.isShowPianoNotes() == show) {
-            return;
+        synchronized (stateLock) {
+            if (state.isShowPianoNotes() == show) {
+                return;
+            }
+            state.setShowPianoNotes(show);
         }
-        state.setShowPianoNotes(show);
         saveState();
         notifyStateChanged();
     }
 
     public boolean isShowPianoQwerty() {
-        return state.isShowPianoQwerty();
+        synchronized (stateLock) {
+            return state.isShowPianoQwerty();
+        }
     }
 
     public void setShowPianoQwerty(boolean show) {
-        if (state.isShowPianoQwerty() == show) {
-            return;
+        synchronized (stateLock) {
+            if (state.isShowPianoQwerty() == show) {
+                return;
+            }
+            state.setShowPianoQwerty(show);
         }
-        state.setShowPianoQwerty(show);
         saveState();
         notifyStateChanged();
     }
@@ -407,12 +514,16 @@ public final class AppController implements AutoCloseable {
     }
 
     public List<String> getCompletedLessons() {
-        return List.copyOf(state.getCompletedLessons());
+        synchronized (stateLock) {
+            return List.copyOf(state.getCompletedLessons());
+        }
     }
 
     public void setCompletedLessons(List<String> lessons) {
-        state.setCompletedLessons(lessons == null ? List.of() : lessons);
-        state.sanitize();
+        synchronized (stateLock) {
+            state.setCompletedLessons(lessons == null ? List.of() : lessons);
+            state.sanitize();
+        }
         saveState();
         notifyStateChanged();
     }
@@ -421,108 +532,139 @@ public final class AppController implements AutoCloseable {
         if (lessonId == null || lessonId.isBlank()) {
             return;
         }
-        List<String> list = new ArrayList<>(state.getCompletedLessons());
-        if (list.contains(lessonId)) {
-            list.remove(lessonId);
-        } else {
-            list.add(lessonId);
+        synchronized (stateLock) {
+            List<String> list = new ArrayList<>(state.getCompletedLessons());
+            if (list.contains(lessonId)) {
+                list.remove(lessonId);
+            } else {
+                list.add(lessonId);
+            }
+            state.setCompletedLessons(list);
+            state.sanitize();
         }
-        setCompletedLessons(list);
+        saveState();
+        notifyStateChanged();
     }
 
     public List<SavedChordEntry> getPanelBuilder() {
-        List<SavedChordEntry> copy = new ArrayList<>();
-        for (SavedChordEntry entry : state.getPanelBuilder()) {
-            if (entry != null) {
-                copy.add(entry.copy());
+        synchronized (stateLock) {
+            List<SavedChordEntry> copy = new ArrayList<>();
+            for (SavedChordEntry entry : state.getPanelBuilder()) {
+                if (entry != null) {
+                    copy.add(entry.copy());
+                }
             }
+            return copy;
         }
-        return copy;
     }
 
     public void setPanelBuilder(List<SavedChordEntry> entries) {
-        state.setPanelBuilder(entries == null ? List.of() : entries);
-        state.sanitize();
+        synchronized (stateLock) {
+            state.setPanelBuilder(entries == null ? List.of() : entries);
+            state.sanitize();
+        }
         saveState();
         notifyStateChanged();
     }
 
     public List<SavedChordEntry> getCustomMetroChords() {
-        List<SavedChordEntry> copy = new ArrayList<>();
-        for (SavedChordEntry entry : state.getCustomMetroChords()) {
-            if (entry != null) {
-                copy.add(entry.copy());
+        synchronized (stateLock) {
+            List<SavedChordEntry> copy = new ArrayList<>();
+            for (SavedChordEntry entry : state.getCustomMetroChords()) {
+                if (entry != null) {
+                    copy.add(entry.copy());
+                }
             }
+            return copy;
         }
-        return copy;
     }
 
     public void setCustomMetroChords(List<SavedChordEntry> entries) {
-        state.setCustomMetroChords(entries == null ? List.of() : entries);
-        state.sanitize();
+        synchronized (stateLock) {
+            state.setCustomMetroChords(entries == null ? List.of() : entries);
+            state.sanitize();
+        }
         saveState();
         notifyStateChanged();
     }
 
     public Map<String, List<String>> getDiscoveredChords() {
-        Map<String, List<String>> copy = new LinkedHashMap<>();
-        for (Map.Entry<String, List<String>> entry : state.getDiscoveredChords().entrySet()) {
-            copy.put(entry.getKey(), List.copyOf(entry.getValue()));
+        synchronized (stateLock) {
+            Map<String, List<String>> copy = new LinkedHashMap<>();
+            for (Map.Entry<String, List<String>> entry : state.getDiscoveredChords().entrySet()) {
+                copy.put(entry.getKey(), List.copyOf(entry.getValue()));
+            }
+            return copy;
         }
-        return copy;
     }
 
     public void setDiscoveredChords(Map<String, List<String>> discovered) {
-        state.setDiscoveredChords(discovered == null ? Map.of() : discovered);
-        state.sanitize();
+        synchronized (stateLock) {
+            state.setDiscoveredChords(discovered == null ? Map.of() : discovered);
+            state.sanitize();
+        }
         saveState();
         notifyStateChanged();
     }
 
     public int getCompletedWorkouts() {
-        return state.getCompletedWorkouts();
+        synchronized (stateLock) {
+            return state.getCompletedWorkouts();
+        }
     }
 
     public void setCompletedWorkouts(int count) {
         int clamped = Math.max(0, Math.min(AppState.MAX_WORKOUTS, count));
-        if (state.getCompletedWorkouts() == clamped) {
-            return;
+        synchronized (stateLock) {
+            if (state.getCompletedWorkouts() == clamped) {
+                return;
+            }
+            state.setCompletedWorkouts(clamped);
         }
-        state.setCompletedWorkouts(clamped);
         saveState();
         notifyStateChanged();
     }
 
     public int getReharmBpm() {
-        return state.getReharmBpm();
+        synchronized (stateLock) {
+            return state.getReharmBpm();
+        }
     }
 
     public void setReharmBpm(int bpm) {
         int clamped = Math.max(AppState.MIN_BPM, Math.min(AppState.MAX_BPM, bpm));
-        if (state.getReharmBpm() == clamped) {
-            return;
+        synchronized (stateLock) {
+            if (state.getReharmBpm() == clamped) {
+                return;
+            }
+            state.setReharmBpm(clamped);
         }
-        state.setReharmBpm(clamped);
         saveState();
         notifyStateChanged();
     }
 
     public int getReharmBeats() {
-        return state.getReharmBeats();
+        synchronized (stateLock) {
+            return state.getReharmBeats();
+        }
     }
 
     public void setReharmBeats(int beats) {
         int clamped = Math.max(AppState.MIN_BEATS, Math.min(AppState.MAX_BEATS, beats));
-        if (state.getReharmBeats() == clamped) {
-            return;
+        synchronized (stateLock) {
+            if (state.getReharmBeats() == clamped) {
+                return;
+            }
+            state.setReharmBeats(clamped);
         }
-        state.setReharmBeats(clamped);
         saveState();
         notifyStateChanged();
     }
 
     public String getSoundFontPath() {
-        return state.getSoundFontPath();
+        synchronized (stateLock) {
+            return state.getSoundFontPath();
+        }
     }
 
     public String getSoundFontDisplayName() {
@@ -539,17 +681,59 @@ public final class AppController implements AutoCloseable {
     }
 
     public void loadSoundFont(Path path) throws IOException {
-        soundFontLoader.load(path);
-        Path loaded = soundFontLoader.getLoadedPath();
-        state.setSoundFontPath(loaded == null ? "" : loaded.toString());
-        saveState();
-        notifyStateChanged();
+        try {
+            soundFontLoader.load(path);
+            Path loaded = soundFontLoader.getLoadedPath();
+            synchronized (stateLock) {
+                state.setSoundFontPath(loaded == null ? "" : loaded.toString());
+            }
+            saveState();
+            notifyStateChanged();
+        } catch (IllegalArgumentException | IOException ex) {
+            synchronized (stateLock) {
+                state.setSoundFontPath("");
+            }
+            saveState();
+            notifyStateChanged();
+            throw ex;
+        }
+    }
+
+    /**
+     * Loads a SoundFont off the EDT and invokes {@code onResult} on the EDT with {@code null}
+     * on success or a safe error message on failure.
+     */
+    public void loadSoundFontAsync(Path path, Consumer<String> onResult) {
+        if (closed.get() || path == null) {
+            return;
+        }
+        try {
+            sfLoaderExecutor.execute(() -> {
+                if (closed.get()) {
+                    return;
+                }
+                String error = null;
+                try {
+                    loadSoundFont(path);
+                } catch (IllegalArgumentException | IOException ex) {
+                    error = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                }
+                if (!closed.get() && onResult != null) {
+                    final String resultError = error;
+                    SwingUtilities.invokeLater(() -> onResult.accept(resultError));
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // Executor already shutting down.
+        }
     }
 
     public void clearSoundFont() {
         stopSoundFontNotes();
         soundFontLoader.unload();
-        state.setSoundFontPath("");
+        synchronized (stateLock) {
+            state.setSoundFontPath("");
+        }
         saveState();
         notifyStateChanged();
     }
@@ -576,7 +760,7 @@ public final class AppController implements AutoCloseable {
         if (chord == null || closed.get()) {
             return;
         }
-        playChordMidis(chord.midiNotes(), 1.85, state.isArpeggio());
+        playChordMidis(chord.midiNotes(), 1.85, isArpeggio());
     }
 
     public void playChordMidis(int[] midis, double durationSec, boolean arp) {
@@ -609,9 +793,13 @@ public final class AppController implements AutoCloseable {
         List<VoicedChord> snapshot = List.copyOf(chords);
 
         runOnEdt(() -> {
+            if (closed.get()) {
+                return;
+            }
+            stopSequence();
             final int[] index = {0};
             VoicedChord first = snapshot.get(0);
-            playChordMidis(first.midiNotes(), stepMs / 1000.0 * 1.15, state.isArpeggio());
+            playChordMidis(first.midiNotes(), stepMs / 1000.0 * 1.15, isArpeggio());
             index[0] = 1;
             if (snapshot.size() == 1) {
                 return;
@@ -622,7 +810,7 @@ public final class AppController implements AutoCloseable {
                     return;
                 }
                 VoicedChord next = snapshot.get(index[0]++);
-                playChordMidis(next.midiNotes(), stepMs / 1000.0 * 1.15, state.isArpeggio());
+                playChordMidis(next.midiNotes(), stepMs / 1000.0 * 1.15, isArpeggio());
             });
             timer.setRepeats(true);
             sequenceTimer = timer;
@@ -663,21 +851,30 @@ public final class AppController implements AutoCloseable {
             long now = System.currentTimeMillis();
             if (delayMs <= 0L) {
                 soundFontLoader.playNote(midi, velocity);
-                sfNoteOffDeadlinesMs.put(midi, now + durMs);
+                synchronized (sfQueueLock) {
+                    sfNoteOffDeadlinesMs.put(midi, now + durMs);
+                }
             } else {
-                sfPendingNoteOns.add(new PendingSfNoteOn(midi, velocity, now + delayMs, durMs));
+                synchronized (sfQueueLock) {
+                    while (sfPendingNoteOns.size() >= MAX_PENDING_SF_NOTES) {
+                        sfPendingNoteOns.remove(0);
+                    }
+                    sfPendingNoteOns.add(new PendingSfNoteOn(midi, velocity, now + delayMs, durMs));
+                }
             }
             ensureSfTickTimer();
         });
     }
 
     private void ensureSfTickTimer() {
-        if (sfTickTimer == null) {
-            sfTickTimer = new Timer(SF_TICK_MS, e -> tickSoundFontScheduler());
-            sfTickTimer.setRepeats(true);
+        Timer tick = sfTickTimer;
+        if (tick == null) {
+            tick = new Timer(SF_TICK_MS, e -> tickSoundFontScheduler());
+            tick.setRepeats(true);
+            sfTickTimer = tick;
         }
-        if (!sfTickTimer.isRunning()) {
-            sfTickTimer.start();
+        if (!tick.isRunning()) {
+            tick.start();
         }
     }
 
@@ -687,46 +884,77 @@ public final class AppController implements AutoCloseable {
             return;
         }
         long now = System.currentTimeMillis();
+        List<PendingSfNoteOn> dueOns = null;
+        List<Integer> dueOffs = null;
+        boolean empty;
 
-        if (!sfPendingNoteOns.isEmpty()) {
-            Iterator<PendingSfNoteOn> it = sfPendingNoteOns.iterator();
-            while (it.hasNext()) {
-                PendingSfNoteOn pending = it.next();
-                if (now >= pending.fireAtMs()) {
-                    soundFontLoader.playNote(pending.midi(), pending.velocity());
-                    sfNoteOffDeadlinesMs.put(pending.midi(), now + pending.durationMs());
-                    it.remove();
+        synchronized (sfQueueLock) {
+            if (!sfPendingNoteOns.isEmpty()) {
+                Iterator<PendingSfNoteOn> it = sfPendingNoteOns.iterator();
+                while (it.hasNext()) {
+                    PendingSfNoteOn pending = it.next();
+                    if (now >= pending.fireAtMs()) {
+                        if (dueOns == null) {
+                            dueOns = new ArrayList<>();
+                        }
+                        dueOns.add(pending);
+                        sfNoteOffDeadlinesMs.put(pending.midi(), now + pending.durationMs());
+                        it.remove();
+                    }
                 }
             }
-        }
 
-        if (!sfNoteOffDeadlinesMs.isEmpty()) {
-            Iterator<Map.Entry<Integer, Long>> it = sfNoteOffDeadlinesMs.entrySet().iterator();
-            while (it.hasNext()) {
-                Map.Entry<Integer, Long> entry = it.next();
-                if (now >= entry.getValue()) {
-                    soundFontLoader.noteOff(entry.getKey());
-                    it.remove();
+            if (!sfNoteOffDeadlinesMs.isEmpty()) {
+                Iterator<Map.Entry<Integer, Long>> it = sfNoteOffDeadlinesMs.entrySet().iterator();
+                while (it.hasNext()) {
+                    Map.Entry<Integer, Long> entry = it.next();
+                    if (now >= entry.getValue()) {
+                        if (dueOffs == null) {
+                            dueOffs = new ArrayList<>();
+                        }
+                        dueOffs.add(entry.getKey());
+                        it.remove();
+                    }
                 }
             }
+
+            empty = sfPendingNoteOns.isEmpty() && sfNoteOffDeadlinesMs.isEmpty();
         }
 
-        if (sfPendingNoteOns.isEmpty() && sfNoteOffDeadlinesMs.isEmpty() && sfTickTimer != null) {
-            sfTickTimer.stop();
+        if (dueOns != null) {
+            for (PendingSfNoteOn pending : dueOns) {
+                soundFontLoader.playNote(pending.midi(), pending.velocity());
+            }
+        }
+        if (dueOffs != null) {
+            for (Integer midi : dueOffs) {
+                soundFontLoader.noteOff(midi);
+            }
+        }
+        if (empty) {
+            Timer tick = sfTickTimer;
+            if (tick != null) {
+                tick.stop();
+            }
         }
     }
 
     private void stopSoundFontNotes() {
-        if (sfTickTimer != null) {
-            sfTickTimer.stop();
+        Timer tick = sfTickTimer;
+        if (tick != null) {
+            tick.stop();
         }
-        sfPendingNoteOns.clear();
-        if (soundFontLoader.isLoaded()) {
-            for (Integer midi : sfNoteOffDeadlinesMs.keySet()) {
+        List<Integer> toNoteOff;
+        synchronized (sfQueueLock) {
+            sfPendingNoteOns.clear();
+            toNoteOff = sfNoteOffDeadlinesMs.isEmpty() ? List.of() : new ArrayList<>(sfNoteOffDeadlinesMs.keySet());
+            sfNoteOffDeadlinesMs.clear();
+        }
+        if (!toNoteOff.isEmpty() && soundFontLoader.isLoaded()) {
+            for (Integer midi : toNoteOff) {
                 soundFontLoader.noteOff(midi);
             }
         }
-        sfNoteOffDeadlinesMs.clear();
     }
 
     // --- MIDI ---
@@ -766,8 +994,10 @@ public final class AppController implements AutoCloseable {
 
     public void saveState() {
         try {
-            state.sanitize();
-            repository.save(state);
+            synchronized (stateLock) {
+                state.sanitize();
+                repository.save(state);
+            }
         } catch (IOException | SecurityException ex) {
             showToast("Não foi possível salvar preferências locais.");
         }
@@ -800,21 +1030,34 @@ public final class AppController implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
-        if (SwingUtilities.isEventDispatchThread()) {
-            stopAllTimers();
-        } else {
-            stopSequence();
-            if (sfTickTimer != null) {
-                sfTickTimer.stop();
-            }
+        stopSequence();
+        Timer tick = sfTickTimer;
+        if (tick != null) {
+            tick.stop();
+        }
+        synchronized (sfQueueLock) {
             sfPendingNoteOns.clear();
             sfNoteOffDeadlinesMs.clear();
         }
+        ModeView active = getActiveView();
+        if (active != null) {
+            if (SwingUtilities.isEventDispatchThread()) {
+                active.onModeHidden();
+            } else {
+                SwingUtilities.invokeLater(active::onModeHidden);
+            }
+        }
         saveState();
+        sfLoaderExecutor.shutdownNow();
+        try {
+            sfLoaderExecutor.awaitTermination(500, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
         midiManager.close();
         soundFontLoader.close();
         audioEngine.close();

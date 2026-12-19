@@ -30,6 +30,7 @@ import javax.swing.JPanel;
 import javax.swing.JSlider;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
+import javax.swing.border.Border;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -64,6 +65,24 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
     private static final int MIN_BPM = 50;
     private static final int MAX_BPM = 130;
 
+    private static final Color BG_ACTIVE = StudioTheme.tint(StudioTheme.PRIMARY, 0.20f);
+    private static final Color BG_DONE = StudioTheme.tint(StudioTheme.SUCCESS, 0.10f);
+    private static final Border BORDER_ACTIVE = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(StudioTheme.PRIMARY, 2),
+            BorderFactory.createEmptyBorder(10, 8, 10, 8)
+    );
+    private static final Border BORDER_DONE = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(StudioTheme.SUCCESS, 1),
+            BorderFactory.createEmptyBorder(10, 8, 10, 8)
+    );
+    private static final Border BORDER_IDLE = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
+            BorderFactory.createEmptyBorder(10, 8, 10, 8)
+    );
+
+    private record StepCellRef(JPanel panel, JLabel beatLbl, JLabel noteLbl, JLabel handLbl) {
+    }
+
     private final AppController controller;
     private final PianoDockPanel pianoDock;
 
@@ -94,6 +113,8 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
 
     // Horizontal step strip
     private final JPanel stepStrip;
+    private StepCellRef[] stepCellRefs = new StepCellRef[0];
+    private int cachedPatternIndex = -1;
 
     // State
     private boolean inputMode;
@@ -724,52 +745,79 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
     }
 
     private void highlightStepStrip(VoicedChord chord, List<CurriculumCatalog.ArpStep> steps, int activeIdx) {
-        stepStrip.removeAll();
-        stepStrip.setLayout(new GridLayout(1, Math.max(1, steps.size()), 8, 0));
+        if (stepCellRefs.length != steps.size() || cachedPatternIndex != patternIndex) {
+            rebuildStepStrip(steps.size());
+        }
 
         for (int i = 0; i < steps.size(); i++) {
-            final int idx = i;
+            StepCellRef ref = stepCellRefs[i];
             CurriculumCatalog.ArpStep step = steps.get(i);
             ChordTone tone = resolveTone(chord, step);
             boolean active = (i == activeIdx);
             boolean done = (i < activeIdx);
 
+            Color bg = active ? BG_ACTIVE : (done ? BG_DONE : StudioTheme.BG);
+            Border border = active ? BORDER_ACTIVE : (done ? BORDER_DONE : BORDER_IDLE);
+            Color beatColor = active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.MUTED);
+            Color handColor = step.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3;
+
+            JPanel cell = ref.panel();
+            if (!bg.equals(cell.getBackground())) {
+                cell.setBackground(bg);
+            }
+            if (cell.getBorder() != border) {
+                cell.setBorder(border);
+            }
+
+            String beatText = formatBeatLabel(step.beatOffset());
+            if (!beatText.equals(ref.beatLbl().getText())) {
+                ref.beatLbl().setText(beatText);
+            }
+            if (!beatColor.equals(ref.beatLbl().getForeground())) {
+                ref.beatLbl().setForeground(beatColor);
+            }
+
+            String noteText = tone.fullName();
+            if (!noteText.equals(ref.noteLbl().getText())) {
+                ref.noteLbl().setText(noteText);
+            }
+
+            String handText = step.hand().name() + " · D" + step.finger();
+            if (!handText.equals(ref.handLbl().getText())) {
+                ref.handLbl().setText(handText);
+            }
+            if (!handColor.equals(ref.handLbl().getForeground())) {
+                ref.handLbl().setForeground(handColor);
+            }
+        }
+    }
+
+    private void rebuildStepStrip(int count) {
+        stepStrip.removeAll();
+        stepStrip.setLayout(new GridLayout(1, Math.max(1, count), 8, 0));
+        StepCellRef[] refs = new StepCellRef[count];
+
+        for (int i = 0; i < count; i++) {
+            final int idx = i;
             JPanel cell = new JPanel();
             cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
             cell.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            cell.setBackground(StudioTheme.BG);
+            cell.setBorder(BORDER_IDLE);
 
-            Color bg;
-            Color border;
-            if (active) {
-                bg = StudioTheme.tint(StudioTheme.PRIMARY, 0.20f);
-                border = StudioTheme.PRIMARY;
-            } else if (done) {
-                bg = StudioTheme.tint(StudioTheme.SUCCESS, 0.10f);
-                border = StudioTheme.SUCCESS;
-            } else {
-                bg = StudioTheme.BG;
-                border = StudioTheme.BORDER;
-            }
-            cell.setBackground(bg);
-            cell.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(border, active ? 2 : 1),
-                    BorderFactory.createEmptyBorder(10, 8, 10, 8)
-            ));
-
-            JLabel beatLbl = new JLabel(formatBeatLabel(step.beatOffset()), SwingConstants.CENTER);
+            JLabel beatLbl = new JLabel("", SwingConstants.CENTER);
             beatLbl.setFont(StudioTheme.FONT_MONO_BOLD);
-            beatLbl.setForeground(active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.MUTED));
+            beatLbl.setForeground(StudioTheme.MUTED);
             beatLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-            JLabel noteLbl = new JLabel(tone.fullName(), SwingConstants.CENTER);
+            JLabel noteLbl = new JLabel("", SwingConstants.CENTER);
             noteLbl.setFont(StudioTheme.FONT_CHORD_SM);
             noteLbl.setForeground(StudioTheme.FG);
             noteLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-            Color handColor = step.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3;
-            JLabel handLbl = new JLabel(step.hand().name() + " · D" + step.finger(), SwingConstants.CENTER);
+            JLabel handLbl = new JLabel("", SwingConstants.CENTER);
             handLbl.setFont(StudioTheme.FONT_MONO);
-            handLbl.setForeground(handColor);
+            handLbl.setForeground(StudioTheme.PRIMARY);
             handLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
 
             cell.add(beatLbl);
@@ -781,13 +829,23 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
             cell.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
+                    List<CurriculumCatalog.ArpStep> currentSteps = currentPattern().steps();
+                    if (currentBars.isEmpty() || idx < 0 || idx >= currentSteps.size()) {
+                        return;
+                    }
                     stepIndex = idx;
-                    controller.playNote(tone.midi(), 0.9);
+                    ChordTone clickedTone = resolveTone(currentBar(), currentSteps.get(idx));
+                    controller.playNote(clickedTone.midi(), 0.9);
                     renderAll();
                 }
             });
+
+            refs[i] = new StepCellRef(cell, beatLbl, noteLbl, handLbl);
             stepStrip.add(cell);
         }
+
+        stepCellRefs = refs;
+        cachedPatternIndex = patternIndex;
         stepStrip.revalidate();
         stepStrip.repaint();
     }

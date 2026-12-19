@@ -62,7 +62,7 @@ public final class MidiInputManager implements AutoCloseable {
                 openReceivers.add(receiver);
                 String name = info.getName();
                 connectedDeviceNames.add(name == null || name.isBlank() ? "MIDI Input" : name.trim());
-            } catch (MidiUnavailableException | SecurityException ex) {
+            } catch (MidiUnavailableException | RuntimeException ex) {
                 closeQuietly(receiver);
                 closeQuietly(transmitter);
                 closeQuietly(device);
@@ -141,8 +141,13 @@ public final class MidiInputManager implements AutoCloseable {
 
     private static final class NoteReceiver implements Receiver {
 
+        private static final int MAX_EVENTS_PER_SEC = 500;
+        private static final long RATE_WINDOW_NANOS = 1_000_000_000L;
+
         private final MidiNoteListener listener;
         private volatile boolean closed;
+        private long windowStartNanos = System.nanoTime();
+        private int eventsInWindow = 0;
 
         private NoteReceiver(MidiNoteListener listener) {
             this.listener = listener;
@@ -160,11 +165,30 @@ public final class MidiInputManager implements AutoCloseable {
                 return;
             }
             if (command == ShortMessage.NOTE_ON && velocity > 0) {
+                if (!allowEvent()) {
+                    return;
+                }
                 SwingUtilities.invokeLater(() -> listener.onNoteOn(note, velocity));
             } else if (command == ShortMessage.NOTE_OFF
                     || (command == ShortMessage.NOTE_ON && velocity == 0)) {
+                if (!allowEvent()) {
+                    return;
+                }
                 SwingUtilities.invokeLater(() -> listener.onNoteOff(note));
             }
+        }
+
+        private synchronized boolean allowEvent() {
+            long now = System.nanoTime();
+            if (now - windowStartNanos >= RATE_WINDOW_NANOS) {
+                windowStartNanos = now;
+                eventsInWindow = 0;
+            }
+            if (eventsInWindow >= MAX_EVENTS_PER_SEC) {
+                return false;
+            }
+            eventsInWindow++;
+            return true;
         }
 
         @Override

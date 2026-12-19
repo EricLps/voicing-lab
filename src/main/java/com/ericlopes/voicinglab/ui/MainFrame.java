@@ -82,6 +82,9 @@ public final class MainFrame extends JFrame {
     private final KeyEventDispatcher keyDispatcher;
     private final Set<Integer> pressedKeyCodes = new HashSet<>();
 
+    private final Runnable stateListener;
+    private final Runnable midiStatusListener;
+    private Runnable onCleanDispose;
     private boolean disposedCleanly;
 
     public MainFrame(AppController controller) {
@@ -257,6 +260,7 @@ public final class MainFrame extends JFrame {
 
         // --- Lightweight non-blocking toast overlay on layered pane ---
         toastLabel = new JLabel("", SwingConstants.CENTER);
+        toastLabel.putClientProperty("html.disable", Boolean.TRUE);
         toastLabel.setFont(StudioTheme.FONT_UI_BOLD);
         toastLabel.setForeground(StudioTheme.FG);
         toastLabel.setBackground(StudioTheme.ACCENT);
@@ -282,11 +286,13 @@ public final class MainFrame extends JFrame {
         });
 
         // --- Wire AppController callbacks ---
+        stateListener = this::syncFromController;
+        midiStatusListener = this::syncMidiButton;
         controller.setModeNavigator(this::selectMode);
         controller.setToastHandler(this::showToast);
         controller.setActiveViewSupplier(() -> views.get(controller.getCurrentMode()));
-        controller.addStateListener(this::syncFromController);
-        controller.addMidiStatusListener(this::syncMidiButton);
+        controller.addStateListener(stateListener);
+        controller.addMidiStatusListener(midiStatusListener);
 
         // --- Global KeyEventDispatcher ---
         keyDispatcher = this::dispatchGlobalKey;
@@ -349,6 +355,10 @@ public final class MainFrame extends JFrame {
 
     public PianoDockPanel getPianoDock() {
         return pianoDock;
+    }
+
+    public void setOnCleanDispose(Runnable onCleanDispose) {
+        this.onCleanDispose = onCleanDispose;
     }
 
     public void selectMode(ModeId mode) {
@@ -614,6 +624,13 @@ public final class MainFrame extends JFrame {
             return;
         }
         disposedCleanly = true;
+        ModeView active = views.get(controller.getCurrentMode());
+        if (active != null) {
+            active.onModeHidden();
+        }
+        controller.removeStateListener(stateListener);
+        controller.removeMidiStatusListener(midiStatusListener);
+        controller.clearShellBindings();
         toastTimer.stop();
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyDispatcher);
         if (guideDialog != null) {
@@ -621,6 +638,11 @@ public final class MainFrame extends JFrame {
             guideDialog = null;
         }
         controller.close();
+        Runnable clean = onCleanDispose;
+        onCleanDispose = null;
+        if (clean != null) {
+            clean.run();
+        }
         dispose();
     }
 

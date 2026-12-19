@@ -264,6 +264,9 @@ public enum ChordQuality {
     private final int[] lhOffsets;
     private final int[] rhOffsets;
     private final String handTrick;
+    private final int pcMask;
+    private final int pcCount;
+    private final int[] uniquePcOffsets;
 
     ChordQuality(
             String key,
@@ -295,6 +298,31 @@ public enum ChordQuality {
         this.lhOffsets = lhOffsets;
         this.rhOffsets = rhOffsets;
         this.handTrick = handTrick;
+
+        int mask = 0;
+        int count = 0;
+        for (int off : offsets) {
+            int pc = Math.floorMod(off, 12);
+            int bit = 1 << pc;
+            if ((mask & bit) == 0) {
+                mask |= bit;
+                count++;
+            }
+        }
+        int[] unique = new int[count];
+        int write = 0;
+        int seen = 0;
+        for (int off : offsets) {
+            int pc = Math.floorMod(off, 12);
+            int bit = 1 << pc;
+            if ((seen & bit) == 0) {
+                seen |= bit;
+                unique[write++] = pc;
+            }
+        }
+        this.pcMask = mask;
+        this.pcCount = count;
+        this.uniquePcOffsets = unique;
     }
 
     public String key() {
@@ -385,28 +413,31 @@ public enum ChordQuality {
      * Returns unique pitch-class offsets (0..11) belonging to this chord quality.
      */
     public int[] uniquePitchClassOffsets() {
-        int mask = 0;
-        int count = 0;
-        for (int off : offsets) {
-            int pc = Math.floorMod(off, 12);
-            int bit = 1 << pc;
-            if ((mask & bit) == 0) {
-                mask |= bit;
-                count++;
-            }
-        }
-        int[] result = new int[count];
-        int write = 0;
-        mask = 0;
-        for (int off : offsets) {
-            int pc = Math.floorMod(off, 12);
-            int bit = 1 << pc;
-            if ((mask & bit) == 0) {
-                mask |= bit;
-                result[write++] = pc;
-            }
-        }
-        return result;
+        return uniquePcOffsets.clone();
+    }
+
+    public int pcMask() {
+        return pcMask;
+    }
+
+    public int pcCount() {
+        return pcCount;
+    }
+
+    int[] offsetsRaw() {
+        return offsets;
+    }
+
+    int[] lhOffsetsRaw() {
+        return lhOffsets;
+    }
+
+    int[] rhOffsetsRaw() {
+        return rhOffsets;
+    }
+
+    int[] uniquePitchClassOffsetsRaw() {
+        return uniquePcOffsets;
     }
 
     public static Optional<ChordQuality> fromKey(String key) {
