@@ -440,7 +440,7 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
             Color handColor = tone.hand() == Hand.LH ? StudioTheme.WARNING : StudioTheme.SUCCESS;
 
             JPanel row = new JPanel(new BorderLayout(10, 0));
-            row.setBackground(anchor ? StudioTheme.tint(StudioTheme.PRIMARY, 0.11f) : StudioTheme.BG);
+            row.setBackground(anchor ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.16f) : StudioTheme.BG);
             row.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(anchor ? StudioTheme.PRIMARY : StudioTheme.BORDER, 1),
                     BorderFactory.createEmptyBorder(0, 10, 0, 10)

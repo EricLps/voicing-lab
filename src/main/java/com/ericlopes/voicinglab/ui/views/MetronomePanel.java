@@ -572,13 +572,13 @@ public final class MetronomePanel extends JPanel implements ModeView {
             boolean upcoming = showProx && (i == nextBarIdx);
 
             if (active && playing) {
-                ref.card().setBackground(StudioTheme.tint(StudioTheme.PRIMARY, 0.16f));
+                ref.card().setBackground(StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.20f));
                 ref.card().setBorder(BorderFactory.createLineBorder(StudioTheme.PRIMARY, 1));
                 ref.topAccent().setBackground(StudioTheme.PRIMARY);
                 ref.romanLabel().setForeground(StudioTheme.PRIMARY);
                 ref.proxBadge().setVisible(false);
             } else if (upcoming) {
-                ref.card().setBackground(StudioTheme.tint(StudioTheme.WARNING, 0.10f));
+                ref.card().setBackground(StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.WARNING, 0.14f));
                 ref.card().setBorder(BorderFactory.createLineBorder(StudioTheme.WARNING, 1));
                 ref.topAccent().setBackground(StudioTheme.WARNING);
                 ref.romanLabel().setForeground(StudioTheme.WARNING);

@@ -25,6 +25,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
@@ -158,12 +159,17 @@ public final class JamPanel extends JPanel implements ModeView {
 
         suggestionsGrid = new JPanel(new GridLayout(1, 3, 12, 0));
         suggestionsGrid.setBackground(StudioTheme.CONTENT);
+        suggestionsGrid.setPreferredSize(new Dimension(0, 120));
         suggSection.add(suggestionsGrid, BorderLayout.CENTER);
 
-        JPanel center = new JPanel(new BorderLayout(0, 14));
+        JPanel stack = new JPanel(new BorderLayout(0, 14));
+        stack.setBackground(StudioTheme.CONTENT);
+        stack.add(heroCard, BorderLayout.NORTH);
+        stack.add(suggSection, BorderLayout.CENTER);
+
+        JPanel center = new JPanel(new BorderLayout(0, 0));
         center.setBackground(StudioTheme.CONTENT);
-        center.add(heroCard, BorderLayout.NORTH);
-        center.add(suggSection, BorderLayout.CENTER);
+        center.add(stack, BorderLayout.NORTH);
 
         add(topBar, BorderLayout.NORTH);
         add(center, BorderLayout.CENTER);
