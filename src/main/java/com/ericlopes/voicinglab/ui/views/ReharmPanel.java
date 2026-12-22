@@ -413,7 +413,7 @@ public final class ReharmPanel extends JPanel implements ModeView {
             JPanel card = new JPanel();
             card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
             card.setPreferredSize(new Dimension(178, 152));
-            card.setBackground(selected ? StudioTheme.tint(StudioTheme.PRIMARY, 0.14f) : StudioTheme.CARD);
+            card.setBackground(selected ? StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.18f) : StudioTheme.CARD);
             Color border = selected ? StudioTheme.PRIMARY : (bar.passing() ? StudioTheme.WARNING : StudioTheme.BORDER);
             card.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(border, selected ? 2 : 1),

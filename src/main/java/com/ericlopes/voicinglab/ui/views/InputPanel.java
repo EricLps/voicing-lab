@@ -476,8 +476,8 @@ public final class InputPanel extends JPanel implements ModeView {
                 card.setContentAreaFilled(true);
                 card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 card.setBackground(active
-                        ? StudioTheme.tint(StudioTheme.PRIMARY, 0.22f)
-                        : (done ? StudioTheme.tint(StudioTheme.SUCCESS, 0.10f) : StudioTheme.BG));
+                        ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.24f)
+                        : (done ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.SUCCESS, 0.14f) : StudioTheme.BG));
                 card.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(
                                 active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.BORDER), 1
@@ -555,7 +555,7 @@ public final class InputPanel extends JPanel implements ModeView {
             int pc = NoteName.wrapPc(targetRootPc + off);
             boolean hit = playedPcs.contains(pc);
             String label = hit || hintOn || matched ? NoteName.format(pc, acc) : "?";
-            Color bg = hit ? StudioTheme.SUCCESS : (hintOn ? StudioTheme.tint(StudioTheme.PRIMARY, 0.25f) : StudioTheme.BG);
+            Color bg = hit ? StudioTheme.SUCCESS : (hintOn ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.26f) : StudioTheme.BG);
             Color fg = hit ? StudioTheme.BG : (hintOn ? StudioTheme.FG : StudioTheme.MUTED);
             Color border = hit ? StudioTheme.SUCCESS : (hintOn ? StudioTheme.PRIMARY : StudioTheme.BORDER_STRONG);
             badgesPanel.add(new PitchBadge(label, bg, fg, border));

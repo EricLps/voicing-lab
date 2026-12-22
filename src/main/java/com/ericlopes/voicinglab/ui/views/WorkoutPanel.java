@@ -54,7 +54,7 @@ public final class WorkoutPanel extends JPanel implements ModeView {
     private static final int MAX_WORKOUT_BPM = 160;
     private static final Font FONT_TIMER_HERO = StudioTheme.FONT_MONO_BOLD.deriveFont(46.0f);
 
-    private static final Color BG_CARD_ACTIVE = StudioTheme.tint(StudioTheme.PRIMARY, 0.14f);
+    private static final Color BG_CARD_ACTIVE = StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.18f);
     private static final Border BORDER_CARD_ACTIVE = BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(StudioTheme.PRIMARY, 2),
             BorderFactory.createEmptyBorder(16, 16, 16, 16)

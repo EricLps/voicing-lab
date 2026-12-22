@@ -385,7 +385,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
 
         JPanel afterBox = new JPanel();
         afterBox.setLayout(new BoxLayout(afterBox, BoxLayout.Y_AXIS));
-        afterBox.setBackground(StudioTheme.tint(StudioTheme.PRIMARY, 0.10f));
+        afterBox.setBackground(StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.14f));
         afterBox.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(StudioTheme.PRIMARY, 1),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)
@@ -556,7 +556,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
                 pill.setOpaque(true);
                 pill.setContentAreaFilled(true);
                 pill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                pill.setBackground(active ? StudioTheme.tint(StudioTheme.PRIMARY, 0.22f) : StudioTheme.CARD);
+                pill.setBackground(active ? StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.24f) : StudioTheme.CARD);
                 pill.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(active ? StudioTheme.PRIMARY : StudioTheme.BORDER, 1),
                         BorderFactory.createEmptyBorder(7, 10, 7, 10)

@@ -575,7 +575,7 @@ public final class GridPanel extends JPanel implements ModeView {
         boolean selected = (secIdx == selectedSection && slotIdx == selectedSlot);
 
         JPanel card = new JPanel(new BorderLayout(0, 6));
-        card.setBackground(selected ? StudioTheme.tint(StudioTheme.PRIMARY, 0.14f) : StudioTheme.CARD);
+        card.setBackground(selected ? StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.18f) : StudioTheme.CARD);
         card.setPreferredSize(new Dimension(220, 142));
         card.setMinimumSize(new Dimension(180, 138));
         card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));

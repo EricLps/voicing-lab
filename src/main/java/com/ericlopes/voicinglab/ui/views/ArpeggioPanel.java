@@ -65,8 +65,8 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
     private static final int MIN_BPM = 50;
     private static final int MAX_BPM = 130;
 
-    private static final Color BG_ACTIVE = StudioTheme.tint(StudioTheme.PRIMARY, 0.20f);
-    private static final Color BG_DONE = StudioTheme.tint(StudioTheme.SUCCESS, 0.10f);
+    private static final Color BG_ACTIVE = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.24f);
+    private static final Color BG_DONE = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.SUCCESS, 0.14f);
     private static final Border BORDER_ACTIVE = BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(StudioTheme.PRIMARY, 2),
             BorderFactory.createEmptyBorder(10, 8, 10, 8)
@@ -187,6 +187,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         qualityCombo.setForeground(StudioTheme.FG);
         qualityCombo.setFocusable(false);
         qualityCombo.setRenderer(new MatteRenderer());
+        qualityCombo.setPreferredSize(new Dimension(112, 28));
         selectQualityInCombo(singleQuality);
         leftControls.add(qualityCombo);
 
@@ -358,10 +359,14 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         stripCard.add(stepStrip, BorderLayout.CENTER);
 
         // Main vertical assembly
-        JPanel center = new JPanel(new BorderLayout(0, 14));
+        JPanel stack = new JPanel(new BorderLayout(0, 14));
+        stack.setBackground(StudioTheme.CONTENT);
+        stack.add(heroCard, BorderLayout.NORTH);
+        stack.add(stripCard, BorderLayout.CENTER);
+
+        JPanel center = new JPanel(new BorderLayout(0, 0));
         center.setBackground(StudioTheme.CONTENT);
-        center.add(heroCard, BorderLayout.NORTH);
-        center.add(stripCard, BorderLayout.CENTER);
+        center.add(stack, BorderLayout.NORTH);
 
         add(topBar, BorderLayout.NORTH);
         add(center, BorderLayout.CENTER);
@@ -795,6 +800,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
     private void rebuildStepStrip(int count) {
         stepStrip.removeAll();
         stepStrip.setLayout(new GridLayout(1, Math.max(1, count), 8, 0));
+        stepStrip.setPreferredSize(new Dimension(0, 118));
         StepCellRef[] refs = new StepCellRef[count];
 
         for (int i = 0; i < count; i++) {
@@ -820,11 +826,13 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
             handLbl.setForeground(StudioTheme.PRIMARY);
             handLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+            cell.add(Box.createVerticalGlue());
             cell.add(beatLbl);
             cell.add(Box.createVerticalStrut(6));
             cell.add(noteLbl);
             cell.add(Box.createVerticalStrut(4));
             cell.add(handLbl);
+            cell.add(Box.createVerticalGlue());
 
             cell.addMouseListener(new MouseAdapter() {
                 @Override

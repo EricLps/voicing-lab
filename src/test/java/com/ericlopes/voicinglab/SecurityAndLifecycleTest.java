@@ -8,9 +8,14 @@ import com.ericlopes.voicinglab.persistence.StateRepository;
 import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.ChordDetector;
 import com.ericlopes.voicinglab.theory.NotationStyle;
+import com.ericlopes.voicinglab.ui.StudioComponents;
+import com.ericlopes.voicinglab.ui.StudioTheme;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import javax.swing.JButton;
+import java.awt.Color;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -214,5 +219,24 @@ class SecurityAndLifecycleTest {
             engine.start();
             assertFalse(engine.isHardwareAvailable());
         });
+    }
+
+    @Test
+    void surfaceTintAndToggleBackgroundAreAlwaysOpaque() {
+        float[] ratios = {-0.5f, 0.0f, 0.2f, 1.0f, 2.0f};
+        for (float ratio : ratios) {
+            Color c = StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, ratio);
+            assertEquals(255, c.getAlpha(), "surfaceTint must be opaque for ratio=" + ratio);
+            Color fallback = StudioTheme.surfaceTint(null, null, ratio);
+            assertEquals(255, fallback.getAlpha(), "surfaceTint fallback must be opaque for ratio=" + ratio);
+        }
+
+        JButton textBtn = StudioComponents.studioButton("Ativo", null);
+        StudioComponents.setToggleOn(textBtn, true);
+        assertEquals(255, textBtn.getBackground().getAlpha());
+
+        JButton iconBtn = StudioComponents.iconButton(null, "Tooltip");
+        StudioComponents.setToggleOn(iconBtn, true);
+        assertEquals(255, iconBtn.getBackground().getAlpha());
     }
 }

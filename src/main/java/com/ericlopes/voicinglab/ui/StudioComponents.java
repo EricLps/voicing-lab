@@ -213,7 +213,7 @@ public final class StudioComponents {
 
     private static void applyToggleVisuals(JButton button, boolean active) {
         if (active) {
-            button.setBackground(StudioTheme.tint(StudioTheme.PRIMARY, 0.22f));
+            button.setBackground(StudioTheme.surfaceTint(hasText(button) ? StudioTheme.CARD : StudioTheme.SIDEBAR, StudioTheme.PRIMARY, 0.24f));
             button.setForeground(StudioTheme.FG);
             button.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(StudioTheme.PRIMARY, 1),

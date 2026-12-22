@@ -266,6 +266,8 @@ public final class StudioTheme {
 
     /**
      * Returns {@code c} with the given opacity {@code alpha} clamped to [0, 1].
+     * Do NOT pass translucent colors returned by this method to {@code JComponent.setBackground(...)}
+     * on opaque Swing components (that causes backbuffer ghosting); use {@link #surfaceTint(Color, Color, float)} instead.
      */
     public static Color tint(Color c, float alpha) {
         if (c == null) {
@@ -273,6 +275,21 @@ public final class StudioTheme {
         }
         float clamped = Math.max(0.0f, Math.min(1.0f, alpha));
         return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.round(clamped * 255.0f));
+    }
+
+    /**
+     * Blends an opaque {@code surface} toward {@code accent} by {@code ratio} clamped to [0, 1]
+     * and always returns a fully opaque color ({@code alpha == 255}) safe for Swing component backgrounds.
+     */
+    public static Color surfaceTint(Color surface, Color accent, float ratio) {
+        Color base = surface == null ? BG : surface;
+        Color over = accent == null ? PRIMARY : accent;
+        float t = Math.max(0.0f, Math.min(1.0f, ratio));
+        float inv = 1.0f - t;
+        int r = Math.round(base.getRed() * inv + over.getRed() * t);
+        int g = Math.round(base.getGreen() * inv + over.getGreen() * t);
+        int b = Math.round(base.getBlue() * inv + over.getBlue() * t);
+        return new Color(clampByte(r), clampByte(g), clampByte(b));
     }
 
     /**
