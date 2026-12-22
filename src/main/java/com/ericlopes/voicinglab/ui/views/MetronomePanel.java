@@ -1005,6 +1005,7 @@ public final class MetronomePanel extends JPanel implements ModeView {
     @SuppressWarnings("serial")
     private static final class BarProgressStrip extends JComponent {
         private double progress;
+        private int lastFilledPx = -1;
 
         private BarProgressStrip() {
             setPreferredSize(new Dimension(100, 5));
@@ -1012,21 +1013,30 @@ public final class MetronomePanel extends JPanel implements ModeView {
 
         private void setProgress(double value) {
             double clamped = Math.max(0.0, Math.min(1.0, value));
-            if (Math.abs(this.progress - clamped) > 0.001) {
-                this.progress = clamped;
-                repaint();
+            this.progress = clamped;
+            int w = getWidth();
+            int newPx = clamped <= 0.0 ? 0 : (int) Math.round(w * clamped);
+            if (newPx == lastFilledPx) {
+                return;
             }
+            int oldPx = Math.max(0, lastFilledPx);
+            lastFilledPx = newPx;
+            int x = Math.min(oldPx, newPx);
+            int dirtyW = Math.abs(newPx - oldPx) + 1;
+            repaint(x, 0, dirtyW, getHeight());
         }
 
         @Override
         protected void paintComponent(Graphics g) {
             int w = getWidth();
             int h = getHeight();
+            int filled = progress <= 0.0 ? 0 : (int) Math.round(w * progress);
+            lastFilledPx = filled;
             g.setColor(StudioTheme.BG);
             g.fillRect(0, 0, w, h);
-            if (progress > 0.0) {
+            if (filled > 0) {
                 g.setColor(StudioTheme.PRIMARY);
-                g.fillRect(0, 0, (int) Math.round(w * progress), h);
+                g.fillRect(0, 0, filled, h);
             }
         }
     }

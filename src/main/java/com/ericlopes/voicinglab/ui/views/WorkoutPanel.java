@@ -1,6 +1,8 @@
 package com.ericlopes.voicinglab.ui.views;
 
+import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog;
+import com.ericlopes.voicinglab.theory.NotationStyle;
 import com.ericlopes.voicinglab.theory.NoteName;
 import com.ericlopes.voicinglab.theory.VoicedChord;
 import com.ericlopes.voicinglab.theory.VoicingEngine;
@@ -24,6 +26,7 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
+import javax.swing.border.Border;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -50,6 +53,36 @@ public final class WorkoutPanel extends JPanel implements ModeView {
     private static final int PHASE2_START_REMAINING = 180;
     private static final int MAX_WORKOUT_BPM = 160;
     private static final Font FONT_TIMER_HERO = StudioTheme.FONT_MONO_BOLD.deriveFont(46.0f);
+
+    private static final Color BG_CARD_ACTIVE = StudioTheme.tint(StudioTheme.PRIMARY, 0.14f);
+    private static final Border BORDER_CARD_ACTIVE = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(StudioTheme.PRIMARY, 2),
+            BorderFactory.createEmptyBorder(16, 16, 16, 16)
+    );
+    private static final Border BORDER_CARD_IDLE = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
+            BorderFactory.createEmptyBorder(16, 16, 16, 16)
+    );
+    private static final Border BORDER_DOT_ON = BorderFactory.createLineBorder(StudioTheme.FG, 1);
+    private static final Border BORDER_DOT_OFF = BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1);
+    private static final Border BORDER_PHASE_PRIMARY = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(StudioTheme.PRIMARY, 1),
+            BorderFactory.createEmptyBorder(3, 10, 3, 10)
+    );
+    private static final Border BORDER_PHASE_WARNING = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(StudioTheme.WARNING, 1),
+            BorderFactory.createEmptyBorder(3, 10, 3, 10)
+    );
+
+    private record WorkoutCardRef(
+            JPanel card,
+            JLabel romanLbl,
+            JLabel symLbl,
+            JLabel formulaLbl,
+            JLabel trickLbl,
+            JPanel[] beatDots
+    ) {
+    }
 
     private final AppController controller;
     private final PianoDockPanel pianoDock;
@@ -78,6 +111,11 @@ public final class WorkoutPanel extends JPanel implements ModeView {
     private int phase2LoopsSinceBump;
 
     private List<VoicedChord> currentBars = List.of();
+    private WorkoutCardRef[] cardRefs = new WorkoutCardRef[0];
+    private int cachedProgIndex = -1;
+    private int cachedKeyPc = -1;
+    private AccidentalMode cachedAcc;
+    private NotationStyle cachedNotation;
     private Timer beatTimer;
     private Timer clockTimer;
 
@@ -397,10 +435,10 @@ public final class WorkoutPanel extends JPanel implements ModeView {
         Color phaseColor = phase2 ? StudioTheme.WARNING : StudioTheme.PRIMARY;
         phaseBadge.setText(phase2 ? "Fase 2/2 · +5 BPM / 2 voltas" : "Fase 1/2 · Aquecimento");
         phaseBadge.setForeground(phaseColor);
-        phaseBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(phaseColor, 1),
-                BorderFactory.createEmptyBorder(3, 10, 3, 10)
-        ));
+        Border phaseBorder = phase2 ? BORDER_PHASE_WARNING : BORDER_PHASE_PRIMARY;
+        if (phaseBadge.getBorder() != phaseBorder) {
+            phaseBadge.setBorder(phaseBorder);
+        }
 
         float progress = 1.0f - (remainingSeconds / (float) TOTAL_SECONDS);
         progressBar.setState(progress, phaseColor);
@@ -410,27 +448,70 @@ public final class WorkoutPanel extends JPanel implements ModeView {
     }
 
     private void renderChordGrid() {
-        chordGrid.removeAll();
         CurriculumCatalog.Progression prog = currentProgression();
+        int keyPc = controller.getKeyPc();
+        AccidentalMode acc = controller.getAccidentalMode();
+        NotationStyle notation = controller.getNotationStyle();
+
+        if (cachedProgIndex != progIndex
+                || cachedKeyPc != keyPc
+                || cachedAcc != acc
+                || cachedNotation != notation
+                || cardRefs.length != currentBars.size()) {
+            rebuildChordGrid(prog, keyPc, acc, notation);
+        }
+
+        for (int i = 0; i < cardRefs.length; i++) {
+            WorkoutCardRef ref = cardRefs[i];
+            boolean active = (i == currentBarIndex);
+            Color cardBg = active ? BG_CARD_ACTIVE : StudioTheme.CARD;
+            Border cardBorder = active ? BORDER_CARD_ACTIVE : BORDER_CARD_IDLE;
+            Color romanColor = active ? StudioTheme.PRIMARY : StudioTheme.MUTED;
+
+            if (!cardBg.equals(ref.card().getBackground())) {
+                ref.card().setBackground(cardBg);
+            }
+            if (ref.card().getBorder() != cardBorder) {
+                ref.card().setBorder(cardBorder);
+            }
+            if (!romanColor.equals(ref.romanLbl().getForeground())) {
+                ref.romanLbl().setForeground(romanColor);
+            }
+
+            JPanel[] dots = ref.beatDots();
+            for (int b = 0; b < dots.length; b++) {
+                boolean on = active && b == currentBeat;
+                Color dotBg = on ? (b == 0 ? StudioTheme.WARNING : StudioTheme.PRIMARY) : StudioTheme.BG;
+                Border dotBorder = on ? BORDER_DOT_ON : BORDER_DOT_OFF;
+                JPanel dot = dots[b];
+                if (!dotBg.equals(dot.getBackground())) {
+                    dot.setBackground(dotBg);
+                }
+                if (dot.getBorder() != dotBorder) {
+                    dot.setBorder(dotBorder);
+                }
+            }
+        }
+    }
+
+    private void rebuildChordGrid(CurriculumCatalog.Progression prog, int keyPc, AccidentalMode acc, NotationStyle notation) {
+        chordGrid.removeAll();
         int cols = Math.max(1, Math.min(4, currentBars.size()));
         chordGrid.setLayout(new GridLayout(1, cols, 12, 0));
+        WorkoutCardRef[] refs = new WorkoutCardRef[currentBars.size()];
 
         for (int i = 0; i < currentBars.size(); i++) {
             VoicedChord chord = currentBars.get(i);
             int beats = prog.chords().get(i).beats();
-            boolean active = (i == currentBarIndex);
 
             JPanel card = new JPanel();
             card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-            card.setBackground(active ? StudioTheme.tint(StudioTheme.PRIMARY, 0.14f) : StudioTheme.CARD);
-            card.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(active ? StudioTheme.PRIMARY : StudioTheme.BORDER, active ? 2 : 1),
-                    BorderFactory.createEmptyBorder(16, 16, 16, 16)
-            ));
+            card.setBackground(StudioTheme.CARD);
+            card.setBorder(BORDER_CARD_IDLE);
 
             JLabel romanLbl = new JLabel(chord.roman());
             romanLbl.setFont(StudioTheme.FONT_MONO_BOLD);
-            romanLbl.setForeground(active ? StudioTheme.PRIMARY : StudioTheme.MUTED);
+            romanLbl.setForeground(StudioTheme.MUTED);
             romanLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             JLabel symLbl = new JLabel(StudioComponents.formatChordHtml(chord.symbol(), 28));
@@ -448,12 +529,13 @@ public final class WorkoutPanel extends JPanel implements ModeView {
 
             JPanel beatDots = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
             beatDots.setOpaque(false);
+            JPanel[] dots = new JPanel[beats];
             for (int b = 0; b < beats; b++) {
-                boolean on = active && b == currentBeat;
                 JPanel dot = new JPanel();
                 dot.setPreferredSize(new Dimension(10, 10));
-                dot.setBackground(on ? (b == 0 ? StudioTheme.WARNING : StudioTheme.PRIMARY) : StudioTheme.BG);
-                dot.setBorder(BorderFactory.createLineBorder(on ? StudioTheme.FG : StudioTheme.BORDER_STRONG, 1));
+                dot.setBackground(StudioTheme.BG);
+                dot.setBorder(BORDER_DOT_OFF);
+                dots[b] = dot;
                 beatDots.add(dot);
             }
             beatDots.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -469,8 +551,15 @@ public final class WorkoutPanel extends JPanel implements ModeView {
             card.add(Box.createVerticalStrut(12));
             card.add(beatDots);
 
+            refs[i] = new WorkoutCardRef(card, romanLbl, symLbl, formulaLbl, trickLbl, dots);
             chordGrid.add(card);
         }
+
+        cardRefs = refs;
+        cachedProgIndex = progIndex;
+        cachedKeyPc = keyPc;
+        cachedAcc = acc;
+        cachedNotation = notation;
         chordGrid.revalidate();
         chordGrid.repaint();
     }

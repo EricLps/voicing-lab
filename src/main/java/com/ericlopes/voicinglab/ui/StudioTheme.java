@@ -109,7 +109,7 @@ public final class StudioTheme {
     /**
      * Configures FlatDarkLaf with flat matte studio UIManager defaults.
      */
-    public static void apply() {
+    public static synchronized void apply() {
         if (applied) {
             return;
         }

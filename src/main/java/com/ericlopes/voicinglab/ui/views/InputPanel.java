@@ -116,6 +116,7 @@ public final class InputPanel extends JPanel implements ModeView {
     private boolean autoAdvance;
     private boolean matched;
     private boolean updatingUi;
+    private AccidentalMode lastComboAcc;
 
     private record TrailItem(int pc, String label) {
         @Override
@@ -598,9 +599,8 @@ public final class InputPanel extends JPanel implements ModeView {
         }
 
         if (activeMidis.size() >= 2) {
-            Optional<ChordDetector.DetectedChord> det = ChordDetector.detect(activeMidis, acc, not);
-            detectedLabel.setText(det.map(d -> "Detectado: " + d.symbol() + (d.exact() ? " (exato)" : " (aproximado)"))
-                    .orElse(""));
+            Optional<String> det = ChordDetector.detectSymbolOnly(activeMidis, acc, not);
+            detectedLabel.setText(det.map(sym -> "Detectado: " + sym).orElse(""));
         } else {
             detectedLabel.setText("");
         }
@@ -645,15 +645,20 @@ public final class InputPanel extends JPanel implements ModeView {
 
     private void rebuildTrailCombo() {
         AccidentalMode acc = controller.getAccidentalMode();
-        trailCombo.removeAllItems();
-        for (int pc = 0; pc < 12; pc++) {
-            trailCombo.addItem(new TrailItem(pc, "Trilha do " + NoteName.format(pc, acc)));
+        if (lastComboAcc != acc) {
+            lastComboAcc = acc;
+            trailCombo.removeAllItems();
+            for (int pc = 0; pc < 12; pc++) {
+                trailCombo.addItem(new TrailItem(pc, "Trilha do " + NoteName.format(pc, acc)));
+            }
+            trailCombo.addItem(new TrailItem(RANDOM_TRAIL, "Aleatório"));
         }
-        trailCombo.addItem(new TrailItem(RANDOM_TRAIL, "Aleatório"));
 
         for (int i = 0; i < trailCombo.getItemCount(); i++) {
             if (trailCombo.getItemAt(i).pc() == trailMode) {
-                trailCombo.setSelectedIndex(i);
+                if (trailCombo.getSelectedIndex() != i) {
+                    trailCombo.setSelectedIndex(i);
+                }
                 break;
             }
         }

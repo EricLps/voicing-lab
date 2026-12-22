@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.TreeSet;
 
 /**
  * Realizes {@link ChordQuality} templates into playable MIDI voicings inside [{@link NoteName#PIANO_MIN}, {@link NoteName#PIANO_MAX}].
@@ -30,8 +29,8 @@ public final class VoicingEngine {
         Objects.requireNonNull(q, "quality");
         AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
         int rootMod = NoteName.wrapPc(rootPc);
-        int[] lhOff = q.lhOffsets();
-        int[] rhOff = q.rhOffsets();
+        int[] lhOff = q.lhOffsetsRaw();
+        int[] rhOff = q.rhOffsetsRaw();
 
         double bestScore = Double.POSITIVE_INFINITY;
         int[] bestLh = null;
@@ -129,17 +128,19 @@ public final class VoicingEngine {
 
         int[] midiNotes = new int[tones.size()];
         List<String> noteNames = new ArrayList<>(tones.size());
-        TreeSet<Integer> pcSet = new TreeSet<>();
+        int pcMask = 0;
         for (int i = 0; i < tones.size(); i++) {
             ChordTone t = tones.get(i);
             midiNotes[i] = t.midi();
             noteNames.add(t.name());
-            pcSet.add(t.pc());
+            pcMask |= (1 << t.pc());
         }
-        int[] pitchClasses = new int[pcSet.size()];
+        int[] pitchClasses = new int[Integer.bitCount(pcMask)];
         int idx = 0;
-        for (Integer pc : pcSet) {
-            pitchClasses[idx++] = pc;
+        for (int pc = 0; pc < 12; pc++) {
+            if ((pcMask & (1 << pc)) != 0) {
+                pitchClasses[idx++] = pc;
+            }
         }
 
         String symbol = q.formatSymbol(rootMod, safeAcc, safeNot);
@@ -173,7 +174,7 @@ public final class VoicingEngine {
     }
 
     private static List<ChordTone> buildClosedTones(int rootMod, ChordQuality q, AccidentalMode acc, int inversion) {
-        int[] pcOffsets = q.uniquePitchClassOffsets();
+        int[] pcOffsets = q.uniquePitchClassOffsetsRaw();
         int[] midis = new int[pcOffsets.length];
         int anchor = 56 + rootMod;
         while (anchor > 64) {
@@ -213,7 +214,7 @@ public final class VoicingEngine {
     }
 
     private static List<ChordTone> buildDrop2Tones(int rootMod, ChordQuality q, AccidentalMode acc) {
-        int[] pcOffsets = q.uniquePitchClassOffsets();
+        int[] pcOffsets = q.uniquePitchClassOffsetsRaw();
         int[] midis = new int[pcOffsets.length];
         int anchor = 60 + rootMod;
         while (anchor > 66) {
@@ -247,7 +248,7 @@ public final class VoicingEngine {
     }
 
     private static List<ChordTone> buildRootlessTones(int rootMod, ChordQuality q, AccidentalMode acc) {
-        int[] pcOffsets = q.uniquePitchClassOffsets();
+        int[] pcOffsets = q.uniquePitchClassOffsetsRaw();
         List<Integer> filtered = new ArrayList<>(pcOffsets.length);
         for (int off : pcOffsets) {
             if (off != 0) {

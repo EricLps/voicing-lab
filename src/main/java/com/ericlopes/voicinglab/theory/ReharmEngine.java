@@ -1,7 +1,6 @@
 package com.ericlopes.voicinglab.theory;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -243,8 +242,8 @@ public final class ReharmEngine {
         }
 
         // 2. RH connector arpeggio linking upper tones of fromQ to toQ.
-        int[] fromOff = fromQ.uniquePitchClassOffsets();
-        int[] toOff = toQ.uniquePitchClassOffsets();
+        int[] fromOff = fromQ.uniquePitchClassOffsetsRaw();
+        int[] toOff = toQ.uniquePitchClassOffsetsRaw();
         int n1 = clampRange(60 + fromR + fromOff[fromOff.length - 1], 56, 74);
         int n2 = clampRange(60 + fromR + fromOff[Math.min(1, fromOff.length - 1)] + 12, 58, 76);
         int n3 = clampRange(60 + toR + toOff[Math.min(2, toOff.length - 1)], 56, 74);
@@ -301,7 +300,7 @@ public final class ReharmEngine {
             }
             walk[i] = VoicingEngine.clampMidi(raw);
         }
-        return Arrays.stream(walk).map(VoicingEngine::clampMidi).toArray();
+        return walk;
     }
 
     private static int clampRange(int midi, int min, int max) {

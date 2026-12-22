@@ -18,6 +18,7 @@ import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
@@ -414,8 +415,17 @@ public final class PianoDockPanel extends JPanel {
 
     @SuppressWarnings("serial")
     private static final class KeyboardCanvas extends JPanel {
+        private static final KeyColor PRESSED_DEFAULT = new KeyColor(StudioTheme.PRIMARY, null);
+
         private final Rectangle2D.Double[] keyRects = new Rectangle2D.Double[KEY_COUNT];
-        private final Rectangle2D.Double[] ledRects = new Rectangle2D.Double[KEY_COUNT];
+        private final int[] keyX = new int[KEY_COUNT];
+        private final int[] keyY = new int[KEY_COUNT];
+        private final int[] keyW = new int[KEY_COUNT];
+        private final int[] keyH = new int[KEY_COUNT];
+        private final int[] ledX = new int[KEY_COUNT];
+        private final int[] ledY = new int[KEY_COUNT];
+        private final int[] ledW = new int[KEY_COUNT];
+        private final int[] ledH = new int[KEY_COUNT];
         private final String[] flatLabels = new String[KEY_COUNT];
         private final String[] sharpLabels = new String[KEY_COUNT];
         private final String[] qwertyLabels = new String[KEY_COUNT];
@@ -443,7 +453,6 @@ public final class PianoDockPanel extends JPanel {
             for (int i = 0; i < KEY_COUNT; i++) {
                 int midi = MIN_MIDI + i;
                 keyRects[i] = new Rectangle2D.Double();
-                ledRects[i] = new Rectangle2D.Double();
                 flatLabels[i] = NoteName.format(midi, AccidentalMode.FLAT);
                 sharpLabels[i] = NoteName.format(midi, AccidentalMode.SHARP);
                 qwertyLabels[i] = AppController.MIDI_TO_QWERTY_LABEL.get(midi);
@@ -466,7 +475,7 @@ public final class PianoDockPanel extends JPanel {
                         if (onKeyPressed != null) {
                             onKeyPressed.accept(midi);
                         }
-                        repaint();
+                        repaintKey(midi);
                     }
                 }
 
@@ -474,11 +483,13 @@ public final class PianoDockPanel extends JPanel {
                 public void mouseDragged(MouseEvent e) {
                     int midi = hitTest(e.getX(), e.getY());
                     if (midi != draggingMidi) {
-                        if (draggingMidi >= MIN_MIDI) {
-                            externalPressed.remove(draggingMidi);
+                        int prev = draggingMidi;
+                        if (prev >= MIN_MIDI) {
+                            externalPressed.remove(prev);
                             if (onKeyReleased != null) {
-                                onKeyReleased.accept(draggingMidi);
+                                onKeyReleased.accept(prev);
                             }
+                            repaintKey(prev);
                         }
                         draggingMidi = midi;
                         if (midi >= MIN_MIDI) {
@@ -486,8 +497,8 @@ public final class PianoDockPanel extends JPanel {
                             if (onKeyPressed != null) {
                                 onKeyPressed.accept(midi);
                             }
+                            repaintKey(midi);
                         }
-                        repaint();
                     }
                 }
 
@@ -500,7 +511,7 @@ public final class PianoDockPanel extends JPanel {
                         if (onKeyReleased != null) {
                             onKeyReleased.accept(released);
                         }
-                        repaint();
+                        repaintKey(released);
                     }
                 }
             };
@@ -534,8 +545,24 @@ public final class PianoDockPanel extends JPanel {
             }
             boolean changed = pressed ? externalPressed.add(midi) : externalPressed.remove(midi);
             if (changed) {
-                repaint();
+                repaintKey(midi);
             }
+        }
+
+        private void repaintKey(int midi) {
+            if (midi < MIN_MIDI || midi > MAX_MIDI) {
+                return;
+            }
+            if (getWidth() != lastWidth || getHeight() != lastHeight) {
+                repaint();
+                return;
+            }
+            int idx = midi - MIN_MIDI;
+            int x = keyX[idx] - 2;
+            int y = ledY[idx] - 2;
+            int w = keyW[idx] + 4;
+            int h = (keyY[idx] + keyH[idx]) - ledY[idx] + 4;
+            repaint(x, y, w, h);
         }
 
         private void clearExternalPressed() {
@@ -575,8 +602,18 @@ public final class PianoDockPanel extends JPanel {
                 int idx = m - MIN_MIDI;
                 if (!IS_BLACK[idx]) {
                     double x = whiteIndex * whiteW;
+                    double lx = x + 1.0;
+                    double lw = Math.max(1.0, whiteW - 2.0);
+                    double lh = LED_BAR_HEIGHT - 1.0;
                     keyRects[idx].setRect(x, keyTop, whiteW, whiteH);
-                    ledRects[idx].setRect(x + 1.0, TOP_PAD, Math.max(1.0, whiteW - 2.0), LED_BAR_HEIGHT - 1.0);
+                    keyX[idx] = (int) Math.round(x);
+                    keyY[idx] = (int) Math.round(keyTop);
+                    keyW[idx] = Math.max(1, (int) Math.round(whiteW));
+                    keyH[idx] = Math.max(1, (int) Math.round(whiteH));
+                    ledX[idx] = (int) Math.round(lx);
+                    ledY[idx] = TOP_PAD;
+                    ledW[idx] = Math.max(1, (int) Math.round(lw));
+                    ledH[idx] = Math.max(1, (int) Math.round(lh));
                     whiteIndex++;
                 }
             }
@@ -585,8 +622,18 @@ public final class PianoDockPanel extends JPanel {
                 if (IS_BLACK[idx]) {
                     Rectangle2D.Double prevWhite = keyRects[idx - 1];
                     double x = prevWhite.x + prevWhite.width - blackW * 0.5;
+                    double lx = x + 1.0;
+                    double lw = Math.max(1.0, blackW - 2.0);
+                    double lh = LED_BAR_HEIGHT - 1.0;
                     keyRects[idx].setRect(x, keyTop, blackW, blackH);
-                    ledRects[idx].setRect(x + 1.0, TOP_PAD, Math.max(1.0, blackW - 2.0), LED_BAR_HEIGHT - 1.0);
+                    keyX[idx] = (int) Math.round(x);
+                    keyY[idx] = (int) Math.round(keyTop);
+                    keyW[idx] = Math.max(1, (int) Math.round(blackW));
+                    keyH[idx] = Math.max(1, (int) Math.round(blackH));
+                    ledX[idx] = (int) Math.round(lx);
+                    ledY[idx] = TOP_PAD;
+                    ledW[idx] = Math.max(1, (int) Math.round(lw));
+                    ledH[idx] = Math.max(1, (int) Math.round(lh));
                 }
             }
         }
@@ -615,7 +662,10 @@ public final class PianoDockPanel extends JPanel {
             Graphics2D g2 = (Graphics2D) g;
             StudioTheme.applyHints(g2);
 
+            Rectangle clip = g2.getClipBounds();
             String[] labels = accidentalMode == AccidentalMode.SHARP ? sharpLabels : flatLabels;
+            FontMetrics capFm = showQwerty ? g2.getFontMetrics(StudioTheme.FONT_KEY_CAP) : null;
+            FontMetrics noteFm = showNotes ? g2.getFontMetrics(StudioTheme.FONT_KEY_LABEL) : null;
 
             // Top LED strip gutter
             g2.setColor(StudioTheme.BG);
@@ -623,18 +673,30 @@ public final class PianoDockPanel extends JPanel {
 
             // White keys pass
             for (int m : WHITE_MIDIS) {
-                paintKey(g2, m, false, labels[m - MIN_MIDI]);
+                int idx = m - MIN_MIDI;
+                if (clip == null || clip.intersects(keyX[idx] - 2, ledY[idx] - 2, keyW[idx] + 4, (keyY[idx] + keyH[idx]) - ledY[idx] + 4)) {
+                    paintKey(g2, m, false, labels[idx], capFm, noteFm);
+                }
             }
             // Black keys pass
             for (int m : BLACK_MIDIS) {
-                paintKey(g2, m, true, labels[m - MIN_MIDI]);
+                int idx = m - MIN_MIDI;
+                if (clip == null || clip.intersects(keyX[idx] - 2, ledY[idx] - 2, keyW[idx] + 4, (keyY[idx] + keyH[idx]) - ledY[idx] + 4)) {
+                    paintKey(g2, m, true, labels[idx], capFm, noteFm);
+                }
             }
         }
 
-        private void paintKey(Graphics2D g2, int midi, boolean black, String noteLabel) {
+        private void paintKey(Graphics2D g2, int midi, boolean black, String noteLabel, FontMetrics capFm, FontMetrics noteFm) {
             int idx = midi - MIN_MIDI;
-            Rectangle2D.Double kr = keyRects[idx];
-            Rectangle2D.Double lr = ledRects[idx];
+            int kx = keyX[idx];
+            int ky = keyY[idx];
+            int kw = keyW[idx];
+            int kh = keyH[idx];
+            int lx = ledX[idx];
+            int ly = ledY[idx];
+            int lw = ledW[idx];
+            int lh = ledH[idx];
 
             KeyColor kc = colorMap.get(midi);
             boolean pressed = externalPressed.contains(midi);
@@ -643,32 +705,27 @@ public final class PianoDockPanel extends JPanel {
 
             Color baseFill = black ? StudioTheme.KEY_BLACK : StudioTheme.KEY_WHITE;
             if (pressed && kc == null) {
-                kc = new KeyColor(StudioTheme.PRIMARY, null);
+                kc = PRESSED_DEFAULT;
             }
 
             // Light Guide LED bar (50/50 split if secondary != null)
             if (kc != null && kc.primary() != null) {
                 if (kc.secondary() != null) {
-                    double halfW = lr.width * 0.5;
+                    int halfW = lw / 2;
                     g2.setColor(kc.primary());
-                    g2.fillRect((int) Math.round(lr.x), (int) Math.round(lr.y), (int) Math.round(halfW), (int) Math.round(lr.height));
+                    g2.fillRect(lx, ly, halfW, lh);
                     g2.setColor(kc.secondary());
-                    g2.fillRect((int) Math.round(lr.x + halfW), (int) Math.round(lr.y), (int) Math.round(lr.width - halfW), (int) Math.round(lr.height));
+                    g2.fillRect(lx + halfW, ly, lw - halfW, lh);
                 } else {
                     g2.setColor(kc.primary());
-                    g2.fillRect((int) Math.round(lr.x), (int) Math.round(lr.y), (int) Math.round(lr.width), (int) Math.round(lr.height));
+                    g2.fillRect(lx, ly, lw, lh);
                 }
             } else {
                 g2.setColor(black ? StudioTheme.ACCENT : StudioTheme.BORDER);
-                g2.fillRect((int) Math.round(lr.x), (int) Math.round(lr.y), (int) Math.round(lr.width), (int) Math.round(lr.height));
+                g2.fillRect(lx, ly, lw, lh);
             }
 
             // Key body fill
-            int kx = (int) Math.round(kr.x);
-            int ky = (int) Math.round(kr.y);
-            int kw = Math.max(1, (int) Math.round(kr.width));
-            int kh = Math.max(1, (int) Math.round(kr.height));
-
             boolean isDual = kc != null && kc.primary() != null && kc.secondary() != null;
             if (kc != null && kc.primary() != null) {
                 if (isDual) {
@@ -710,17 +767,16 @@ public final class PianoDockPanel extends JPanel {
             }
 
             // Labels
-            if (showQwerty && qwertyLabels[idx] != null && (!black || kw >= 19)) {
+            if (showQwerty && capFm != null && qwertyLabels[idx] != null && (!black || kw >= 19)) {
                 g2.setFont(StudioTheme.FONT_KEY_CAP);
-                FontMetrics fm = g2.getFontMetrics();
                 String cap = qwertyLabels[idx];
-                int capW = fm.stringWidth(cap);
+                int capW = capFm.stringWidth(cap);
                 int capX = kx + (kw - capW) / 2;
                 int capY = black ? (ky + kh - (showNotes ? 26 : 10)) : (ky + kh - (showNotes ? 28 : 10));
                 if (capY > ky + 12) {
                     if (kc != null || black) {
                         g2.setColor(StudioTheme.KEY_PILL_BG);
-                        g2.fillRoundRect(capX - 3, capY - fm.getAscent() + 1, capW + 6, fm.getAscent() + 3, 4, 4);
+                        g2.fillRoundRect(capX - 3, capY - capFm.getAscent() + 1, capW + 6, capFm.getAscent() + 3, 4, 4);
                         g2.setColor(StudioTheme.MUTED);
                     } else {
                         g2.setColor(StudioTheme.BORDER_STRONG);
@@ -729,16 +785,15 @@ public final class PianoDockPanel extends JPanel {
                 }
             }
 
-            if (showNotes && (!black || kw >= 22 || kc != null)) {
+            if (showNotes && noteFm != null && (!black || kw >= 22 || kc != null)) {
                 g2.setFont(StudioTheme.FONT_KEY_LABEL);
-                FontMetrics fm = g2.getFontMetrics();
-                int nw = fm.stringWidth(noteLabel);
+                int nw = noteFm.stringWidth(noteLabel);
                 int nx = kx + (kw - nw) / 2;
                 int ny = ky + kh - 8;
 
                 if (kc != null) {
                     g2.setColor(StudioTheme.KEY_PILL_BG);
-                    g2.fillRoundRect(nx - 4, ny - fm.getAscent() + 1, nw + 8, fm.getAscent() + 3, 4, 4);
+                    g2.fillRoundRect(nx - 4, ny - noteFm.getAscent() + 1, nw + 8, noteFm.getAscent() + 3, 4, 4);
                     g2.setColor(StudioTheme.FG);
                     g2.drawString(noteLabel, nx, ny);
                 } else {

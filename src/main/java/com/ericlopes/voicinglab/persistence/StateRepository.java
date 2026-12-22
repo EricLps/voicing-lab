@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -33,7 +34,13 @@ public final class StateRepository {
     private final Path path;
 
     public StateRepository() {
-        this(Path.of(System.getProperty("user.home"), ".voicing-lab", "state.json"));
+        this(defaultStatePath());
+    }
+
+    private static Path defaultStatePath() {
+        String home = System.getProperty("user.home");
+        Path base = (home == null || home.isBlank()) ? Path.of(".") : Path.of(home);
+        return base.resolve(".voicing-lab").resolve("state.json");
     }
 
     public StateRepository(Path path) {
@@ -79,7 +86,7 @@ public final class StateRepository {
     /**
      * Sanitizes a copy of {@code state} and persists it atomically as UTF-8 JSON.
      */
-    public void save(AppState state) throws IOException {
+    public synchronized void save(AppState state) throws IOException {
         AppState copy = state == null ? new AppState() : state.copy();
         copy.sanitize();
 
@@ -127,22 +134,19 @@ public final class StateRepository {
     }
 
     private static byte[] readBounded(Path file, int maxBytes) throws IOException {
-        byte[] result = new byte[0];
+        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(maxBytes, READ_BUFFER_SIZE));
         byte[] buf = new byte[READ_BUFFER_SIZE];
         int total = 0;
         try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
             int read;
             while ((read = in.read(buf)) != -1) {
-                if (total + read > maxBytes) {
+                if (read > maxBytes - total) {
                     return null;
                 }
-                byte[] grown = new byte[total + read];
-                System.arraycopy(result, 0, grown, 0, total);
-                System.arraycopy(buf, 0, grown, total, read);
-                result = grown;
+                out.write(buf, 0, read);
                 total += read;
             }
         }
-        return result;
+        return out.toByteArray();
     }
 }

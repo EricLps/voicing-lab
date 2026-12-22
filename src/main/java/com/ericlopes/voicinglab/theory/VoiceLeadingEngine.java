@@ -6,7 +6,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * Computes smooth two-hand voice leading between chord pairs with strict 1-to-1 matching.
@@ -90,8 +89,8 @@ public final class VoiceLeadingEngine {
             AccidentalMode acc,
             NotationStyle not
     ) {
-        int[] lhOffB = qB.lhOffsets();
-        int[] rhOffB = qB.rhOffsets();
+        int[] lhOffB = qB.lhOffsetsRaw();
+        int[] rhOffB = qB.rhOffsetsRaw();
 
         // Build all 3 close RH inversions represented as pitch-class offsets packed tightly (span <= 9).
         int[] rhPcs = new int[rhOffB.length];
@@ -99,30 +98,52 @@ public final class VoiceLeadingEngine {
             rhPcs[i] = NoteName.wrapPc(rhOffB[i]);
         }
 
-        List<int[]> rhShapes = new ArrayList<>(3);
+        int[][] rhShapes = new int[3][3];
+        int shapeCount = 0;
         for (int rot = 0; rot < 3; rot++) {
-            int[] shape = new int[3];
-            shape[0] = rhPcs[rot];
-            for (int k = 1; k < 3; k++) {
-                int candidate = rhPcs[(rot + k) % 3];
-                while (candidate <= shape[k - 1]) {
-                    candidate += 12;
-                }
-                shape[k] = candidate;
+            int s0 = rhPcs[rot];
+            int s1 = rhPcs[(rot + 1) % 3];
+            while (s1 <= s0) {
+                s1 += 12;
             }
-            if (shape[2] - shape[0] <= RH_MAX_INVERSION_SPAN) {
-                rhShapes.add(shape);
+            int s2 = rhPcs[(rot + 2) % 3];
+            while (s2 <= s1) {
+                s2 += 12;
+            }
+            if (s2 - s0 <= RH_MAX_INVERSION_SPAN) {
+                rhShapes[shapeCount][0] = s0;
+                rhShapes[shapeCount][1] = s1;
+                rhShapes[shapeCount][2] = s2;
+                shapeCount++;
             }
         }
 
-        // Gather chordA LH and RH MIDIs for distance scoring.
-        int[] aMidis = chordA.midiNotes();
-        int[] aLh = chordA.tones().stream().filter(t -> t.hand() == Hand.LH).mapToInt(ChordTone::midi).toArray();
-        int[] aRh = chordA.tones().stream().filter(t -> t.hand() == Hand.RH).mapToInt(ChordTone::midi).toArray();
+        // Gather chordA LH and RH MIDIs into primitive arrays for zero-box distance scoring.
+        List<ChordTone> tonesA = chordA.tones();
+        int totalA = tonesA.size();
+        int[] aMidis = new int[totalA];
+        int[] aLh = new int[totalA];
+        int[] aRh = new int[totalA];
+        int aLhLen = 0;
+        int aRhLen = 0;
+        for (int i = 0; i < totalA; i++) {
+            ChordTone t = tonesA.get(i);
+            int m = t.midi();
+            aMidis[i] = m;
+            if (t.hand() == Hand.LH) {
+                aLh[aLhLen++] = m;
+            } else {
+                aRh[aRhLen++] = m;
+            }
+        }
 
         double bestScore = Double.NEGATIVE_INFINITY;
-        int[] bestLh = null;
-        int[] bestRh = null;
+        boolean found = false;
+        int bestLh0 = 0;
+        int bestLh1 = 0;
+        int bestRh0 = 0;
+        int bestRh1 = 0;
+        int bestRh2 = 0;
 
         for (int lhOct = 0; lhOct < 3; lhOct++) {
             int base = 36 + lhOct * 12 + rootB;
@@ -137,12 +158,12 @@ public final class VoiceLeadingEngine {
                 continue;
             }
 
-            int[] candLh = {lh0, lh1};
-            double lhDist = (aLh.length == 2)
-                    ? Math.abs(candLh[0] - aLh[0]) + Math.abs(candLh[1] - aLh[1])
-                    : Math.abs(candLh[0] - aMidis[0]);
+            double lhDist = (aLhLen == 2)
+                    ? Math.abs(lh0 - aLh[0]) + Math.abs(lh1 - aLh[1])
+                    : (totalA > 0 ? Math.abs(lh0 - aMidis[0]) : 0.0);
 
-            for (int[] shape : rhShapes) {
+            for (int si = 0; si < shapeCount; si++) {
+                int[] shape = rhShapes[si];
                 for (int rhOct = 2; rhOct <= 5; rhOct++) {
                     int rhBase = rhOct * 12 + rootB;
                     int rh0 = rhBase + shape[0];
@@ -156,10 +177,9 @@ public final class VoiceLeadingEngine {
                         continue;
                     }
 
-                    int[] candRh = {rh0, rh1, rh2};
                     int span = rh2 - rh0;
-                    int anchors = countCommonMidis(aMidis, candLh, candRh);
-                    double distSum = lhDist + minimalSortedDistance(aRh, candRh);
+                    int anchors = countCommonMidis(aMidis, lh0, lh1, rh0, rh1, rh2);
+                    double distSum = lhDist + minimalSortedDistance(aRh, aRhLen, rh0, rh1, rh2);
 
                     double score = anchors * 100.0
                             - distSum
@@ -169,41 +189,50 @@ public final class VoiceLeadingEngine {
 
                     if (score > bestScore) {
                         bestScore = score;
-                        bestLh = candLh;
-                        bestRh = candRh;
+                        found = true;
+                        bestLh0 = lh0;
+                        bestLh1 = lh1;
+                        bestRh0 = rh0;
+                        bestRh1 = rh1;
+                        bestRh2 = rh2;
                     }
                 }
             }
         }
 
-        if (bestLh == null || bestRh == null) {
+        if (!found) {
             return VoicingEngine.applyVoicing(rootB, qB, VoicingStyle.ABERTO, acc, not, romanB, null);
         }
 
         List<ChordTone> tones = new ArrayList<>(5);
-        for (int i = 0; i < bestLh.length; i++) {
-            int off = NoteName.wrapPc(bestLh[i] - rootB);
-            tones.add(VoicingEngine.makeTone(bestLh[i], rootB, resolvePreferredOffset(qB, off, lhOffB[i]), qB, acc, Hand.LH));
-        }
-        for (int i = 0; i < bestRh.length; i++) {
-            int off = NoteName.wrapPc(bestRh[i] - rootB);
-            tones.add(VoicingEngine.makeTone(bestRh[i], rootB, resolvePreferredOffset(qB, off, off), qB, acc, Hand.RH));
-        }
+        int offLh0 = NoteName.wrapPc(bestLh0 - rootB);
+        int offLh1 = NoteName.wrapPc(bestLh1 - rootB);
+        tones.add(VoicingEngine.makeTone(bestLh0, rootB, resolvePreferredOffset(qB, offLh0, lhOffB[0]), qB, acc, Hand.LH));
+        tones.add(VoicingEngine.makeTone(bestLh1, rootB, resolvePreferredOffset(qB, offLh1, lhOffB[1]), qB, acc, Hand.LH));
+
+        int offRh0 = NoteName.wrapPc(bestRh0 - rootB);
+        int offRh1 = NoteName.wrapPc(bestRh1 - rootB);
+        int offRh2 = NoteName.wrapPc(bestRh2 - rootB);
+        tones.add(VoicingEngine.makeTone(bestRh0, rootB, resolvePreferredOffset(qB, offRh0, offRh0), qB, acc, Hand.RH));
+        tones.add(VoicingEngine.makeTone(bestRh1, rootB, resolvePreferredOffset(qB, offRh1, offRh1), qB, acc, Hand.RH));
+        tones.add(VoicingEngine.makeTone(bestRh2, rootB, resolvePreferredOffset(qB, offRh2, offRh2), qB, acc, Hand.RH));
         tones.sort(Comparator.comparingInt(ChordTone::midi));
 
         int[] midiNotes = new int[tones.size()];
         List<String> noteNames = new ArrayList<>(tones.size());
-        TreeSet<Integer> pcs = new TreeSet<>();
+        int pcMask = 0;
         for (int i = 0; i < tones.size(); i++) {
             ChordTone t = tones.get(i);
             midiNotes[i] = t.midi();
             noteNames.add(t.name());
-            pcs.add(t.pc());
+            pcMask |= (1 << t.pc());
         }
-        int[] pitchClasses = new int[pcs.size()];
+        int[] pitchClasses = new int[Integer.bitCount(pcMask)];
         int idx = 0;
-        for (Integer pc : pcs) {
-            pitchClasses[idx++] = pc;
+        for (int pc = 0; pc < 12; pc++) {
+            if ((pcMask & (1 << pc)) != 0) {
+                pitchClasses[idx++] = pc;
+            }
         }
 
         return new VoicedChord(
@@ -225,7 +254,7 @@ public final class VoiceLeadingEngine {
     }
 
     private static int resolvePreferredOffset(ChordQuality q, int modOff, int fallback) {
-        for (int off : q.offsets()) {
+        for (int off : q.offsetsRaw()) {
             if (Math.floorMod(off, 12) == modOff) {
                 return off;
             }
@@ -233,30 +262,26 @@ public final class VoiceLeadingEngine {
         return fallback;
     }
 
-    private static int countCommonMidis(int[] aMidis, int[] lhB, int[] rhB) {
+    private static int countCommonMidis(int[] aMidis, int lh0, int lh1, int rh0, int rh1, int rh2) {
         int count = 0;
         for (int a : aMidis) {
-            if (contains(lhB, a) || contains(rhB, a)) {
+            if (a == lh0 || a == lh1 || a == rh0 || a == rh1 || a == rh2) {
                 count++;
             }
         }
         return count;
     }
 
-    private static boolean contains(int[] arr, int val) {
-        for (int x : arr) {
-            if (x == val) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static double minimalSortedDistance(int[] a, int[] b) {
-        int n = Math.min(a.length, b.length);
+    private static double minimalSortedDistance(int[] aRh, int aRhLen, int rh0, int rh1, int rh2) {
         double sum = 0.0;
-        for (int i = 0; i < n; i++) {
-            sum += Math.abs(b[i] - a[i]);
+        if (aRhLen > 0) {
+            sum += Math.abs(rh0 - aRh[0]);
+        }
+        if (aRhLen > 1) {
+            sum += Math.abs(rh1 - aRh[1]);
+        }
+        if (aRhLen > 2) {
+            sum += Math.abs(rh2 - aRh[2]);
         }
         return sum;
     }
