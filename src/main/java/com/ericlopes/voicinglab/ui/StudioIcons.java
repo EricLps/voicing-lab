@@ -70,7 +70,8 @@ public final class StudioIcons {
         ARROW_UR,
         MIDI_DIN,
         SPARK,
-        RESET
+        RESET,
+        PALETTE
     }
 
     public static Icon forMode(ModeId mode, Color color) {
@@ -187,6 +188,14 @@ public final class StudioIcons {
 
     public static Icon reset(Color color) {
         return get(Glyph.RESET, DEFAULT_SIZE, color);
+    }
+
+    public static Icon palette(Color color) {
+        return get(Glyph.PALETTE, DEFAULT_SIZE, color);
+    }
+
+    public static void clearThemeCaches() {
+        LOGO_CACHE.clear();
     }
 
     public static Icon get(Glyph glyph, int size, Color color) {
@@ -593,6 +602,14 @@ public final class StudioIcons {
                 a.lineTo(19.0, 6.5);
                 a.lineTo(15.8, 9.8);
                 g2.draw(a);
+            }
+            case PALETTE -> {
+                g2.draw(new Ellipse2D.Double(3.5, 3.5, 17, 17));
+                g2.fill(new Ellipse2D.Double(8.0, 7.6, 2.3, 2.3));
+                g2.fill(new Ellipse2D.Double(13.0, 7.2, 2.3, 2.3));
+                g2.fill(new Ellipse2D.Double(15.0, 11.4, 2.3, 2.3));
+                g2.fill(new Ellipse2D.Double(7.2, 12.2, 2.3, 2.3));
+                g2.draw(new Ellipse2D.Double(11.4, 14.2, 2.8, 2.8));
             }
         }
     }

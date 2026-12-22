@@ -119,6 +119,7 @@ public final class AppController implements AutoCloseable {
     private volatile Consumer<ModeId> modeNavigator;
     private volatile Consumer<String> toastHandler;
     private volatile Supplier<ModeView> activeViewSupplier;
+    private volatile Consumer<ThemePreset> themeApplier;
 
     private record PendingSfNoteOn(int midi, int velocity, long fireAtMs, long durationMs) {
     }
@@ -255,6 +256,38 @@ public final class AppController implements AutoCloseable {
 
     public void setActiveViewSupplier(Supplier<ModeView> supplier) {
         this.activeViewSupplier = supplier;
+    }
+
+    public void setThemeApplier(Consumer<ThemePreset> applier) {
+        this.themeApplier = applier;
+    }
+
+    public ThemePreset getThemePreset() {
+        String raw;
+        synchronized (stateLock) {
+            raw = state.getThemePreset();
+        }
+        return ThemePreset.fromName(raw);
+    }
+
+    public void setThemePreset(ThemePreset preset) {
+        if (preset == null || closed.get()) {
+            return;
+        }
+        String serialized = preset.name();
+        synchronized (stateLock) {
+            if (serialized.equals(state.getThemePreset())) {
+                return;
+            }
+            state.setThemePreset(serialized);
+        }
+        saveState();
+        Consumer<ThemePreset> applier = this.themeApplier;
+        if (applier != null) {
+            runOnEdt(() -> applier.accept(preset));
+        } else {
+            notifyStateChanged();
+        }
     }
 
     public ModeId getCurrentMode() {
@@ -1061,5 +1094,6 @@ public final class AppController implements AutoCloseable {
         midiManager.close();
         soundFontLoader.close();
         audioEngine.close();
+        themeApplier = null;
     }
 }

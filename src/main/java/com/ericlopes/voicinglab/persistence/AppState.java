@@ -31,6 +31,7 @@ public class AppState {
     private static final Set<String> ALLOWED_ACCIDENTALS = Set.of("FLAT", "SHARP");
     private static final Set<String> ALLOWED_NOTATIONS = Set.of("BR", "US", "INTL");
     private static final Set<String> ALLOWED_TIMBRES = Set.of("PIANO", "RHODES", "FELT", "PAD");
+    private static final Set<String> ALLOWED_THEMES = Set.of("OBSIDIAN", "MIDNIGHT", "ROSEWOOD", "NORD", "PAPER");
 
     private int schemaVersion = CURRENT_SCHEMA_VERSION;
     private int keyPc = 0;
@@ -50,6 +51,7 @@ public class AppState {
     private int reharmBpm = 92;
     private int reharmBeats = 4;
     private String soundFontPath = "";
+    private String themePreset = "OBSIDIAN";
 
     public AppState() {
     }
@@ -198,6 +200,14 @@ public class AppState {
         this.soundFontPath = soundFontPath;
     }
 
+    public String getThemePreset() {
+        return themePreset;
+    }
+
+    public void setThemePreset(String themePreset) {
+        this.themePreset = themePreset;
+    }
+
     /**
      * Returns a deep copy of this state object.
      */
@@ -249,6 +259,7 @@ public class AppState {
         copy.reharmBpm = reharmBpm;
         copy.reharmBeats = reharmBeats;
         copy.soundFontPath = soundFontPath;
+        copy.themePreset = themePreset;
         return copy;
     }
 
@@ -268,6 +279,7 @@ public class AppState {
         reharmBpm = clamp(reharmBpm, MIN_BPM, MAX_BPM);
         reharmBeats = clamp(reharmBeats, MIN_BEATS, MAX_BEATS);
         soundFontPath = sanitizePath(soundFontPath);
+        themePreset = sanitizeEnum(themePreset, ALLOWED_THEMES, "OBSIDIAN");
 
         completedLessons = sanitizeStringList(completedLessons, MAX_COMPLETED_LESSONS, 64);
         panelBuilder = sanitizeChordList(panelBuilder, MAX_PANEL_BUILDER_CHORDS);

@@ -2,6 +2,7 @@ package com.ericlopes.voicinglab.ui;
 
 import com.ericlopes.voicinglab.theory.ToneRole;
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLightLaf;
 
 import javax.swing.BorderFactory;
 import javax.swing.UIManager;
@@ -22,36 +23,36 @@ import java.util.Set;
  */
 public final class StudioTheme {
 
-    // Core matte studio palette
-    public static final Color BG = new Color(0x111216);
-    public static final Color SIDEBAR = new Color(0x16181D);
-    public static final Color CONTENT = new Color(0x14161B);
-    public static final Color CARD = new Color(0x1A1D24);
-    public static final Color ACCENT = new Color(0x222630);
-    public static final Color BORDER = new Color(0x272B34);
-    public static final Color BORDER_STRONG = new Color(0x3A404E);
+    // Core matte studio palette (updated dynamically via apply(ThemePreset))
+    public static Color BG = ThemePreset.OBSIDIAN.bg();
+    public static Color SIDEBAR = ThemePreset.OBSIDIAN.sidebar();
+    public static Color CONTENT = ThemePreset.OBSIDIAN.content();
+    public static Color CARD = ThemePreset.OBSIDIAN.card();
+    public static Color ACCENT = ThemePreset.OBSIDIAN.accent();
+    public static Color BORDER = ThemePreset.OBSIDIAN.border();
+    public static Color BORDER_STRONG = ThemePreset.OBSIDIAN.borderStrong();
 
-    public static final Color FG = new Color(0xF3F4F6);
-    public static final Color MUTED = new Color(0x9CA3AF);
-    public static final Color PRIMARY = new Color(0x3B82F6);
-    public static final Color PRIMARY_HOVER = new Color(0x2563EB);
-    public static final Color PRIMARY_FG = new Color(0xFFFFFF);
-    public static final Color SUCCESS = new Color(0x22C55E);
-    public static final Color WARNING = new Color(0xF59E0B);
-    public static final Color ERROR = new Color(0xEF4444);
-    public static final Color CHART3 = new Color(0x06B6D4);
+    public static Color FG = ThemePreset.OBSIDIAN.fg();
+    public static Color MUTED = ThemePreset.OBSIDIAN.muted();
+    public static Color PRIMARY = ThemePreset.OBSIDIAN.primary();
+    public static Color PRIMARY_HOVER = ThemePreset.OBSIDIAN.primaryHover();
+    public static Color PRIMARY_FG = ThemePreset.OBSIDIAN.primaryFg();
+    public static Color SUCCESS = ThemePreset.OBSIDIAN.success();
+    public static Color WARNING = ThemePreset.OBSIDIAN.warning();
+    public static Color ERROR = ThemePreset.OBSIDIAN.error();
+    public static Color CHART3 = ThemePreset.OBSIDIAN.chart3();
 
     // Subtle matte key surfaces
-    public static final Color KEY_WHITE = new Color(0xE8EAEE);
-    public static final Color KEY_WHITE_BORDER = new Color(0x3A404E);
-    public static final Color KEY_BLACK = new Color(0x1B1E26);
-    public static final Color KEY_BLACK_BORDER = new Color(0x0B0C0F);
-    public static final Color KEY_PILL_BG = new Color(17, 18, 22, 184);
+    public static Color KEY_WHITE = ThemePreset.OBSIDIAN.keyWhite();
+    public static Color KEY_WHITE_BORDER = ThemePreset.OBSIDIAN.keyWhiteBorder();
+    public static Color KEY_BLACK = ThemePreset.OBSIDIAN.keyBlack();
+    public static Color KEY_BLACK_BORDER = ThemePreset.OBSIDIAN.keyBlackBorder();
+    public static Color KEY_PILL_BG = ThemePreset.OBSIDIAN.keyPillBg();
 
     // Cached layout constants
-    public static final int CORNER_RADIUS = 8;
-    public static final int RAIL_WIDTH = 52;
-    public static final int TOPBAR_HEIGHT = 48;
+    public static final int CORNER_RADIUS = 10;
+    public static final int RAIL_WIDTH = 56;
+    public static final int TOPBAR_HEIGHT = 52;
 
     // Cached fonts (minimum 12f everywhere)
     public static final Font FONT_UI;
@@ -76,7 +77,7 @@ public final class StudioTheme {
     // Cached Java2D rendering hints
     public static final Map<RenderingHints.Key, Object> RENDER_HINTS;
 
-    private static volatile boolean applied;
+    private static volatile ThemePreset activeTheme = ThemePreset.OBSIDIAN;
 
     static {
         String uiFamily = pickFontFamily(new String[]{"Inter", "Segoe UI", "SF Pro Text", "Ubuntu", "SansSerif"}, Font.SANS_SERIF);
@@ -107,19 +108,72 @@ public final class StudioTheme {
     }
 
     /**
-     * Configures FlatDarkLaf with flat matte studio UIManager defaults.
+     * Returns the currently active {@link ThemePreset}.
+     */
+    public static ThemePreset currentTheme() {
+        return activeTheme;
+    }
+
+    /**
+     * Returns {@code true} when the active theme uses light surfaces.
+     */
+    public static boolean isLight() {
+        return activeTheme.isLight();
+    }
+
+    /**
+     * Formats {@code c} as an uppercase CSS hex string ({@code #RRGGBB}).
+     */
+    public static String hex(Color c) {
+        Color safe = c == null ? FG : c;
+        return String.format(Locale.ROOT, "#%02X%02X%02X", safe.getRed(), safe.getGreen(), safe.getBlue());
+    }
+
+    /**
+     * Applies the currently selected theme preset and matte UIManager defaults.
      */
     public static synchronized void apply() {
-        if (applied) {
-            return;
-        }
-        applied = true;
+        apply(activeTheme);
+    }
+
+    /**
+     * Switches all studio color tokens to {@code preset} and configures FlatLaf accordingly.
+     */
+    public static synchronized void apply(ThemePreset preset) {
+        ThemePreset target = preset == null ? ThemePreset.OBSIDIAN : preset;
+        activeTheme = target;
+
+        BG = target.bg();
+        SIDEBAR = target.sidebar();
+        CONTENT = target.content();
+        CARD = target.card();
+        ACCENT = target.accent();
+        BORDER = target.border();
+        BORDER_STRONG = target.borderStrong();
+        FG = target.fg();
+        MUTED = target.muted();
+        PRIMARY = target.primary();
+        PRIMARY_HOVER = target.primaryHover();
+        PRIMARY_FG = target.primaryFg();
+        SUCCESS = target.success();
+        WARNING = target.warning();
+        ERROR = target.error();
+        CHART3 = target.chart3();
+        KEY_WHITE = target.keyWhite();
+        KEY_WHITE_BORDER = target.keyWhiteBorder();
+        KEY_BLACK = target.keyBlack();
+        KEY_BLACK_BORDER = target.keyBlackBorder();
+        KEY_PILL_BG = target.keyPillBg();
 
         System.setProperty("flatlaf.useWindowDecorations", "true");
         System.setProperty("flatlaf.menuBarEmbedded", "true");
 
         try {
-            FlatDarkLaf.setup();
+            if (target.isLight()) {
+                FlatLightLaf.setup();
+            } else {
+                FlatDarkLaf.setup();
+            }
         } catch (RuntimeException ignored) {
             // Keep default LAF only if FlatLaf cannot initialize in a restricted environment.
         }
@@ -141,10 +195,10 @@ public final class StudioTheme {
         // Zero focus glow blur & crisp matte geometry
         UIManager.put("defaultFont", uiFontRes);
         UIManager.put("Component.arc", CORNER_RADIUS);
-        UIManager.put("Button.arc", CORNER_RADIUS);
-        UIManager.put("TextComponent.arc", CORNER_RADIUS);
-        UIManager.put("CheckBox.arc", 4);
-        UIManager.put("ProgressBar.arc", CORNER_RADIUS);
+        UIManager.put("Button.arc", 8);
+        UIManager.put("TextComponent.arc", 8);
+        UIManager.put("CheckBox.arc", 5);
+        UIManager.put("ProgressBar.arc", 8);
         UIManager.put("TabbedPane.tabArc", 6);
         UIManager.put("Component.borderWidth", 1);
         UIManager.put("Component.focusWidth", 0);
@@ -262,6 +316,8 @@ public final class StudioTheme {
         // Dialogs / OptionPane
         UIManager.put("OptionPane.background", cardRes);
         UIManager.put("OptionPane.messageForeground", fgRes);
+
+        StudioIcons.clearThemeCaches();
     }
 
     /**
