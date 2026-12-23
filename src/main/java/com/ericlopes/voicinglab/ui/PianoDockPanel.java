@@ -44,10 +44,10 @@ public final class PianoDockPanel extends JPanel {
     public static final int KEY_COUNT = MAX_MIDI - MIN_MIDI + 1; // 36
     public static final int WHITE_KEY_COUNT = 21;
 
-    private static final int HEADER_HEIGHT = 36;
-    private static final int KEYBOARD_HEIGHT = 128;
+    private static final int HEADER_HEIGHT = 38;
+    private static final int KEYBOARD_HEIGHT = 132;
     private static final int LED_BAR_HEIGHT = 6;
-    private static final int TOP_PAD = 4;
+    private static final int TOP_PAD = 5;
 
     private static final boolean[] IS_BLACK = new boolean[KEY_COUNT];
     private static final int[] WHITE_MIDIS = new int[WHITE_KEY_COUNT];
@@ -115,10 +115,7 @@ public final class PianoDockPanel extends JPanel {
 
         collapseBtn = StudioComponents.studioButton("Teclado", StudioIcons.chevD(StudioTheme.MUTED));
         collapseBtn.setFont(StudioTheme.FONT_UI_SM);
-        collapseBtn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(3, 8, 3, 8)
-        ));
+        collapseBtn.setBorder(BorderFactory.createEmptyBorder(3, 9, 3, 9));
         collapseBtn.addActionListener(e -> setCollapsed(!collapsed));
         leftGroup.add(collapseBtn);
 
@@ -402,20 +399,35 @@ public final class PianoDockPanel extends JPanel {
     }
 
     private static void compactToggleBorder(JButton btn) {
-        Color borderColor = Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))
-                ? StudioTheme.PRIMARY
-                : StudioTheme.BORDER;
-        btn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(borderColor, 1),
-                BorderFactory.createEmptyBorder(3, 8, 3, 8)
-        ));
+        if (btn instanceof StudioComponents.RoundedButton rb) {
+            Color borderColor = Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))
+                    ? StudioTheme.PRIMARY
+                    : StudioTheme.BORDER;
+            rb.setOutlineColor(borderColor);
+            rb.setBorder(BorderFactory.createEmptyBorder(3, 9, 3, 9));
+        } else {
+            Color borderColor = Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))
+                    ? StudioTheme.PRIMARY
+                    : StudioTheme.BORDER;
+            btn.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(borderColor, 1),
+                    BorderFactory.createEmptyBorder(3, 8, 3, 8)
+            ));
+        }
     }
 
     // --- Interactive High-DPI Keyboard Canvas ---
 
     @SuppressWarnings("serial")
     private static final class KeyboardCanvas extends JPanel {
-        private static final KeyColor PRESSED_DEFAULT = new KeyColor(StudioTheme.PRIMARY, null);
+        private static final Color PILL_LIGHT_TEXT = new Color(0xF4F6FA);
+        private static final Color PILL_LIGHT_MUTED = new Color(0xCBD5E1);
+        private static final Color WHITE_KEY_TEXT = new Color(0x1E2430);
+        private static final Color WHITE_KEY_CAP = new Color(0x64748B);
+        private static final Color BLACK_KEY_TEXT = new Color(0xCBD5E1);
+        private static final Color BLACK_KEY_CAP = new Color(0x94A3B8);
+
+        private final KeyColor pressedDefault = new KeyColor(StudioTheme.PRIMARY, null);
 
         private final Rectangle2D.Double[] keyRects = new Rectangle2D.Double[KEY_COUNT];
         private final int[] keyX = new int[KEY_COUNT];
@@ -705,54 +717,61 @@ public final class PianoDockPanel extends JPanel {
 
             Color baseFill = black ? StudioTheme.KEY_BLACK : StudioTheme.KEY_WHITE;
             if (pressed && kc == null) {
-                kc = PRESSED_DEFAULT;
+                kc = pressedDefault;
             }
 
-            // Light Guide LED bar (50/50 split if secondary != null)
+            // Light Guide LED bar (crisp rounded pill, 50/50 split if secondary != null)
+            int ledInsetX = lx + 1;
+            int ledDrawW = Math.max(2, lw - 2);
             if (kc != null && kc.primary() != null) {
                 if (kc.secondary() != null) {
-                    int halfW = lw / 2;
+                    int halfW = ledDrawW / 2;
                     g2.setColor(kc.primary());
-                    g2.fillRect(lx, ly, halfW, lh);
+                    g2.fillRoundRect(ledInsetX, ly, halfW + 1, lh, 3, 3);
                     g2.setColor(kc.secondary());
-                    g2.fillRect(lx + halfW, ly, lw - halfW, lh);
+                    g2.fillRoundRect(ledInsetX + halfW, ly, ledDrawW - halfW, lh, 3, 3);
                 } else {
                     g2.setColor(kc.primary());
-                    g2.fillRect(lx, ly, lw, lh);
+                    g2.fillRoundRect(ledInsetX, ly, ledDrawW, lh, 3, 3);
                 }
             } else {
                 g2.setColor(black ? StudioTheme.ACCENT : StudioTheme.BORDER);
-                g2.fillRect(lx, ly, lw, lh);
+                g2.fillRoundRect(ledInsetX, ly, ledDrawW, lh, 3, 3);
             }
 
-            // Key body fill
+            // Key body fill (square top, crisp 5px rounded bottom)
+            int keyArc = black ? 4 : 6;
             boolean isDual = kc != null && kc.primary() != null && kc.secondary() != null;
             if (kc != null && kc.primary() != null) {
                 if (isDual) {
                     int halfW = kw / 2;
                     g2.setColor(kc.primary());
-                    g2.fillRect(kx, ky, halfW, kh);
+                    g2.fillRect(kx, ky, halfW, kh - keyArc);
+                    g2.fillRoundRect(kx, ky + kh - keyArc * 2, halfW + 1, keyArc * 2, keyArc, keyArc);
                     g2.setColor(kc.secondary());
-                    g2.fillRect(kx + halfW, ky, kw - halfW, kh);
+                    g2.fillRect(kx + halfW, ky, kw - halfW, kh - keyArc);
+                    g2.fillRoundRect(kx + halfW - 1, ky + kh - keyArc * 2, kw - halfW + 1, keyArc * 2, keyArc, keyArc);
                 } else {
-                    float mix = black ? 0.88f : 0.84f;
+                    float mix = black ? 0.88f : 0.82f;
                     g2.setColor(StudioTheme.blend(baseFill, kc.primary(), mix));
-                    g2.fillRect(kx, ky, kw, kh);
+                    g2.fillRect(kx, ky, kw, Math.max(1, kh - keyArc));
+                    g2.fillRoundRect(kx, ky, kw, kh, keyArc, keyArc);
                 }
             } else {
                 g2.setColor(baseFill);
-                g2.fillRect(kx, ky, kw, kh);
+                g2.fillRect(kx, ky, kw, Math.max(1, kh - keyArc));
+                g2.fillRoundRect(kx, ky, kw, kh, keyArc, keyArc);
             }
 
-            // Crisp hairline border (or 2px white active outline for glowSet — zero blur)
+            // Crisp hairline border (or 2px active outline for glowSet — zero blur)
             if (glow) {
-                g2.setColor(StudioTheme.FG);
+                g2.setColor(StudioTheme.isLight() ? StudioTheme.PRIMARY : StudioTheme.FG);
                 g2.setStroke(StudioTheme.STROKE_2);
-                g2.drawRect(kx + 1, ky + 1, Math.max(1, kw - 2), Math.max(1, kh - 2));
+                g2.drawRoundRect(kx + 1, ky + 1, Math.max(1, kw - 2), Math.max(1, kh - 2), keyArc, keyArc);
             } else {
                 g2.setColor(black ? StudioTheme.KEY_BLACK_BORDER : StudioTheme.KEY_WHITE_BORDER);
                 g2.setStroke(StudioTheme.STROKE_1);
-                g2.drawRect(kx, ky, kw, kh);
+                g2.drawRoundRect(kx, ky, kw, kh, keyArc, keyArc);
             }
 
             // Preview amber dot (Metronome PROX)
@@ -774,12 +793,16 @@ public final class PianoDockPanel extends JPanel {
                 int capX = kx + (kw - capW) / 2;
                 int capY = black ? (ky + kh - (showNotes ? 26 : 10)) : (ky + kh - (showNotes ? 28 : 10));
                 if (capY > ky + 12) {
-                    if (kc != null || black) {
+                    if (kc != null) {
                         g2.setColor(StudioTheme.KEY_PILL_BG);
                         g2.fillRoundRect(capX - 3, capY - capFm.getAscent() + 1, capW + 6, capFm.getAscent() + 3, 4, 4);
-                        g2.setColor(StudioTheme.MUTED);
+                        g2.setColor(PILL_LIGHT_MUTED);
+                    } else if (black) {
+                        g2.setColor(StudioTheme.KEY_PILL_BG);
+                        g2.fillRoundRect(capX - 3, capY - capFm.getAscent() + 1, capW + 6, capFm.getAscent() + 3, 4, 4);
+                        g2.setColor(BLACK_KEY_CAP);
                     } else {
-                        g2.setColor(StudioTheme.BORDER_STRONG);
+                        g2.setColor(WHITE_KEY_CAP);
                     }
                     g2.drawString(cap, capX, capY);
                 }
@@ -794,10 +817,10 @@ public final class PianoDockPanel extends JPanel {
                 if (kc != null) {
                     g2.setColor(StudioTheme.KEY_PILL_BG);
                     g2.fillRoundRect(nx - 4, ny - noteFm.getAscent() + 1, nw + 8, noteFm.getAscent() + 3, 4, 4);
-                    g2.setColor(StudioTheme.FG);
+                    g2.setColor(PILL_LIGHT_TEXT);
                     g2.drawString(noteLabel, nx, ny);
                 } else {
-                    g2.setColor(black ? StudioTheme.MUTED : StudioTheme.BG);
+                    g2.setColor(black ? BLACK_KEY_TEXT : WHITE_KEY_TEXT);
                     g2.drawString(noteLabel, nx, ny);
                 }
             }
