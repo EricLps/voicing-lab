@@ -174,14 +174,9 @@ public final class GridPanel extends JPanel implements ModeView {
         topStack.setLayout(new BoxLayout(topStack, BoxLayout.Y_AXIS));
         topStack.setBackground(StudioTheme.CONTENT);
 
-        JPanel builderBar = new JPanel(new BorderLayout(10, 0));
-        builderBar.setBackground(StudioTheme.CARD);
+        JPanel builderBar = StudioComponents.roundedCard(new BorderLayout(10, 0), 6, 12);
         builderBar.setPreferredSize(new Dimension(0, 48));
         builderBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-        builderBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)
-        ));
 
         chipsRail = new JPanel();
         chipsRail.setLayout(new BoxLayout(chipsRail, BoxLayout.X_AXIS));

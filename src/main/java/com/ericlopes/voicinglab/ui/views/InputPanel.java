@@ -170,12 +170,7 @@ public final class InputPanel extends JPanel implements ModeView {
         headerSub.add(trailCombo);
 
         // --- North: 3-Tier Trail Card ---
-        JPanel trailCard = new JPanel(new BorderLayout(0, 8));
-        trailCard.setBackground(StudioTheme.CARD);
-        trailCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
+        JPanel trailCard = StudioComponents.roundedCard(new BorderLayout(0, 8), 10, 14);
 
         JPanel tierBar = new JPanel(new BorderLayout(12, 0));
         tierBar.setBackground(StudioTheme.CARD);
@@ -556,7 +551,7 @@ public final class InputPanel extends JPanel implements ModeView {
             boolean hit = playedPcs.contains(pc);
             String label = hit || hintOn || matched ? NoteName.format(pc, acc) : "?";
             Color bg = hit ? StudioTheme.SUCCESS : (hintOn ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.26f) : StudioTheme.BG);
-            Color fg = hit ? StudioTheme.BG : (hintOn ? StudioTheme.FG : StudioTheme.MUTED);
+            Color fg = hit ? StudioTheme.PRIMARY_FG : (hintOn ? StudioTheme.FG : StudioTheme.MUTED);
             Color border = hit ? StudioTheme.SUCCESS : (hintOn ? StudioTheme.PRIMARY : StudioTheme.BORDER_STRONG);
             badgesPanel.add(new PitchBadge(label, bg, fg, border));
         }

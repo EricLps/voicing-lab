@@ -181,12 +181,7 @@ public final class MetronomePanel extends JPanel implements ModeView {
         topStack.setLayout(new BoxLayout(topStack, BoxLayout.Y_AXIS));
         topStack.setBackground(StudioTheme.CONTENT);
 
-        JPanel controlsBar = new JPanel(new BorderLayout(12, 0));
-        controlsBar.setBackground(StudioTheme.CARD);
-        controlsBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
+        JPanel controlsBar = StudioComponents.roundedCard(new BorderLayout(12, 0), 10, 14);
 
         JPanel leftControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftControls.setBackground(StudioTheme.CARD);

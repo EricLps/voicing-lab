@@ -121,12 +121,7 @@ public final class ReharmPanel extends JPanel implements ModeView {
         topWrap.setLayout(new BoxLayout(topWrap, BoxLayout.Y_AXIS));
 
         // Bar 1: wide cifra trigger + primary button + "+ Acorde"
-        JPanel bar1 = new JPanel(new BorderLayout(10, 0));
-        bar1.setBackground(StudioTheme.CARD);
-        bar1.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(8, 10, 8, 10)
-        ));
+        JPanel bar1 = StudioComponents.roundedCard(new BorderLayout(10, 0), 8, 12);
 
         cifraTriggerBtn = new JButton();
         cifraTriggerBtn.setFont(StudioTheme.FONT_MONO_BOLD);
@@ -156,12 +151,7 @@ public final class ReharmPanel extends JPanel implements ModeView {
         bar1.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         // Bar 2: style segmented + listen + jump buttons
-        JPanel bar2 = new JPanel(new BorderLayout(10, 0));
-        bar2.setBackground(StudioTheme.CARD);
-        bar2.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(8, 10, 8, 10)
-        ));
+        JPanel bar2 = StudioComponents.roundedCard(new BorderLayout(10, 0), 8, 12);
 
         styleGroup = StudioComponents.segmentedGroup(
                 List.of("Original", "Neo-Soul", "Worship", "Jazz / Subs"),

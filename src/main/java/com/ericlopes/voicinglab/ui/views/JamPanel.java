@@ -67,12 +67,7 @@ public final class JamPanel extends JPanel implements ModeView {
         setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
 
         // --- Top toolbar ---
-        JPanel topBar = new JPanel(new BorderLayout(10, 0));
-        topBar.setBackground(StudioTheme.CARD);
-        topBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(10, 14, 10, 14)
-        ));
+        JPanel topBar = StudioComponents.roundedCard(new BorderLayout(10, 0), 10, 14);
 
         JLabel title = new JLabel("Toque livremente no teclado MIDI, PC ou clique nas teclas para detectar acordes.");
         title.setFont(StudioTheme.FONT_UI_SM);
@@ -104,13 +99,8 @@ public final class JamPanel extends JPanel implements ModeView {
         topBar.add(actions, BorderLayout.EAST);
 
         // --- Hero detection zone ---
-        JPanel heroCard = new JPanel();
-        heroCard.setBackground(StudioTheme.CARD);
+        StudioComponents.RoundedPanel heroCard = StudioComponents.roundedCard(null, 26, 22);
         heroCard.setLayout(new BoxLayout(heroCard, BoxLayout.Y_AXIS));
-        heroCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(26, 22, 24, 22)
-        ));
 
         statusBadge = new JLabel("Toque 2+ notas");
         statusBadge.setFont(StudioTheme.FONT_MONO_BOLD);

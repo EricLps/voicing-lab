@@ -65,20 +65,11 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
     private static final int MIN_BPM = 50;
     private static final int MAX_BPM = 130;
 
-    private static final Color BG_ACTIVE = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.24f);
-    private static final Color BG_DONE = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.SUCCESS, 0.14f);
-    private static final Border BORDER_ACTIVE = BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(StudioTheme.PRIMARY, 2),
-            BorderFactory.createEmptyBorder(10, 8, 10, 8)
-    );
-    private static final Border BORDER_DONE = BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(StudioTheme.SUCCESS, 1),
-            BorderFactory.createEmptyBorder(10, 8, 10, 8)
-    );
-    private static final Border BORDER_IDLE = BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-            BorderFactory.createEmptyBorder(10, 8, 10, 8)
-    );
+    private final Color bgActive;
+    private final Color bgDone;
+    private final Border borderActive;
+    private final Border borderDone;
+    private final Border borderIdle;
 
     private record StepCellRef(JPanel panel, JLabel beatLbl, JLabel noteLbl, JLabel handLbl) {
     }
@@ -139,9 +130,24 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         this.controller = Objects.requireNonNull(controller, "controller");
         this.pianoDock = Objects.requireNonNull(pianoDock, "pianoDock");
 
+        this.bgActive = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.24f);
+        this.bgDone = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.SUCCESS, 0.14f);
+        this.borderActive = BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(StudioTheme.PRIMARY, 2),
+                BorderFactory.createEmptyBorder(10, 8, 10, 8)
+        );
+        this.borderDone = BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(StudioTheme.SUCCESS, 1),
+                BorderFactory.createEmptyBorder(10, 8, 10, 8)
+        );
+        this.borderIdle = BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
+                BorderFactory.createEmptyBorder(10, 8, 10, 8)
+        );
+
         setLayout(new BorderLayout(0, 14));
         setBackground(StudioTheme.CONTENT);
-        setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
 
         // --- Header sub-component ---
         headerSub = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
@@ -156,12 +162,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         headerSub.add(patternCombo);
 
         // --- Top toolbar ---
-        JPanel topBar = new JPanel(new BorderLayout(12, 8));
-        topBar.setBackground(StudioTheme.CARD);
-        topBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
+        JPanel topBar = StudioComponents.roundedCard(new BorderLayout(12, 8), 10, 14);
 
         JPanel leftControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftControls.setBackground(StudioTheme.CARD);
@@ -230,12 +231,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         topBar.add(rightWrap, BorderLayout.EAST);
 
         // --- Hero row ---
-        JPanel heroCard = new JPanel(new GridBagLayout());
-        heroCard.setBackground(StudioTheme.CARD);
-        heroCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(16, 18, 16, 18)
-        ));
+        JPanel heroCard = StudioComponents.roundedCard(new GridBagLayout(), 16, 18);
 
         GridBagConstraints gc = new GridBagConstraints();
         gc.fill = GridBagConstraints.BOTH;
@@ -342,12 +338,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         heroCard.add(heroRight, gc);
 
         // --- Step strip ---
-        JPanel stripCard = new JPanel(new BorderLayout(0, 8));
-        stripCard.setBackground(StudioTheme.CARD);
-        stripCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(12, 14, 14, 14)
-        ));
+        JPanel stripCard = StudioComponents.roundedCard(new BorderLayout(0, 10), 14, 16);
 
         JLabel stripHeader = new JLabel("Sequência do Compasso (clique em qualquer passo para ouvir)");
         stripHeader.setFont(StudioTheme.FONT_UI_SM);
@@ -761,8 +752,8 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
             boolean active = (i == activeIdx);
             boolean done = (i < activeIdx);
 
-            Color bg = active ? BG_ACTIVE : (done ? BG_DONE : StudioTheme.BG);
-            Border border = active ? BORDER_ACTIVE : (done ? BORDER_DONE : BORDER_IDLE);
+            Color bg = active ? bgActive : (done ? bgDone : StudioTheme.BG);
+            Border border = active ? borderActive : (done ? borderDone : borderIdle);
             Color beatColor = active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.MUTED);
             Color handColor = step.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3;
 
@@ -809,7 +800,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
             cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
             cell.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             cell.setBackground(StudioTheme.BG);
-            cell.setBorder(BORDER_IDLE);
+            cell.setBorder(borderIdle);
 
             JLabel beatLbl = new JLabel("", SwingConstants.CENTER);
             beatLbl.setFont(StudioTheme.FONT_MONO_BOLD);

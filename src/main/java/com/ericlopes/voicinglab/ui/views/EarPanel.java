@@ -175,12 +175,7 @@ public final class EarPanel extends JPanel implements ModeView {
         headerSub.add(statsBadge);
 
         // --- Top Strip: Input mode segmented + session goal ---
-        JPanel topStrip = new JPanel(new BorderLayout(12, 0));
-        topStrip.setBackground(StudioTheme.CARD);
-        topStrip.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)
-        ));
+        JPanel topStrip = StudioComponents.roundedCard(new BorderLayout(12, 0), 8, 12);
 
         inputCardLayout = new CardLayout();
         inputCardsPanel = new JPanel(inputCardLayout);
@@ -217,13 +212,8 @@ public final class EarPanel extends JPanel implements ModeView {
         add(topStrip, BorderLayout.NORTH);
 
         // --- Center Card ---
-        JPanel centerCard = new JPanel();
+        StudioComponents.RoundedPanel centerCard = StudioComponents.roundedCard(null, 20, 24);
         centerCard.setLayout(new BoxLayout(centerCard, BoxLayout.Y_AXIS));
-        centerCard.setBackground(StudioTheme.CARD);
-        centerCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(20, 24, 20, 24)
-        ));
 
         // Playback buttons row
         JPanel playRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));

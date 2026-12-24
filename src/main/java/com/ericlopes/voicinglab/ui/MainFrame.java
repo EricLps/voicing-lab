@@ -69,12 +69,14 @@ public final class MainFrame extends JFrame {
     private final JPanel headerSubSlot;
     private final JButton keyCircleBtn;
     private final JButton audioBtn;
+    private final JButton themeBtn;
     private final JButton midiBtn;
     private final MidiLedDot midiLed;
     private final JButton zenBtn;
 
     private final StudioComponents.CircleOfFifthsPopup cofPopup;
     private final StudioComponents.AudioNotationPopup audioPopup;
+    private final StudioComponents.ThemePopup themePopup;
     private StudioComponents.GuideDialog guideDialog;
 
     private final JLabel toastLabel;
@@ -111,6 +113,7 @@ public final class MainFrame extends JFrame {
 
         cofPopup = new StudioComponents.CircleOfFifthsPopup(controller);
         audioPopup = new StudioComponents.AudioNotationPopup(controller, this);
+        themePopup = new StudioComponents.ThemePopup(controller);
 
         topBar = new JPanel(new BorderLayout(12, 0));
         topBar.setBackground(StudioTheme.SIDEBAR);
@@ -121,7 +124,7 @@ public final class MainFrame extends JFrame {
         ));
 
         // TopBar left
-        JPanel topLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
+        JPanel topLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 10));
         topLeft.setBackground(StudioTheme.SIDEBAR);
 
         modeTitleLabel = new JLabel(controller.getCurrentMode().label());
@@ -149,26 +152,28 @@ public final class MainFrame extends JFrame {
         topBar.add(topLeft, BorderLayout.WEST);
 
         // TopBar right (non-wrapping controls)
-        JPanel topRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 8));
+        JPanel topRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 10));
         topRight.setBackground(StudioTheme.SIDEBAR);
 
         // Key stepper (- | C | +)
-        JPanel keyStepper = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        StudioComponents.RoundedPanel keyStepper = new StudioComponents.RoundedPanel(new FlowLayout(FlowLayout.LEFT, 0, 0), 8);
         keyStepper.setBackground(StudioTheme.CARD);
-        keyStepper.setBorder(BorderFactory.createLineBorder(StudioTheme.BORDER, 1));
+        keyStepper.setBorderColor(StudioTheme.BORDER);
+        keyStepper.setBorder(BorderFactory.createEmptyBorder(1, 2, 1, 2));
 
         JButton keyDownBtn = stepperButton(StudioIcons.minus(StudioTheme.MUTED), "Transpor -1 semitom");
         keyDownBtn.addActionListener(e -> controller.transposeKey(-1));
 
-        keyCircleBtn = new JButton(NoteName.format(controller.getKeyPc(), controller.getAccidentalMode()));
+        keyCircleBtn = new StudioComponents.RoundedButton(NoteName.format(controller.getKeyPc(), controller.getAccidentalMode()));
         keyCircleBtn.setFont(StudioTheme.FONT_UI_BOLD);
         keyCircleBtn.setForeground(StudioTheme.FG);
         keyCircleBtn.setBackground(StudioTheme.CARD);
-        keyCircleBtn.setFocusPainted(false);
-        keyCircleBtn.setOpaque(true);
-        keyCircleBtn.setContentAreaFilled(true);
+        if (keyCircleBtn instanceof StudioComponents.RoundedButton krb) {
+            krb.setFilled(false);
+            krb.setOutlineColor(null);
+        }
         keyCircleBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        keyCircleBtn.setPreferredSize(new Dimension(44, 30));
+        keyCircleBtn.setPreferredSize(new Dimension(44, 28));
         keyCircleBtn.setToolTipText("Abrir Ciclo de Quintas");
         keyCircleBtn.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 1, StudioTheme.BORDER));
         keyCircleBtn.addActionListener(e -> {
@@ -198,6 +203,16 @@ public final class MainFrame extends JFrame {
             audioPopup.show(audioBtn, audioBtn.getWidth() - popupW, audioBtn.getHeight() + 4);
         });
         topRight.add(audioBtn);
+
+        // Theme switcher button
+        themeBtn = StudioComponents.iconButton(StudioIcons.palette(StudioTheme.MUTED), "Tema e aparência");
+        themeBtn.setPreferredSize(new Dimension(32, 32));
+        themeBtn.addActionListener(e -> {
+            themePopup.refreshFromController();
+            int popupW = themePopup.getPreferredSize().width;
+            themePopup.show(themeBtn, themeBtn.getWidth() - popupW, themeBtn.getHeight() + 6);
+        });
+        topRight.add(themeBtn);
 
         // MIDI button with flat status LED
         midiLed = new MidiLedDot();
@@ -259,17 +274,30 @@ public final class MainFrame extends JFrame {
         setContentPane(shell);
 
         // --- Lightweight non-blocking toast overlay on layered pane ---
-        toastLabel = new JLabel("", SwingConstants.CENTER);
+        toastLabel = new JLabel("", SwingConstants.CENTER) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    StudioTheme.applyHints(g2);
+                    g2.setColor(StudioTheme.ACCENT);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                    g2.setColor(StudioTheme.PRIMARY);
+                    g2.setStroke(StudioTheme.STROKE_1);
+                    g2.drawRoundRect(0, 0, Math.max(1, getWidth() - 1), Math.max(1, getHeight() - 1), 10, 10);
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         toastLabel.putClientProperty("html.disable", Boolean.TRUE);
         toastLabel.setFont(StudioTheme.FONT_UI_BOLD);
         toastLabel.setForeground(StudioTheme.FG);
         toastLabel.setBackground(StudioTheme.ACCENT);
-        toastLabel.setOpaque(true);
+        toastLabel.setOpaque(false);
         toastLabel.setVisible(false);
-        toastLabel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(7, 14, 7, 14)
-        ));
+        toastLabel.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
         JLayeredPane layered = getLayeredPane();
         layered.add(toastLabel, JLayeredPane.POPUP_LAYER);
 
@@ -378,13 +406,14 @@ public final class MainFrame extends JFrame {
         for (Map.Entry<ModeId, JButton> entry : railButtons.entrySet()) {
             boolean active = entry.getKey() == mode;
             JButton b = entry.getValue();
-            StudioComponents.setToggleOn(b, active);
-            b.setIcon(StudioIcons.forMode(entry.getKey(), 18, active ? StudioTheme.FG : StudioTheme.MUTED));
-            b.setBackground(active ? StudioTheme.ACCENT : StudioTheme.SIDEBAR);
-            b.setBorder(BorderFactory.createMatteBorder(
-                    0, active ? 2 : 0, 0, 0,
-                    active ? StudioTheme.PRIMARY : StudioTheme.SIDEBAR
-            ));
+            b.putClientProperty("voicinglab.toggleOn", Boolean.valueOf(active));
+            b.setIcon(StudioIcons.forMode(entry.getKey(), 18, active ? StudioTheme.PRIMARY : StudioTheme.MUTED));
+            Color activeBg = StudioTheme.surfaceTint(StudioTheme.SIDEBAR, StudioTheme.PRIMARY, 0.20f);
+            b.setBackground(active ? activeBg : StudioTheme.SIDEBAR);
+            if (b instanceof StudioComponents.RoundedButton rb) {
+                rb.setFilled(active);
+                rb.setOutlineColor(active ? StudioTheme.PRIMARY : null);
+            }
         }
 
         ModeView activeView = views.get(mode);
@@ -442,39 +471,69 @@ public final class MainFrame extends JFrame {
                 rail.add(hairline);
                 rail.add(Box.createVerticalStrut(6));
             }
-            JButton btn = new JButton(StudioIcons.forMode(mode, 18, StudioTheme.MUTED));
+            StudioComponents.RoundedButton btn = new StudioComponents.RoundedButton(StudioIcons.forMode(mode, 18, StudioTheme.MUTED));
             btn.setToolTipText(mode.label());
-            btn.setFocusPainted(false);
-            btn.setOpaque(true);
-            btn.setContentAreaFilled(true);
+            btn.setArc(9);
+            btn.setFilled(false);
+            btn.setOutlineColor(null);
             btn.setBackground(StudioTheme.SIDEBAR);
             btn.setBorder(BorderFactory.createEmptyBorder());
             btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            btn.setPreferredSize(new Dimension(StudioTheme.RAIL_WIDTH, 40));
-            btn.setMaximumSize(new Dimension(StudioTheme.RAIL_WIDTH, 40));
+            btn.setPreferredSize(new Dimension(40, 36));
+            btn.setMaximumSize(new Dimension(40, 36));
             btn.setAlignmentX(Component.CENTER_ALIGNMENT);
+            btn.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseEntered(java.awt.event.MouseEvent e) {
+                    if (!Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))) {
+                        btn.setFilled(true);
+                        btn.setBackground(StudioTheme.ACCENT);
+                    }
+                }
+
+                @Override
+                public void mouseExited(java.awt.event.MouseEvent e) {
+                    if (!Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))) {
+                        btn.setFilled(false);
+                        btn.setBackground(StudioTheme.SIDEBAR);
+                    }
+                }
+            });
             btn.addActionListener(e -> controller.switchMode(mode));
             railButtons.put(mode, btn);
             rail.add(btn);
-            rail.add(Box.createVerticalStrut(2));
+            rail.add(Box.createVerticalStrut(4));
         }
 
         rail.add(Box.createVerticalGlue());
 
-        JButton guideBtn = new JButton(StudioIcons.guideBook(StudioTheme.MUTED));
+        StudioComponents.RoundedButton guideBtn = new StudioComponents.RoundedButton(StudioIcons.guideBook(StudioTheme.MUTED));
         guideBtn.setToolTipText("Guia de estudo");
-        guideBtn.setFocusPainted(false);
-        guideBtn.setOpaque(true);
-        guideBtn.setContentAreaFilled(true);
+        guideBtn.setArc(9);
+        guideBtn.setFilled(false);
+        guideBtn.setOutlineColor(null);
         guideBtn.setBackground(StudioTheme.SIDEBAR);
         guideBtn.setBorder(BorderFactory.createEmptyBorder());
         guideBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        guideBtn.setPreferredSize(new Dimension(StudioTheme.RAIL_WIDTH, 40));
-        guideBtn.setMaximumSize(new Dimension(StudioTheme.RAIL_WIDTH, 40));
+        guideBtn.setPreferredSize(new Dimension(40, 36));
+        guideBtn.setMaximumSize(new Dimension(40, 36));
         guideBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        guideBtn.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                guideBtn.setFilled(true);
+                guideBtn.setBackground(StudioTheme.ACCENT);
+            }
+
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                guideBtn.setFilled(false);
+                guideBtn.setBackground(StudioTheme.SIDEBAR);
+            }
+        });
         guideBtn.addActionListener(e -> openGuide(1));
         rail.add(guideBtn);
-        rail.add(Box.createVerticalStrut(10));
+        rail.add(Box.createVerticalStrut(12));
 
         return rail;
     }
@@ -583,6 +642,10 @@ public final class MainFrame extends JFrame {
                 audioPopup.setVisible(false);
                 return true;
             }
+            if (themePopup.isVisible()) {
+                themePopup.setVisible(false);
+                return true;
+            }
             if (controller.isZenMode()) {
                 controller.setZenMode(false);
                 return true;
@@ -619,7 +682,11 @@ public final class MainFrame extends JFrame {
         return false;
     }
 
-    private void shutdownAndDispose() {
+    /**
+     * Releases UI listeners and disposes this frame for live theme reconstruction
+     * without closing {@link AppController} or stopping audio/MIDI engines.
+     */
+    public void detachForRebuild() {
         if (disposedCleanly) {
             return;
         }
@@ -637,25 +704,44 @@ public final class MainFrame extends JFrame {
             guideDialog.dispose();
             guideDialog = null;
         }
+        dispose();
+    }
+
+    private void shutdownAndDispose() {
+        if (disposedCleanly) {
+            return;
+        }
+        detachForRebuild();
         controller.close();
         Runnable clean = onCleanDispose;
         onCleanDispose = null;
         if (clean != null) {
             clean.run();
         }
-        dispose();
     }
 
     private static JButton stepperButton(Icon icon, String tooltip) {
-        JButton b = new JButton(icon);
+        StudioComponents.RoundedButton b = new StudioComponents.RoundedButton(icon);
         b.setToolTipText(tooltip);
-        b.setFocusPainted(false);
-        b.setOpaque(true);
-        b.setContentAreaFilled(true);
+        b.setArc(6);
+        b.setFilled(false);
+        b.setOutlineColor(null);
         b.setBackground(StudioTheme.CARD);
         b.setBorder(BorderFactory.createEmptyBorder());
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.setPreferredSize(new Dimension(26, 30));
+        b.setPreferredSize(new Dimension(26, 28));
+        b.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                b.setFilled(true);
+                b.setBackground(StudioTheme.ACCENT);
+            }
+
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                b.setFilled(false);
+            }
+        });
         return b;
     }
 

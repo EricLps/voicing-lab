@@ -179,12 +179,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
         leftCol.setBackground(StudioTheme.CONTENT);
 
         // Hero card
-        JPanel heroCard = new JPanel(new BorderLayout(0, 8));
-        heroCard.setBackground(StudioTheme.CARD);
-        heroCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
+        JPanel heroCard = StudioComponents.roundedCard(new BorderLayout(0, 8), 14, 16);
 
         JPanel heroTop = new JPanel(new BorderLayout(10, 0));
         heroTop.setBackground(StudioTheme.CARD);

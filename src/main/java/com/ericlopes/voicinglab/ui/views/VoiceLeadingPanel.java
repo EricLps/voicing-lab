@@ -141,12 +141,7 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
         northWrap.setBackground(StudioTheme.CONTENT);
         northWrap.setLayout(new BoxLayout(northWrap, BoxLayout.Y_AXIS));
 
-        JPanel topBar = new JPanel(new BorderLayout(12, 6));
-        topBar.setBackground(StudioTheme.CARD);
-        topBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
+        JPanel topBar = StudioComponents.roundedCard(new BorderLayout(12, 6), 10, 14);
 
         JPanel controlsLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         controlsLeft.setBackground(StudioTheme.CARD);
@@ -200,12 +195,10 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
         topBar.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         // Dual-color legend strip
-        JPanel legendStrip = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 6));
+        StudioComponents.RoundedPanel legendStrip = new StudioComponents.RoundedPanel(new FlowLayout(FlowLayout.LEFT, 16, 6), 8);
         legendStrip.setBackground(StudioTheme.SIDEBAR);
-        legendStrip.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(2, 10, 2, 10)
-        ));
+        legendStrip.setBorderColor(StudioTheme.BORDER);
+        legendStrip.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
         legendStrip.add(solidLegend(StudioTheme.WARNING, "Mão Esq (move)"));
         legendStrip.add(solidLegend(StudioTheme.SUCCESS, "Mão Dir (move)"));
         legendStrip.add(dualLegend(StudioTheme.PRIMARY, StudioTheme.SUCCESS, "Permanece (Mão Dir)"));

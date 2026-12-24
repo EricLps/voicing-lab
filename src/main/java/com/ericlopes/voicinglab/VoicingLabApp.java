@@ -15,6 +15,7 @@ import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.MainFrame;
 import com.ericlopes.voicinglab.ui.PianoDockPanel;
 import com.ericlopes.voicinglab.ui.StudioTheme;
+import com.ericlopes.voicinglab.ui.ThemePreset;
 import com.ericlopes.voicinglab.ui.views.ArpeggioPanel;
 import com.ericlopes.voicinglab.ui.views.EarPanel;
 import com.ericlopes.voicinglab.ui.views.GridPanel;
@@ -26,11 +27,14 @@ import com.ericlopes.voicinglab.ui.views.ReharmPanel;
 import com.ericlopes.voicinglab.ui.views.VoiceLeadingPanel;
 import com.ericlopes.voicinglab.ui.views.WorkoutPanel;
 
+import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import java.awt.Rectangle;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Application entry point supporting {@code --version} and {@code --self-test} headless checks.
@@ -58,22 +62,63 @@ public final class VoicingLabApp {
         }
 
         SwingUtilities.invokeLater(() -> {
-            StudioTheme.apply();
             AppController controller = new AppController();
+            StudioTheme.apply(controller.getThemePreset());
+
             Thread shutdownHook = new Thread(controller::close, "voicing-lab-shutdown");
             Runtime.getRuntime().addShutdownHook(shutdownHook);
-            MainFrame frame = new MainFrame(controller);
-            frame.setOnCleanDispose(() -> {
-                try {
-                    Runtime.getRuntime().removeShutdownHook(shutdownHook);
-                } catch (IllegalStateException ignored) {
-                    // JVM shutdown is already in progress.
+
+            AtomicReference<MainFrame> frameRef = new AtomicReference<>();
+            controller.setThemeApplier((ThemePreset preset) -> {
+                MainFrame oldFrame = frameRef.get();
+                Rectangle bounds = oldFrame == null ? null : oldFrame.getBounds();
+                int extendedState = oldFrame == null ? JFrame.NORMAL : oldFrame.getExtendedState();
+                ModeId currentMode = controller.getCurrentMode();
+                boolean dockCollapsed = oldFrame != null && oldFrame.getPianoDock().isCollapsed();
+
+                StudioTheme.apply(preset);
+                if (oldFrame != null) {
+                    oldFrame.detachForRebuild();
                 }
+                MainFrame rebuilt = buildAndShowFrame(controller, shutdownHook, frameRef, currentMode, bounds, extendedState, dockCollapsed);
+                rebuilt.showToast("Tema: " + preset.label());
             });
-            registerAllViews(frame, controller);
-            frame.selectMode(ModeId.LESSONS);
-            frame.setVisible(true);
+
+            buildAndShowFrame(controller, shutdownHook, frameRef, ModeId.LESSONS, null, JFrame.NORMAL, false);
         });
+    }
+
+    private static MainFrame buildAndShowFrame(
+            AppController controller,
+            Thread shutdownHook,
+            AtomicReference<MainFrame> frameRef,
+            ModeId initialMode,
+            Rectangle bounds,
+            int extendedState,
+            boolean dockCollapsed
+    ) {
+        MainFrame frame = new MainFrame(controller);
+        frameRef.set(frame);
+        frame.setOnCleanDispose(() -> {
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdownHook);
+            } catch (IllegalStateException ignored) {
+                // JVM shutdown is already in progress.
+            }
+        });
+        registerAllViews(frame, controller);
+        frame.selectMode(initialMode == null ? ModeId.LESSONS : initialMode);
+        if (dockCollapsed) {
+            frame.getPianoDock().setCollapsed(true);
+        }
+        if (bounds != null) {
+            frame.setBounds(bounds);
+        }
+        if (extendedState != JFrame.NORMAL) {
+            frame.setExtendedState(extendedState);
+        }
+        frame.setVisible(true);
+        return frame;
     }
 
     private static void registerAllViews(MainFrame frame, AppController controller) {
