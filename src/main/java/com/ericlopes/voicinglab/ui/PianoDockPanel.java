@@ -44,10 +44,10 @@ public final class PianoDockPanel extends JPanel {
     public static final int KEY_COUNT = MAX_MIDI - MIN_MIDI + 1; // 36
     public static final int WHITE_KEY_COUNT = 21;
 
-    private static final int HEADER_HEIGHT = 38;
-    private static final int KEYBOARD_HEIGHT = 132;
+    private static final int HEADER_HEIGHT = 40;
+    private static final int KEYBOARD_HEIGHT = 134;
     private static final int LED_BAR_HEIGHT = 6;
-    private static final int TOP_PAD = 5;
+    private static final int TOP_PAD = 6;
 
     private static final boolean[] IS_BLACK = new boolean[KEY_COUNT];
     private static final int[] WHITE_MIDIS = new int[WHITE_KEY_COUNT];
@@ -119,13 +119,9 @@ public final class PianoDockPanel extends JPanel {
         collapseBtn.addActionListener(e -> setCollapsed(!collapsed));
         leftGroup.add(collapseBtn);
 
-        JLabel rangeBadge = new JLabel("F2-E5");
+        JLabel rangeBadge = StudioComponents.pillBadge("F2–E5", StudioTheme.BG, StudioTheme.MUTED);
         rangeBadge.setFont(StudioTheme.FONT_MONO);
-        rangeBadge.setForeground(StudioTheme.MUTED);
-        rangeBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(2, 6, 2, 6)
-        ));
+        rangeBadge.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
         leftGroup.add(rangeBadge);
 
         readoutLabel = new JLabel("Pronto para tocar");
@@ -727,20 +723,20 @@ public final class PianoDockPanel extends JPanel {
                 if (kc.secondary() != null) {
                     int halfW = ledDrawW / 2;
                     g2.setColor(kc.primary());
-                    g2.fillRoundRect(ledInsetX, ly, halfW + 1, lh, 3, 3);
+                    g2.fillRoundRect(ledInsetX, ly, halfW + 1, lh, 4, 4);
                     g2.setColor(kc.secondary());
-                    g2.fillRoundRect(ledInsetX + halfW, ly, ledDrawW - halfW, lh, 3, 3);
+                    g2.fillRoundRect(ledInsetX + halfW, ly, ledDrawW - halfW, lh, 4, 4);
                 } else {
                     g2.setColor(kc.primary());
-                    g2.fillRoundRect(ledInsetX, ly, ledDrawW, lh, 3, 3);
+                    g2.fillRoundRect(ledInsetX, ly, ledDrawW, lh, 4, 4);
                 }
             } else {
                 g2.setColor(black ? StudioTheme.ACCENT : StudioTheme.BORDER);
-                g2.fillRoundRect(ledInsetX, ly, ledDrawW, lh, 3, 3);
+                g2.fillRoundRect(ledInsetX, ly, ledDrawW, lh, 4, 4);
             }
 
-            // Key body fill (square top, crisp 5px rounded bottom)
-            int keyArc = black ? 4 : 6;
+            // Key body fill (square top, smooth rounded bottom)
+            int keyArc = black ? 6 : 9;
             boolean isDual = kc != null && kc.primary() != null && kc.secondary() != null;
             if (kc != null && kc.primary() != null) {
                 if (isDual) {

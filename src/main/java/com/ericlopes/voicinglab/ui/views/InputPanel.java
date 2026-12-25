@@ -260,15 +260,10 @@ public final class InputPanel extends JPanel implements ModeView {
         centerCol.add(Box.createVerticalStrut(12));
 
         // Hero chord card
-        JPanel heroCard = new JPanel();
+        StudioComponents.RoundedPanel heroCard = StudioComponents.roundedCard(null, 24, 26);
         heroCard.setLayout(new BoxLayout(heroCard, BoxLayout.Y_AXIS));
-        heroCard.setBackground(StudioTheme.CARD);
-        heroCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(22, 24, 20, 24)
-        ));
         heroCard.setAlignmentX(Component.CENTER_ALIGNMENT);
-        heroCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 340));
+        heroCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 350));
 
         eyebrowLabel = new JLabel("", SwingConstants.CENTER);
         eyebrowLabel.setFont(StudioTheme.FONT_MONO_BOLD);
@@ -464,21 +459,16 @@ public final class InputPanel extends JPanel implements ModeView {
                 boolean done = keysForRoot.contains(q.key());
                 boolean active = (i == chordIndex);
 
-                JButton card = new JButton();
+                StudioComponents.RoundedButton card = new StudioComponents.RoundedButton();
                 card.setLayout(new BorderLayout(4, 0));
-                card.setFocusPainted(false);
-                card.setOpaque(true);
-                card.setContentAreaFilled(true);
+                card.setArc(16);
+                card.setFilled(true);
                 card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 card.setBackground(active
                         ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.24f)
                         : (done ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.SUCCESS, 0.14f) : StudioTheme.BG));
-                card.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(
-                                active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.BORDER), 1
-                        ),
-                        BorderFactory.createEmptyBorder(7, 8, 7, 8)
-                ));
+                card.setOutlineColor(active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.BORDER));
+                card.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
 
                 JLabel sym = new JLabel(StudioComponents.formatChordHtml(q.formatSymbol(cardRoot, acc, not), 13));
                 card.add(sym, BorderLayout.CENTER);

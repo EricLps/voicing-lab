@@ -85,11 +85,11 @@ public final class StudioComponents {
         private Color accentBarColor;
 
         public RoundedPanel() {
-            this(new BorderLayout(), StudioTheme.CORNER_RADIUS);
+            this(new BorderLayout(), StudioTheme.CARD_ARC);
         }
 
         public RoundedPanel(LayoutManager layout) {
-            this(layout, StudioTheme.CORNER_RADIUS);
+            this(layout, StudioTheme.CARD_ARC);
         }
 
         public RoundedPanel(LayoutManager layout, int arc) {
@@ -167,7 +167,7 @@ public final class StudioComponents {
 
     @SuppressWarnings({"serial", "this-escape"})
     public static class RoundedButton extends JButton {
-        private int arc = 8;
+        private int arc = StudioTheme.CONTROL_ARC;
         private Color outlineColor;
         private boolean filled = true;
 
@@ -248,8 +248,16 @@ public final class StudioComponents {
     }
 
     public static RoundedPanel roundedCard(LayoutManager layout, int padV, int padH) {
-        RoundedPanel card = new RoundedPanel(layout, StudioTheme.CORNER_RADIUS);
+        RoundedPanel card = new RoundedPanel(layout, StudioTheme.CARD_ARC);
         card.setBackground(StudioTheme.CARD);
+        card.setBorderColor(StudioTheme.BORDER);
+        card.setBorder(roundedInsetBorder(padV, padH));
+        return card;
+    }
+
+    public static RoundedPanel roundedSubCard(LayoutManager layout, int padV, int padH) {
+        RoundedPanel card = new RoundedPanel(layout, StudioTheme.CONTROL_ARC);
+        card.setBackground(StudioTheme.CONTENT);
         card.setBorderColor(StudioTheme.BORDER);
         card.setBorder(roundedInsetBorder(padV, padH));
         return card;
@@ -257,6 +265,114 @@ public final class StudioComponents {
 
     public static Border roundedInsetBorder(int padV, int padH) {
         return BorderFactory.createEmptyBorder(padV, padH, padV, padH);
+    }
+
+    @SuppressWarnings({"serial", "this-escape"})
+    public static class RoundedBadge extends JLabel {
+        private Color pillBorderColor;
+
+        public RoundedBadge(String text, Color bg, Color fg) {
+            super(text, SwingConstants.CENTER);
+            setOpaque(false);
+            setBackground(bg == null ? StudioTheme.ACCENT : bg);
+            setForeground(fg == null ? StudioTheme.FG : fg);
+            setFont(StudioTheme.FONT_MONO_BOLD);
+            setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
+        }
+
+        public void setPillBorderColor(Color pillBorderColor) {
+            this.pillBorderColor = pillBorderColor;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            int w = getWidth();
+            int h = getHeight();
+            if (w > 0 && h > 0) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    StudioTheme.applyHints(g2);
+                    Color bg = getBackground();
+                    if (bg != null) {
+                        Color opaque = bg.getAlpha() == 255 ? bg : StudioTheme.surfaceTint(StudioTheme.CARD, bg, bg.getAlpha() / 255.0f);
+                        g2.setColor(opaque);
+                        g2.fillRoundRect(0, 0, w, h, h, h);
+                    }
+                    if (pillBorderColor != null) {
+                        g2.setColor(pillBorderColor);
+                        g2.setStroke(StudioTheme.STROKE_1);
+                        g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, Math.max(1f, w - 1f), Math.max(1f, h - 1f), h, h));
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+            super.paintComponent(g);
+        }
+    }
+
+    public static RoundedBadge pillBadge(String text, Color bg, Color fg) {
+        return new RoundedBadge(text, bg, fg);
+    }
+
+    @SuppressWarnings("serial")
+    public static final class RoundedProgressBar extends JComponent {
+        private int maximum;
+        private int value;
+        private Color trackColor;
+        private Color fillColor;
+
+        public RoundedProgressBar(int max) {
+            this.maximum = Math.max(1, max);
+            this.trackColor = StudioTheme.BG;
+            this.fillColor = StudioTheme.SUCCESS;
+            setPreferredSize(new Dimension(120, 8));
+            setMinimumSize(new Dimension(48, 6));
+        }
+
+        public void setMaximum(int maximum) {
+            this.maximum = Math.max(1, maximum);
+            repaint();
+        }
+
+        public void setValue(int value) {
+            this.value = Math.max(0, Math.min(this.maximum, value));
+            repaint();
+        }
+
+        public int getValue() {
+            return value;
+        }
+
+        public void setColors(Color trackColor, Color fillColor) {
+            this.trackColor = trackColor == null ? StudioTheme.BG : trackColor;
+            this.fillColor = fillColor == null ? StudioTheme.SUCCESS : fillColor;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                StudioTheme.applyHints(g2);
+                g2.setColor(trackColor);
+                g2.fillRoundRect(0, 0, w, h, h, h);
+                if (value > 0) {
+                    int fillW = Math.max(h, Math.round(w * (value / (float) maximum)));
+                    fillW = Math.min(w, fillW);
+                    g2.setColor(fillColor);
+                    g2.fillRoundRect(0, 0, fillW, h, h, h);
+                }
+            } finally {
+                g2.dispose();
+            }
+        }
     }
 
     // --- Flat Matte Buttons ---
@@ -268,9 +384,9 @@ public final class StudioComponents {
         btn.setBackground(StudioTheme.PRIMARY);
         btn.setOutlineColor(StudioTheme.PRIMARY);
         btn.setFilled(true);
-        btn.setArc(8);
+        btn.setArc(StudioTheme.CONTROL_ARC);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setBorder(BorderFactory.createEmptyBorder(6, 13, 6, 13));
+        btn.setBorder(BorderFactory.createEmptyBorder(7, 14, 7, 14));
         btn.setIconTextGap(6);
         btn.addMouseListener(new MouseAdapter() {
             @Override
@@ -297,9 +413,9 @@ public final class StudioComponents {
         btn.setBackground(StudioTheme.CARD);
         btn.setOutlineColor(StudioTheme.BORDER);
         btn.setFilled(true);
-        btn.setArc(8);
+        btn.setArc(StudioTheme.CONTROL_ARC);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setBorder(BorderFactory.createEmptyBorder(6, 11, 6, 11));
+        btn.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
         btn.setIconTextGap(6);
         btn.putClientProperty(TOGGLE_PROP, Boolean.FALSE);
         btn.addMouseListener(new MouseAdapter() {
@@ -334,9 +450,9 @@ public final class StudioComponents {
         btn.setBackground(StudioTheme.CONTENT);
         btn.setOutlineColor(null);
         btn.setFilled(false);
-        btn.setArc(8);
+        btn.setArc(StudioTheme.CONTROL_ARC);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setBorder(BorderFactory.createEmptyBorder(5, 9, 5, 9));
+        btn.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
         btn.setIconTextGap(6);
         btn.addMouseListener(new MouseAdapter() {
             @Override
@@ -432,11 +548,11 @@ public final class StudioComponents {
         private int activeIndex;
 
         public SegmentedGroup(List<String> labels, int activeIdx, IntConsumer onSelect) {
-            super(new GridLayout(1, labels.size(), 2, 0), 9);
+            super(new GridLayout(1, labels.size(), 3, 0), 20);
             Objects.requireNonNull(labels, "labels");
             setBackground(StudioTheme.BG);
             setBorderColor(StudioTheme.BORDER);
-            setBorder(BorderFactory.createEmptyBorder(3, 3, 3, 3));
+            setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
             this.buttons = new RoundedButton[labels.size()];
             this.activeIndex = clampIndex(activeIdx, labels.size());
 
@@ -444,9 +560,9 @@ public final class StudioComponents {
                 final int idx = i;
                 RoundedButton b = new RoundedButton(labels.get(i));
                 b.setFont(StudioTheme.FONT_UI_SM);
-                b.setArc(6);
+                b.setArc(14);
                 b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                b.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+                b.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 12));
                 b.addActionListener(e -> {
                     setActiveIndex(idx);
                     if (onSelect != null) {
@@ -561,15 +677,10 @@ public final class StudioComponents {
     // --- Section Card & Dual Swatch ---
 
     public static JPanel sectionCard(String title, Color accent) {
-        RoundedPanel card = new RoundedPanel(new BorderLayout(0, 8), StudioTheme.CORNER_RADIUS);
+        RoundedPanel card = new RoundedPanel(new BorderLayout(0, 10), StudioTheme.CARD_ARC);
         card.setBackground(StudioTheme.CARD);
         card.setBorderColor(StudioTheme.BORDER);
-        if (accent != null) {
-            card.setAccentBarColor(accent);
-            card.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 14));
-        } else {
-            card.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
-        }
+        card.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
         if (title != null && !title.isBlank()) {
             JLabel lbl = new JLabel(title);
             lbl.setFont(StudioTheme.FONT_UI_BOLD);
@@ -1141,7 +1252,7 @@ public final class StudioComponents {
             setBackground(StudioTheme.CARD);
             setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                    BorderFactory.createEmptyBorder(12, 12, 12, 12)
+                    BorderFactory.createEmptyBorder(14, 14, 14, 14)
             ));
             setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 
@@ -1201,18 +1312,18 @@ public final class StudioComponents {
             private boolean hovered;
 
             private ThemeRow(ThemePreset preset) {
-                super(new BorderLayout(10, 0), 8);
+                super(new BorderLayout(12, 0), 16);
                 this.preset = preset;
                 setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+                setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
                 setAlignmentX(Component.LEFT_ALIGNMENT);
-                setPreferredSize(new Dimension(252, 48));
-                setMaximumSize(new Dimension(280, 48));
+                setPreferredSize(new Dimension(264, 52));
+                setMaximumSize(new Dimension(292, 52));
 
                 JComponent swatch = new JComponent() {
                     @Override
                     public Dimension getPreferredSize() {
-                        return new Dimension(38, 22);
+                        return new Dimension(42, 22);
                     }
 
                     @Override
@@ -1221,14 +1332,14 @@ public final class StudioComponents {
                         try {
                             StudioTheme.applyHints(g2);
                             g2.setColor(preset.bg());
-                            g2.fillRoundRect(0, 2, 12, 18, 4, 4);
+                            g2.fillRoundRect(0, 1, 13, 20, 6, 6);
                             g2.setColor(preset.card());
-                            g2.fillRoundRect(13, 2, 12, 18, 4, 4);
+                            g2.fillRoundRect(14, 1, 13, 20, 6, 6);
                             g2.setColor(preset.primary());
-                            g2.fillRoundRect(26, 2, 12, 18, 4, 4);
+                            g2.fillRoundRect(28, 1, 13, 20, 6, 6);
                             g2.setColor(StudioTheme.BORDER_STRONG);
                             g2.setStroke(StudioTheme.STROKE_1);
-                            g2.drawRoundRect(0, 2, 37, 17, 4, 4);
+                            g2.drawRoundRect(0, 1, 41, 19, 6, 6);
                         } finally {
                             g2.dispose();
                         }

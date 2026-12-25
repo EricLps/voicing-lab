@@ -102,14 +102,11 @@ public final class JamPanel extends JPanel implements ModeView {
         StudioComponents.RoundedPanel heroCard = StudioComponents.roundedCard(null, 26, 22);
         heroCard.setLayout(new BoxLayout(heroCard, BoxLayout.Y_AXIS));
 
-        statusBadge = new JLabel("Toque 2+ notas");
-        statusBadge.setFont(StudioTheme.FONT_MONO_BOLD);
-        statusBadge.setForeground(StudioTheme.MUTED);
-        statusBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(3, 10, 3, 10)
-        ));
-        statusBadge.setAlignmentX(Component.CENTER_ALIGNMENT);
+        StudioComponents.RoundedBadge statusPill = StudioComponents.pillBadge("Toque 2+ notas", StudioTheme.BG, StudioTheme.MUTED);
+        statusPill.setPillBorderColor(StudioTheme.BORDER_STRONG);
+        statusPill.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+        statusPill.setAlignmentX(Component.CENTER_ALIGNMENT);
+        statusBadge = statusPill;
 
         symbolLabel = new JLabel(StudioComponents.formatChordHtml("--", 48));
         symbolLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -246,10 +243,10 @@ public final class JamPanel extends JPanel implements ModeView {
         if (detectedOpt.isEmpty()) {
             statusBadge.setText("Toque 2+ notas");
             statusBadge.setForeground(StudioTheme.MUTED);
-            statusBadge.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                    BorderFactory.createEmptyBorder(3, 10, 3, 10)
-            ));
+            if (statusBadge instanceof StudioComponents.RoundedBadge rb) {
+                rb.setBackground(StudioTheme.BG);
+                rb.setPillBorderColor(StudioTheme.BORDER_STRONG);
+            }
             symbolLabel.setText(StudioComponents.formatChordHtml(heldNotes.isEmpty() ? "--" : NoteName.format(heldNotes.first(), controller.getAccidentalMode()), 48));
             formulaLabel.setText(heldNotes.isEmpty() ? "Nenhuma nota pressionada" : "Toque mais uma nota para identificar o acorde");
             vibeLabel.setText("Dica: clique em Exemplo (ii11) para testar uma sonoridade aberta.");
@@ -300,14 +297,10 @@ public final class JamPanel extends JPanel implements ModeView {
 
     private JPanel buildSuggestionCard(ChordDetector.NextSuggestion suggestion) {
         VoicedChord chord = suggestion.chord();
-        JPanel card = new JPanel();
+        StudioComponents.RoundedPanel card = StudioComponents.roundedCard(null, 14, 16);
+        card.setArc(20);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(StudioTheme.CARD);
         card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
 
         JLabel romanLbl = new JLabel(chord.roman().isEmpty() ? "Sugestão" : chord.roman());
         romanLbl.setFont(StudioTheme.FONT_MONO_BOLD);
@@ -339,19 +332,13 @@ public final class JamPanel extends JPanel implements ModeView {
             @Override
             public void mouseEntered(MouseEvent e) {
                 card.setBackground(StudioTheme.ACCENT);
-                card.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                        BorderFactory.createEmptyBorder(14, 16, 14, 16)
-                ));
+                card.setBorderColor(StudioTheme.BORDER_STRONG);
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
                 card.setBackground(StudioTheme.CARD);
-                card.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                        BorderFactory.createEmptyBorder(14, 16, 14, 16)
-                ));
+                card.setBorderColor(StudioTheme.BORDER);
             }
 
             @Override

@@ -569,15 +569,14 @@ public final class GridPanel extends JPanel implements ModeView {
         VoicedChord chord = chordForSlot(secIdx, slotIdx);
         boolean selected = (secIdx == selectedSection && slotIdx == selectedSlot);
 
-        JPanel card = new JPanel(new BorderLayout(0, 6));
+        StudioComponents.RoundedPanel card = new StudioComponents.RoundedPanel(new BorderLayout(0, 6), 20);
         card.setBackground(selected ? StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.18f) : StudioTheme.CARD);
-        card.setPreferredSize(new Dimension(220, 142));
-        card.setMinimumSize(new Dimension(180, 138));
+        card.setBorderColor(selected ? StudioTheme.PRIMARY : StudioTheme.BORDER);
+        card.setBorderThickness(selected ? 1.5f : 1.0f);
+        card.setPreferredSize(new Dimension(220, 146));
+        card.setMinimumSize(new Dimension(180, 140));
         card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(selected ? StudioTheme.PRIMARY : StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
+        card.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
 
         // Top row: Roman badge + formula + order badges + "+" button
         JPanel topRow = new JPanel(new BorderLayout(6, 0));
@@ -585,13 +584,12 @@ public final class GridPanel extends JPanel implements ModeView {
 
         JPanel topLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         topLeft.setOpaque(false);
-        JLabel romanBadge = new JLabel(slot.roman());
-        romanBadge.setFont(StudioTheme.FONT_MONO_BOLD);
-        romanBadge.setForeground(accent);
-        romanBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(accent, 1),
-                BorderFactory.createEmptyBorder(1, 5, 1, 5)
-        ));
+        StudioComponents.RoundedBadge romanBadge = StudioComponents.pillBadge(
+                slot.roman(),
+                StudioTheme.surfaceTint(StudioTheme.CARD, accent, 0.16f),
+                accent
+        );
+        romanBadge.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
         topLeft.add(romanBadge);
 
         JLabel formulaLbl = new JLabel(blindMode ? "Oculto" : chord.formula());
@@ -604,12 +602,12 @@ public final class GridPanel extends JPanel implements ModeView {
         topRight.setOpaque(false);
         List<Integer> positions = findBuilderPositions(slot.degreeOffset(), chord.quality());
         for (Integer pos : positions) {
-            JLabel badge = new JLabel(String.valueOf(pos));
-            badge.setFont(StudioTheme.FONT_MONO_BOLD);
-            badge.setForeground(StudioTheme.PRIMARY_FG);
-            badge.setBackground(StudioTheme.PRIMARY);
-            badge.setOpaque(true);
-            badge.setBorder(BorderFactory.createEmptyBorder(1, 5, 1, 5));
+            StudioComponents.RoundedBadge badge = StudioComponents.pillBadge(
+                    String.valueOf(pos),
+                    StudioTheme.PRIMARY,
+                    StudioTheme.PRIMARY_FG
+            );
+            badge.setBorder(BorderFactory.createEmptyBorder(2, 7, 2, 7));
             topRight.add(badge);
         }
 
@@ -639,18 +637,18 @@ public final class GridPanel extends JPanel implements ModeView {
 
         // South: MiniPianoPanel or Oculto bar
         if (blindMode) {
-            JLabel hiddenBar = new JLabel("Oculto", SwingConstants.CENTER);
-            hiddenBar.setFont(StudioTheme.FONT_MONO_BOLD);
-            hiddenBar.setForeground(StudioTheme.MUTED);
+            StudioComponents.RoundedPanel hiddenBar = new StudioComponents.RoundedPanel(new BorderLayout(), 12);
             hiddenBar.setBackground(StudioTheme.BG);
-            hiddenBar.setOpaque(true);
+            hiddenBar.setBorderColor(StudioTheme.BORDER);
             hiddenBar.setPreferredSize(new Dimension(180, 34));
-            hiddenBar.setBorder(BorderFactory.createLineBorder(StudioTheme.BORDER, 1));
+            JLabel hiddenLbl = new JLabel("Oculto", SwingConstants.CENTER);
+            hiddenLbl.setFont(StudioTheme.FONT_MONO_BOLD);
+            hiddenLbl.setForeground(StudioTheme.MUTED);
+            hiddenBar.add(hiddenLbl, BorderLayout.CENTER);
             card.add(hiddenBar, BorderLayout.SOUTH);
         } else {
             PianoDockPanel.MiniPianoPanel mini = new PianoDockPanel.MiniPianoPanel();
             mini.setChord(chord);
-            mini.setBorder(BorderFactory.createLineBorder(StudioTheme.BORDER, 1));
             card.add(mini, BorderLayout.SOUTH);
         }
 

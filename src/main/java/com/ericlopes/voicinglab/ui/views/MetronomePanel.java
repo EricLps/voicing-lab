@@ -123,8 +123,7 @@ public final class MetronomePanel extends JPanel implements ModeView {
     }
 
     private record BarCellRefs(
-            JPanel card,
-            JPanel topAccent,
+            StudioComponents.RoundedPanel card,
             JLabel proxBadge,
             JLabel romanLabel,
             JLabel symbolLabel,
@@ -490,20 +489,15 @@ public final class MetronomePanel extends JPanel implements ModeView {
             final int idx = i;
             VoicedChord chord = chordForBar(i);
 
-            JPanel card = new JPanel(new BorderLayout(0, 6));
+            StudioComponents.RoundedPanel card = new StudioComponents.RoundedPanel(new BorderLayout(0, 6), 20);
             card.setBackground(StudioTheme.CARD);
-            card.setPreferredSize(new Dimension(170, 128));
-            card.setMinimumSize(new Dimension(140, 120));
-            card.setBorder(BorderFactory.createLineBorder(StudioTheme.BORDER, 1));
-
-            JPanel topAccent = new JPanel();
-            topAccent.setBackground(StudioTheme.BORDER);
-            topAccent.setPreferredSize(new Dimension(0, 3));
-            card.add(topAccent, BorderLayout.NORTH);
+            card.setBorderColor(StudioTheme.BORDER);
+            card.setPreferredSize(new Dimension(170, 130));
+            card.setMinimumSize(new Dimension(140, 122));
 
             JPanel body = new JPanel(new BorderLayout(0, 4));
             body.setOpaque(false);
-            body.setBorder(BorderFactory.createEmptyBorder(8, 10, 6, 10));
+            body.setBorder(BorderFactory.createEmptyBorder(12, 14, 10, 14));
 
             JPanel head = new JPanel(new BorderLayout(4, 0));
             head.setOpaque(false);
@@ -515,12 +509,8 @@ public final class MetronomePanel extends JPanel implements ModeView {
             JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
             headRight.setOpaque(false);
 
-            JLabel proxBadge = new JLabel("PRÓX");
-            proxBadge.setFont(StudioTheme.FONT_MONO_BOLD);
-            proxBadge.setForeground(StudioTheme.BG);
-            proxBadge.setBackground(StudioTheme.WARNING);
-            proxBadge.setOpaque(true);
-            proxBadge.setBorder(BorderFactory.createEmptyBorder(1, 5, 1, 5));
+            StudioComponents.RoundedBadge proxBadge = StudioComponents.pillBadge("PRÓX", StudioTheme.WARNING, StudioTheme.BG);
+            proxBadge.setBorder(BorderFactory.createEmptyBorder(2, 7, 2, 7));
             proxBadge.setVisible(false);
             headRight.add(proxBadge);
 
@@ -551,7 +541,7 @@ public final class MetronomePanel extends JPanel implements ModeView {
 
             card.add(body, BorderLayout.CENTER);
             barsGrid.add(card);
-            cellRefs.add(new BarCellRefs(card, topAccent, proxBadge, numAndRoman, symLbl, notesLbl, strip));
+            cellRefs.add(new BarCellRefs(card, proxBadge, numAndRoman, symLbl, notesLbl, strip));
         }
         barsGrid.revalidate();
         barsGrid.repaint();
@@ -568,20 +558,20 @@ public final class MetronomePanel extends JPanel implements ModeView {
 
             if (active && playing) {
                 ref.card().setBackground(StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.20f));
-                ref.card().setBorder(BorderFactory.createLineBorder(StudioTheme.PRIMARY, 1));
-                ref.topAccent().setBackground(StudioTheme.PRIMARY);
+                ref.card().setBorderColor(StudioTheme.PRIMARY);
+                ref.card().setBorderThickness(1.5f);
                 ref.romanLabel().setForeground(StudioTheme.PRIMARY);
                 ref.proxBadge().setVisible(false);
             } else if (upcoming) {
                 ref.card().setBackground(StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.WARNING, 0.14f));
-                ref.card().setBorder(BorderFactory.createLineBorder(StudioTheme.WARNING, 1));
-                ref.topAccent().setBackground(StudioTheme.WARNING);
+                ref.card().setBorderColor(StudioTheme.WARNING);
+                ref.card().setBorderThickness(1.5f);
                 ref.romanLabel().setForeground(StudioTheme.WARNING);
                 ref.proxBadge().setVisible(true);
             } else {
                 ref.card().setBackground(playing ? StudioTheme.SIDEBAR : StudioTheme.CARD);
-                ref.card().setBorder(BorderFactory.createLineBorder(i == activeBarIdx ? StudioTheme.BORDER_STRONG : StudioTheme.BORDER, 1));
-                ref.topAccent().setBackground(StudioTheme.BORDER);
+                ref.card().setBorderColor(i == activeBarIdx ? StudioTheme.BORDER_STRONG : StudioTheme.BORDER);
+                ref.card().setBorderThickness(1.0f);
                 ref.romanLabel().setForeground(StudioTheme.MUTED);
                 ref.proxBadge().setVisible(false);
             }

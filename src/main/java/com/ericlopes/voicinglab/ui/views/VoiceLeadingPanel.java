@@ -78,8 +78,8 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
     private final JLabel bpmLabel;
     private final JLabel tipLabel;
 
-    private final JPanel cardA;
-    private final JPanel cardB;
+    private final StudioComponents.RoundedPanel cardA;
+    private final StudioComponents.RoundedPanel cardB;
     private final JLabel romanLabelA;
     private final JLabel romanLabelB;
     private final JLabel symbolLabelA;
@@ -432,12 +432,10 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
             boolean swap = link != null && link.handSwap();
             Color handColor = tone.hand() == Hand.LH ? StudioTheme.WARNING : StudioTheme.SUCCESS;
 
-            JPanel row = new JPanel(new BorderLayout(10, 0));
+            StudioComponents.RoundedPanel row = new StudioComponents.RoundedPanel(new BorderLayout(10, 0), 14);
             row.setBackground(anchor ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.16f) : StudioTheme.BG);
-            row.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(anchor ? StudioTheme.PRIMARY : StudioTheme.BORDER, 1),
-                    BorderFactory.createEmptyBorder(0, 10, 0, 10)
-            ));
+            row.setBorderColor(anchor ? StudioTheme.PRIMARY : StudioTheme.BORDER);
+            row.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
             row.setPreferredSize(new Dimension(0, ROW_HEIGHT));
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, ROW_HEIGHT));
             row.setMinimumSize(new Dimension(120, ROW_HEIGHT));
@@ -492,16 +490,10 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
     }
 
     private void updateActiveCardBorders() {
-        Color borderA = !showingB ? StudioTheme.PRIMARY : StudioTheme.BORDER;
-        Color borderB = showingB ? StudioTheme.PRIMARY : StudioTheme.BORDER;
-        cardA.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(borderA, !showingB ? 2 : 1),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
-        cardB.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(borderB, showingB ? 2 : 1),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
+        cardA.setBorderColor(!showingB ? StudioTheme.PRIMARY : StudioTheme.BORDER);
+        cardA.setBorderThickness(!showingB ? 2.0f : 1.0f);
+        cardB.setBorderColor(showingB ? StudioTheme.PRIMARY : StudioTheme.BORDER);
+        cardB.setBorderThickness(showingB ? 2.0f : 1.0f);
     }
 
     private void updatePianoDock() {
@@ -530,7 +522,7 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
         return pairs.get(Math.max(0, Math.min(pairs.size() - 1, pairIndex)));
     }
 
-    private JPanel buildChordCard(
+    private StudioComponents.RoundedPanel buildChordCard(
             JLabel romanLbl,
             JLabel symbolLbl,
             JLabel trickLbl,
@@ -538,12 +530,8 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
             String playText,
             Runnable onPlay
     ) {
-        JPanel card = new JPanel(new BorderLayout(0, 12));
-        card.setBackground(StudioTheme.CARD);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
+        StudioComponents.RoundedPanel card = StudioComponents.roundedCard(new BorderLayout(0, 12), 16, 18);
+        card.setArc(22);
 
         JPanel head = new JPanel(new BorderLayout(8, 6));
         head.setBackground(StudioTheme.CARD);

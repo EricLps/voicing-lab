@@ -49,10 +49,13 @@ public final class StudioTheme {
     public static Color KEY_BLACK_BORDER = ThemePreset.OBSIDIAN.keyBlackBorder();
     public static Color KEY_PILL_BG = ThemePreset.OBSIDIAN.keyPillBg();
 
-    // Cached layout constants
-    public static final int CORNER_RADIUS = 10;
-    public static final int RAIL_WIDTH = 56;
-    public static final int TOPBAR_HEIGHT = 52;
+    // Cached layout constants (Java2D arc diameters = 2x visual corner radius)
+    public static final int CORNER_RADIUS = 16;
+    public static final int CARD_ARC = 24;
+    public static final int CONTROL_ARC = 18;
+    public static final int PILL_ARC = 26;
+    public static final int RAIL_WIDTH = 60;
+    public static final int TOPBAR_HEIGHT = 56;
 
     // Cached fonts (minimum 12f everywhere)
     public static final Font FONT_UI;
@@ -192,14 +195,15 @@ public final class StudioTheme {
         FontUIResource uiFontRes = new FontUIResource(FONT_UI);
         FontUIResource smFontRes = new FontUIResource(FONT_UI_SM);
 
-        // Zero focus glow blur & crisp matte geometry
+        // Zero focus glow blur & generous rounded matte geometry
         UIManager.put("defaultFont", uiFontRes);
         UIManager.put("Component.arc", CORNER_RADIUS);
-        UIManager.put("Button.arc", 8);
-        UIManager.put("TextComponent.arc", 8);
-        UIManager.put("CheckBox.arc", 5);
-        UIManager.put("ProgressBar.arc", 8);
-        UIManager.put("TabbedPane.tabArc", 6);
+        UIManager.put("Button.arc", 16);
+        UIManager.put("TextComponent.arc", 14);
+        UIManager.put("ComboBox.arc", 14);
+        UIManager.put("CheckBox.arc", 6);
+        UIManager.put("ProgressBar.arc", 12);
+        UIManager.put("TabbedPane.tabArc", 10);
         UIManager.put("Component.borderWidth", 1);
         UIManager.put("Component.focusWidth", 0);
         UIManager.put("Component.innerFocusWidth", 0);
@@ -298,7 +302,7 @@ public final class StudioTheme {
         UIManager.put("ScrollBar.hoverThumbColor", mutedRes);
         UIManager.put("ScrollBar.pressedThumbColor", fgRes);
         UIManager.put("ScrollBar.width", 8);
-        UIManager.put("ScrollBar.thumbArc", 8);
+        UIManager.put("ScrollBar.thumbArc", 12);
         UIManager.put("ScrollBar.trackArc", 0);
         UIManager.put("ScrollBar.showButtons", Boolean.FALSE);
         UIManager.put("ScrollBar.minimumThumbSize", new java.awt.Dimension(8, 32));

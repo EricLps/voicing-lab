@@ -123,19 +123,17 @@ public final class ReharmPanel extends JPanel implements ModeView {
         // Bar 1: wide cifra trigger + primary button + "+ Acorde"
         JPanel bar1 = StudioComponents.roundedCard(new BorderLayout(10, 0), 8, 12);
 
-        cifraTriggerBtn = new JButton();
-        cifraTriggerBtn.setFont(StudioTheme.FONT_MONO_BOLD);
-        cifraTriggerBtn.setForeground(StudioTheme.FG);
-        cifraTriggerBtn.setBackground(StudioTheme.BG);
-        cifraTriggerBtn.setFocusPainted(false);
-        cifraTriggerBtn.setOpaque(true);
-        cifraTriggerBtn.setContentAreaFilled(true);
-        cifraTriggerBtn.setHorizontalAlignment(SwingConstants.LEFT);
-        cifraTriggerBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        cifraTriggerBtn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(7, 12, 7, 12)
-        ));
+        StudioComponents.RoundedButton trigger = new StudioComponents.RoundedButton();
+        trigger.setArc(16);
+        trigger.setFilled(true);
+        trigger.setOutlineColor(StudioTheme.BORDER_STRONG);
+        trigger.setFont(StudioTheme.FONT_MONO_BOLD);
+        trigger.setForeground(StudioTheme.FG);
+        trigger.setBackground(StudioTheme.BG);
+        trigger.setHorizontalAlignment(SwingConstants.LEFT);
+        trigger.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        trigger.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        cifraTriggerBtn = trigger;
         cifraTriggerBtn.addActionListener(e -> openComposerDialog());
         bar1.add(cifraTriggerBtn, BorderLayout.CENTER);
 
@@ -400,15 +398,14 @@ public final class ReharmPanel extends JPanel implements ModeView {
             VoicedChord vc = voiceBar(bar.rootPc(), bar.quality());
             boolean selected = (i == editingBarIndex);
 
-            JPanel card = new JPanel();
+            StudioComponents.RoundedPanel card = new StudioComponents.RoundedPanel(null, 20);
             card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-            card.setPreferredSize(new Dimension(178, 152));
+            card.setPreferredSize(new Dimension(180, 154));
             card.setBackground(selected ? StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.18f) : StudioTheme.CARD);
             Color border = selected ? StudioTheme.PRIMARY : (bar.passing() ? StudioTheme.WARNING : StudioTheme.BORDER);
-            card.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(border, selected ? 2 : 1),
-                    BorderFactory.createEmptyBorder(8, 10, 8, 10)
-            ));
+            card.setBorderColor(border);
+            card.setBorderThickness(selected ? 2.0f : 1.0f);
+            card.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
 
             String topTag = bar.passing()
                     ? "Passagem"

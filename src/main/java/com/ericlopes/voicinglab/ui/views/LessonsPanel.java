@@ -73,14 +73,14 @@ public final class LessonsPanel extends JPanel implements ModeView {
     private final JPanel stepPillsPanel;
     private final StudioComponents.SegmentedGroup compareToggle;
     private final JLabel moduleSubtitleLabel;
-    private final JLabel diffBadgeLabel;
+    private final StudioComponents.RoundedBadge diffBadgeLabel;
     private final JLabel chordSymbolLabel;
     private final JLabel chordFormulaLabel;
     private final JLabel chordVibeLabel;
 
     private final JLabel whyLabel;
     private final JLabel handsLabel;
-    private final JLabel handTrickPill;
+    private final StudioComponents.RoundedBadge handTrickPill;
     private final JLabel whereLabel;
 
     private final StudioComponents.SegmentedGroup voicingSelector;
@@ -95,7 +95,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
     private final JLabel afterSymbolLabel;
     private final JLabel afterFormulaLabel;
     private final JLabel progressCounterLabel;
-    private final JProgressBar progressBar;
+    private final StudioComponents.RoundedProgressBar progressBar;
     private final JButton completeBtn;
 
     private int moduleIndex;
@@ -111,9 +111,9 @@ public final class LessonsPanel extends JPanel implements ModeView {
         this.navigate = navigate;
         this.modules = CurriculumCatalog.lessonModules();
 
-        setLayout(new BorderLayout(0, 12));
+        setLayout(new BorderLayout(0, 14));
         setBackground(StudioTheme.CONTENT);
-        setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        setBorder(BorderFactory.createEmptyBorder(20, 26, 20, 26));
 
         // --- Header Sub-component ---
         headerSub = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
@@ -150,17 +150,11 @@ public final class LessonsPanel extends JPanel implements ModeView {
         moduleSubtitleLabel.setForeground(StudioTheme.MUTED);
         titleRow.add(moduleSubtitleLabel, BorderLayout.CENTER);
 
-        diffBadgeLabel = new JLabel();
-        diffBadgeLabel.setFont(StudioTheme.FONT_MONO_BOLD);
-        diffBadgeLabel.setForeground(StudioTheme.CHART3);
-        diffBadgeLabel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(2, 8, 2, 8)
-        ));
+        diffBadgeLabel = StudioComponents.pillBadge("", StudioTheme.surfaceTint(StudioTheme.CONTENT, StudioTheme.PRIMARY, 0.16f), StudioTheme.PRIMARY);
         titleRow.add(diffBadgeLabel, BorderLayout.EAST);
         topStrip.add(titleRow, BorderLayout.NORTH);
 
-        stepPillsPanel = new JPanel(new GridLayout(1, 4, 8, 0));
+        stepPillsPanel = new JPanel(new GridLayout(1, 4, 10, 0));
         stepPillsPanel.setBackground(StudioTheme.CONTENT);
         topStrip.add(stepPillsPanel, BorderLayout.CENTER);
         add(topStrip, BorderLayout.NORTH);
@@ -178,13 +172,13 @@ public final class LessonsPanel extends JPanel implements ModeView {
         leftCol.setLayout(new BoxLayout(leftCol, BoxLayout.Y_AXIS));
         leftCol.setBackground(StudioTheme.CONTENT);
 
-        // Hero card
-        JPanel heroCard = StudioComponents.roundedCard(new BorderLayout(0, 8), 14, 16);
+        // Hero card (symbol + voicing selector + actions in one calm card)
+        JPanel heroCard = StudioComponents.roundedCard(new BorderLayout(0, 14), 18, 22);
 
         JPanel heroTop = new JPanel(new BorderLayout(10, 0));
-        heroTop.setBackground(StudioTheme.CARD);
-        JLabel heroEyebrow = new JLabel("VOICING EM ESTUDO");
-        heroEyebrow.setFont(StudioTheme.FONT_MONO_BOLD);
+        heroTop.setOpaque(false);
+        JLabel heroEyebrow = new JLabel("Voicing em estudo");
+        heroEyebrow.setFont(StudioTheme.FONT_UI_BOLD);
         heroEyebrow.setForeground(StudioTheme.MUTED);
         heroTop.add(heroEyebrow, BorderLayout.WEST);
 
@@ -204,7 +198,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
 
         JPanel heroCenter = new JPanel();
         heroCenter.setLayout(new BoxLayout(heroCenter, BoxLayout.Y_AXIS));
-        heroCenter.setBackground(StudioTheme.CARD);
+        heroCenter.setOpaque(false);
 
         chordSymbolLabel = new JLabel();
         chordSymbolLabel.setFont(StudioTheme.FONT_CHORD_LG);
@@ -227,54 +221,15 @@ public final class LessonsPanel extends JPanel implements ModeView {
         heroCenter.add(chordVibeLabel);
         heroCard.add(heroCenter, BorderLayout.CENTER);
 
-        heroCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        leftCol.add(heroCard);
-        leftCol.add(Box.createVerticalStrut(10));
+        // Voicing selector + action row integrated inside hero footer
+        JPanel heroFooter = new JPanel();
+        heroFooter.setLayout(new BoxLayout(heroFooter, BoxLayout.Y_AXIS));
+        heroFooter.setOpaque(false);
 
-        // Teaching cards
-        JPanel whyCard = StudioComponents.sectionCard("POR QUE SOA BONITO", StudioTheme.PRIMARY);
-        whyLabel = wrapLabel("");
-        whyCard.add(whyLabel, BorderLayout.CENTER);
-        whyCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        leftCol.add(whyCard);
-        leftCol.add(Box.createVerticalStrut(8));
-
-        JPanel handsCard = StudioComponents.sectionCard("COMO MONTAR NAS MÃOS", StudioTheme.SUCCESS);
-        JPanel handsInner = new JPanel();
-        handsInner.setLayout(new BoxLayout(handsInner, BoxLayout.Y_AXIS));
-        handsInner.setBackground(StudioTheme.CARD);
-        handsLabel = wrapLabel("");
-        handsLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        handsInner.add(handsLabel);
-        handsInner.add(Box.createVerticalStrut(6));
-        handTrickPill = new JLabel();
-        handTrickPill.setFont(StudioTheme.FONT_MONO);
-        handTrickPill.setForeground(StudioTheme.FG);
-        handTrickPill.setBackground(StudioTheme.BG);
-        handTrickPill.setOpaque(true);
-        handTrickPill.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        ));
-        handTrickPill.setAlignmentX(Component.LEFT_ALIGNMENT);
-        handsInner.add(handTrickPill);
-        handsCard.add(handsInner, BorderLayout.CENTER);
-        handsCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        leftCol.add(handsCard);
-        leftCol.add(Box.createVerticalStrut(8));
-
-        JPanel whereCard = StudioComponents.sectionCard("ONDE USAR", StudioTheme.WARNING);
-        whereLabel = wrapLabel("");
-        whereCard.add(whereLabel, BorderLayout.CENTER);
-        whereCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        leftCol.add(whereCard);
-        leftCol.add(Box.createVerticalStrut(10));
-
-        // 5-voicing selector
-        JPanel voicingRow = new JPanel(new BorderLayout(8, 0));
-        voicingRow.setBackground(StudioTheme.CONTENT);
-        JLabel voicingTitle = new JLabel("VOICING");
-        voicingTitle.setFont(StudioTheme.FONT_MONO_BOLD);
+        JPanel voicingRow = new JPanel(new BorderLayout(10, 0));
+        voicingRow.setOpaque(false);
+        JLabel voicingTitle = new JLabel("Voicing");
+        voicingTitle.setFont(StudioTheme.FONT_UI_SM);
         voicingTitle.setForeground(StudioTheme.MUTED);
         voicingRow.add(voicingTitle, BorderLayout.WEST);
 
@@ -294,15 +249,14 @@ public final class LessonsPanel extends JPanel implements ModeView {
         );
         voicingRow.add(voicingSelector, BorderLayout.CENTER);
         voicingRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        leftCol.add(voicingRow);
-        leftCol.add(Box.createVerticalStrut(10));
+        heroFooter.add(voicingRow);
+        heroFooter.add(Box.createVerticalStrut(12));
 
-        // Action row
         JPanel actionsRow = new JPanel(new BorderLayout(8, 0));
-        actionsRow.setBackground(StudioTheme.CONTENT);
+        actionsRow.setOpaque(false);
 
-        JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        leftActions.setBackground(StudioTheme.CONTENT);
+        JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        leftActions.setOpaque(false);
         prevBtn = StudioComponents.studioButton("Anterior", StudioIcons.chevL(StudioTheme.FG));
         prevBtn.addActionListener(e -> stepChord(-1));
         listenBtn = StudioComponents.primaryButton("Ouvir", StudioIcons.play(StudioTheme.PRIMARY_FG));
@@ -319,21 +273,71 @@ public final class LessonsPanel extends JPanel implements ModeView {
         nextOrProgBtn.addActionListener(e -> handleNextOrProgression());
         actionsRow.add(nextOrProgBtn, BorderLayout.EAST);
         actionsRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        leftCol.add(actionsRow);
+        heroFooter.add(actionsRow);
+
+        heroCard.add(heroFooter, BorderLayout.SOUTH);
+        heroCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        leftCol.add(heroCard);
+        leftCol.add(Box.createVerticalStrut(14));
+
+        // Unified calm guide card (replaces 3 heavy stacked boxes)
+        StudioComponents.RoundedPanel guideCard = StudioComponents.roundedCard(null, 18, 22);
+        guideCard.setLayout(new BoxLayout(guideCard, BoxLayout.Y_AXIS));
+
+        JLabel whyTitle = new JLabel("Por que soa bonito");
+        whyTitle.setFont(StudioTheme.FONT_UI_BOLD);
+        whyTitle.setForeground(StudioTheme.PRIMARY);
+        whyTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        whyLabel = wrapLabel("");
+        whyLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        guideCard.add(whyTitle);
+        guideCard.add(Box.createVerticalStrut(4));
+        guideCard.add(whyLabel);
+        guideCard.add(Box.createVerticalStrut(12));
+
+        JLabel handsTitle = new JLabel("Como montar nas mãos");
+        handsTitle.setFont(StudioTheme.FONT_UI_BOLD);
+        handsTitle.setForeground(StudioTheme.SUCCESS);
+        handsTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        handsLabel = wrapLabel("");
+        handsLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        handTrickPill = StudioComponents.pillBadge("", StudioTheme.BG, StudioTheme.FG);
+        handTrickPill.setFont(StudioTheme.FONT_MONO);
+        handTrickPill.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        handTrickPill.setAlignmentX(Component.LEFT_ALIGNMENT);
+        guideCard.add(handsTitle);
+        guideCard.add(Box.createVerticalStrut(4));
+        guideCard.add(handsLabel);
+        guideCard.add(Box.createVerticalStrut(6));
+        guideCard.add(handTrickPill);
+        guideCard.add(Box.createVerticalStrut(12));
+
+        JLabel whereTitle = new JLabel("Onde usar");
+        whereTitle.setFont(StudioTheme.FONT_UI_BOLD);
+        whereTitle.setForeground(StudioTheme.WARNING);
+        whereTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        whereLabel = wrapLabel("");
+        whereLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        guideCard.add(whereTitle);
+        guideCard.add(Box.createVerticalStrut(4));
+        guideCard.add(whereLabel);
+
+        guideCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        leftCol.add(guideCard);
 
         gc.gridx = 0;
-        gc.weightx = 0.58;
-        gc.insets = new Insets(0, 0, 0, 12);
+        gc.weightx = 0.57;
+        gc.insets = new Insets(0, 0, 0, 14);
         split.add(leftCol, gc);
 
         // Right column: Voicing Ladder + Antes -> Depois highlight + Completion footer
-        JPanel rightCol = new JPanel(new BorderLayout(0, 10));
+        JPanel rightCol = new JPanel(new BorderLayout(0, 14));
         rightCol.setBackground(StudioTheme.CONTENT);
 
-        JPanel ladderCard = StudioComponents.sectionCard("ESCADA DE NOTAS (AGUDO -> GRAVE)", StudioTheme.CHART3);
+        JPanel ladderCard = StudioComponents.sectionCard("Notas do acorde", StudioTheme.FG);
         ladderList = new JPanel();
         ladderList.setLayout(new BoxLayout(ladderList, BoxLayout.Y_AXIS));
-        ladderList.setBackground(StudioTheme.CARD);
+        ladderList.setOpaque(false);
         ladderCard.add(ladderList, BorderLayout.CENTER);
         rightCol.add(ladderCard, BorderLayout.CENTER);
 
@@ -342,19 +346,15 @@ public final class LessonsPanel extends JPanel implements ModeView {
         rightBottom.setLayout(new BoxLayout(rightBottom, BoxLayout.Y_AXIS));
         rightBottom.setBackground(StudioTheme.CONTENT);
 
-        JPanel diffCard = StudioComponents.sectionCard("ANTES -> DEPOIS", StudioTheme.PRIMARY);
-        JPanel diffGrid = new JPanel(new GridLayout(1, 2, 8, 0));
-        diffGrid.setBackground(StudioTheme.CARD);
+        JPanel diffCard = StudioComponents.sectionCard("Comparar Antes → Depois", StudioTheme.FG);
+        JPanel diffGrid = new JPanel(new GridLayout(1, 2, 10, 0));
+        diffGrid.setOpaque(false);
 
-        JPanel beforeBox = new JPanel();
+        StudioComponents.RoundedPanel beforeBox = StudioComponents.roundedSubCard(null, 10, 12);
         beforeBox.setLayout(new BoxLayout(beforeBox, BoxLayout.Y_AXIS));
         beforeBox.setBackground(StudioTheme.BG);
-        beforeBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(8, 10, 8, 10)
-        ));
-        JLabel bTag = new JLabel("TRÍADE BÁSICA");
-        bTag.setFont(StudioTheme.FONT_MONO);
+        JLabel bTag = new JLabel("Tríade básica");
+        bTag.setFont(StudioTheme.FONT_UI_SM);
         bTag.setForeground(StudioTheme.MUTED);
         bTag.setAlignmentX(Component.LEFT_ALIGNMENT);
         beforeSymbolLabel = new JLabel();
@@ -363,7 +363,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
         beforeFormulaLabel.setFont(StudioTheme.FONT_MONO);
         beforeFormulaLabel.setForeground(StudioTheme.MUTED);
         beforeFormulaLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JButton playBeforeBtn = StudioComponents.ghostButton("Ouvir Antes", StudioIcons.play(StudioTheme.MUTED));
+        JButton playBeforeBtn = StudioComponents.ghostButton("Ouvir", StudioIcons.play(StudioTheme.MUTED));
         playBeforeBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         playBeforeBtn.addActionListener(e -> {
             showAfter = false;
@@ -378,15 +378,12 @@ public final class LessonsPanel extends JPanel implements ModeView {
         beforeBox.add(Box.createVerticalStrut(4));
         beforeBox.add(playBeforeBtn);
 
-        JPanel afterBox = new JPanel();
+        StudioComponents.RoundedPanel afterBox = StudioComponents.roundedSubCard(null, 10, 12);
         afterBox.setLayout(new BoxLayout(afterBox, BoxLayout.Y_AXIS));
         afterBox.setBackground(StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.14f));
-        afterBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.PRIMARY, 1),
-                BorderFactory.createEmptyBorder(8, 10, 8, 10)
-        ));
-        JLabel aTag = new JLabel("VOICING DA AULA");
-        aTag.setFont(StudioTheme.FONT_MONO_BOLD);
+        afterBox.setBorderColor(StudioTheme.PRIMARY);
+        JLabel aTag = new JLabel("Voicing da aula");
+        aTag.setFont(StudioTheme.FONT_UI_BOLD.deriveFont(12f));
         aTag.setForeground(StudioTheme.PRIMARY);
         aTag.setAlignmentX(Component.LEFT_ALIGNMENT);
         afterSymbolLabel = new JLabel();
@@ -395,7 +392,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
         afterFormulaLabel.setFont(StudioTheme.FONT_MONO);
         afterFormulaLabel.setForeground(StudioTheme.CHART3);
         afterFormulaLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JButton playAfterBtn = StudioComponents.ghostButton("Ouvir Depois", StudioIcons.play(StudioTheme.PRIMARY));
+        JButton playAfterBtn = StudioComponents.ghostButton("Ouvir", StudioIcons.play(StudioTheme.PRIMARY));
         playAfterBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         playAfterBtn.addActionListener(e -> {
             showAfter = true;
@@ -415,28 +412,19 @@ public final class LessonsPanel extends JPanel implements ModeView {
         diffCard.add(diffGrid, BorderLayout.CENTER);
         diffCard.setAlignmentX(Component.LEFT_ALIGNMENT);
         rightBottom.add(diffCard);
-        rightBottom.add(Box.createVerticalStrut(10));
+        rightBottom.add(Box.createVerticalStrut(12));
 
         // Completion card
-        JPanel footerCard = new JPanel(new BorderLayout(10, 6));
-        footerCard.setBackground(StudioTheme.CARD);
-        footerCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
+        JPanel footerCard = StudioComponents.roundedCard(new BorderLayout(12, 6), 14, 18);
 
-        JPanel counterWrap = new JPanel(new BorderLayout(0, 4));
-        counterWrap.setBackground(StudioTheme.CARD);
+        JPanel counterWrap = new JPanel(new BorderLayout(0, 6));
+        counterWrap.setOpaque(false);
         progressCounterLabel = new JLabel("0/10 concluídas");
-        progressCounterLabel.setFont(StudioTheme.FONT_MONO_BOLD);
+        progressCounterLabel.setFont(StudioTheme.FONT_UI_BOLD);
         progressCounterLabel.setForeground(StudioTheme.FG);
         counterWrap.add(progressCounterLabel, BorderLayout.NORTH);
 
-        progressBar = new JProgressBar(0, modules.size());
-        progressBar.setPreferredSize(new Dimension(120, 6));
-        progressBar.setBackground(StudioTheme.BG);
-        progressBar.setForeground(StudioTheme.SUCCESS);
-        progressBar.setBorderPainted(false);
+        progressBar = new StudioComponents.RoundedProgressBar(modules.size());
         counterWrap.add(progressBar, BorderLayout.CENTER);
         footerCard.add(counterWrap, BorderLayout.CENTER);
 
@@ -454,7 +442,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
         rightCol.add(rightBottom, BorderLayout.SOUTH);
 
         gc.gridx = 1;
-        gc.weightx = 0.42;
+        gc.weightx = 0.43;
         gc.insets = new Insets(0, 0, 0, 0);
         split.add(rightCol, gc);
 
@@ -545,17 +533,14 @@ public final class LessonsPanel extends JPanel implements ModeView {
                 String cSym = lc.quality().formatSymbol(cRoot, acc, not);
                 boolean active = (i == chordIndex);
 
-                JButton pill = new JButton();
+                StudioComponents.RoundedButton pill = new StudioComponents.RoundedButton();
                 pill.setLayout(new BorderLayout(6, 0));
-                pill.setFocusPainted(false);
-                pill.setOpaque(true);
-                pill.setContentAreaFilled(true);
+                pill.setArc(StudioTheme.CONTROL_ARC);
+                pill.setFilled(true);
                 pill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                pill.setBackground(active ? StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.24f) : StudioTheme.CARD);
-                pill.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(active ? StudioTheme.PRIMARY : StudioTheme.BORDER, 1),
-                        BorderFactory.createEmptyBorder(7, 10, 7, 10)
-                ));
+                pill.setBackground(active ? StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.22f) : StudioTheme.CARD);
+                pill.setOutlineColor(active ? StudioTheme.PRIMARY : StudioTheme.BORDER);
+                pill.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
 
                 JLabel romanLbl = new JLabel(lc.roman());
                 romanLbl.setFont(StudioTheme.FONT_MONO_BOLD);
@@ -679,22 +664,20 @@ public final class LessonsPanel extends JPanel implements ModeView {
             ChordTone t = sorted.get(i);
             Color roleColor = StudioTheme.colorForRole(t.role());
 
-            JPanel row = new JPanel(new BorderLayout(10, 0));
+            StudioComponents.RoundedPanel row = new StudioComponents.RoundedPanel(new BorderLayout(10, 0), 14);
             row.setBackground(StudioTheme.BG);
-            row.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                    BorderFactory.createEmptyBorder(6, 10, 6, 10)
-            ));
-            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+            row.setBorderColor(null);
+            row.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 10));
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-            left.setBackground(StudioTheme.BG);
+            left.setOpaque(false);
 
-            JPanel swatch = new JPanel();
+            StudioComponents.RoundedPanel swatch = new StudioComponents.RoundedPanel(new BorderLayout(), 10);
             swatch.setBackground(roleColor);
-            swatch.setPreferredSize(new Dimension(10, 14));
-            swatch.setBorder(BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1));
+            swatch.setBorderColor(null);
+            swatch.setPreferredSize(new Dimension(10, 10));
             left.add(swatch);
 
             JLabel noteLbl = new JLabel(t.fullName());
@@ -716,18 +699,18 @@ public final class LessonsPanel extends JPanel implements ModeView {
 
             row.add(left, BorderLayout.CENTER);
 
-            JLabel handLbl = new JLabel(t.hand() == Hand.LH ? "LH" : "RH");
-            handLbl.setFont(StudioTheme.FONT_MONO_BOLD);
-            handLbl.setForeground(t.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3);
-            handLbl.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                    BorderFactory.createEmptyBorder(1, 6, 1, 6)
-            ));
+            Color handFg = t.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3;
+            StudioComponents.RoundedBadge handLbl = StudioComponents.pillBadge(
+                    t.hand() == Hand.LH ? "LH" : "RH",
+                    StudioTheme.surfaceTint(StudioTheme.CARD, handFg, 0.16f),
+                    handFg
+            );
+            handLbl.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
             row.add(handLbl, BorderLayout.EAST);
 
             ladderList.add(row);
             if (i < sorted.size() - 1) {
-                ladderList.add(Box.createVerticalStrut(5));
+                ladderList.add(Box.createVerticalStrut(6));
             }
         }
         ladderList.revalidate();

@@ -165,13 +165,8 @@ public final class EarPanel extends JPanel implements ModeView {
         });
         headerSub.add(contentCombo);
 
-        statsBadge = new JLabel("SEQ 0 · 0/0");
-        statsBadge.setFont(StudioTheme.FONT_MONO_BOLD);
-        statsBadge.setForeground(StudioTheme.CHART3);
-        statsBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(3, 8, 3, 8)
-        ));
+        statsBadge = StudioComponents.pillBadge("SEQ 0 · 0/0", StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.CHART3, 0.16f), StudioTheme.CHART3);
+        statsBadge.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
         headerSub.add(statsBadge);
 
         // --- Top Strip: Input mode segmented + session goal ---
@@ -262,13 +257,9 @@ public final class EarPanel extends JPanel implements ModeView {
         noInputGrid.setBackground(StudioTheme.CARD);
 
         // Left: Escrever o nome
-        JPanel typePanel = new JPanel();
-        typePanel.setLayout(new BoxLayout(typePanel, BoxLayout.Y_AXIS));
+        StudioComponents.RoundedPanel typePanel = StudioComponents.roundedSubCard(null, 14, 16);
         typePanel.setBackground(StudioTheme.BG);
-        typePanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(12, 14, 12, 14)
-        ));
+        typePanel.setLayout(new BoxLayout(typePanel, BoxLayout.Y_AXIS));
         JLabel typeTitle = new JLabel("ESCREVER O NOME");
         typeTitle.setFont(StudioTheme.FONT_MONO_BOLD);
         typeTitle.setForeground(StudioTheme.PRIMARY);
@@ -311,12 +302,8 @@ public final class EarPanel extends JPanel implements ModeView {
         noInputGrid.add(typePanel);
 
         // Right: Montar no Piano
-        JPanel buildPanel = new JPanel(new BorderLayout(0, 8));
+        StudioComponents.RoundedPanel buildPanel = StudioComponents.roundedSubCard(new BorderLayout(0, 8), 14, 16);
         buildPanel.setBackground(StudioTheme.BG);
-        buildPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(12, 14, 12, 14)
-        ));
 
         JPanel buildTop = new JPanel();
         buildTop.setLayout(new BoxLayout(buildTop, BoxLayout.Y_AXIS));
@@ -358,12 +345,8 @@ public final class EarPanel extends JPanel implements ModeView {
         inputCardsPanel.add(noInputGrid, CARD_NO_INPUT);
 
         // Card 2: Com Input (MIDI / QWERTY)
-        JPanel withInputBox = new JPanel(new BorderLayout(0, 10));
+        StudioComponents.RoundedPanel withInputBox = StudioComponents.roundedSubCard(new BorderLayout(0, 10), 14, 18);
         withInputBox.setBackground(StudioTheme.BG);
-        withInputBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
 
         JLabel liveTitle = new JLabel("TOQUE NO TECLADO MIDI, TECLADO DO PC OU PIANO ABAIXO");
         liveTitle.setFont(StudioTheme.FONT_MONO_BOLD);
@@ -749,17 +732,14 @@ public final class EarPanel extends JPanel implements ModeView {
             targetPanel.add(empty);
         } else {
             for (int midi : activeSet) {
-                JLabel chip = new JLabel(NoteName.midiToLabel(midi, acc));
-                chip.setFont(StudioTheme.FONT_MONO_BOLD);
-                chip.setForeground(StudioTheme.FG);
-                chip.setBackground(StudioTheme.ACCENT);
-                chip.setOpaque(true);
-                chip.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(
-                                solved ? StudioTheme.SUCCESS : (lastCheckWrong ? StudioTheme.ERROR : StudioTheme.PRIMARY), 1
-                        ),
-                        BorderFactory.createEmptyBorder(2, 7, 2, 7)
-                ));
+                Color chipAccent = solved ? StudioTheme.SUCCESS : (lastCheckWrong ? StudioTheme.ERROR : StudioTheme.PRIMARY);
+                StudioComponents.RoundedBadge chip = StudioComponents.pillBadge(
+                        NoteName.midiToLabel(midi, acc),
+                        StudioTheme.surfaceTint(StudioTheme.CARD, chipAccent, 0.16f),
+                        StudioTheme.FG
+                );
+                chip.setPillBorderColor(chipAccent);
+                chip.setBorder(BorderFactory.createEmptyBorder(3, 9, 3, 9));
                 targetPanel.add(chip);
             }
         }

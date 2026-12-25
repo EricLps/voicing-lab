@@ -67,11 +67,9 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
 
     private final Color bgActive;
     private final Color bgDone;
-    private final Border borderActive;
-    private final Border borderDone;
-    private final Border borderIdle;
+    private final Border stepPadding = BorderFactory.createEmptyBorder(10, 8, 10, 8);
 
-    private record StepCellRef(JPanel panel, JLabel beatLbl, JLabel noteLbl, JLabel handLbl) {
+    private record StepCellRef(StudioComponents.RoundedPanel panel, JLabel beatLbl, JLabel noteLbl, JLabel handLbl) {
     }
 
     private final AppController controller;
@@ -132,18 +130,6 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
 
         this.bgActive = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.24f);
         this.bgDone = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.SUCCESS, 0.14f);
-        this.borderActive = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.PRIMARY, 2),
-                BorderFactory.createEmptyBorder(10, 8, 10, 8)
-        );
-        this.borderDone = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.SUCCESS, 1),
-                BorderFactory.createEmptyBorder(10, 8, 10, 8)
-        );
-        this.borderIdle = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(10, 8, 10, 8)
-        );
 
         setLayout(new BorderLayout(0, 14));
         setBackground(StudioTheme.CONTENT);
@@ -243,13 +229,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         heroLeft.setBackground(StudioTheme.CARD);
         heroLeft.setLayout(new BoxLayout(heroLeft, BoxLayout.Y_AXIS));
 
-        barBadgeLabel = new JLabel("Compasso 1/1");
-        barBadgeLabel.setFont(StudioTheme.FONT_MONO_BOLD);
-        barBadgeLabel.setForeground(StudioTheme.PRIMARY);
-        barBadgeLabel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(2, 8, 2, 8)
-        ));
+        barBadgeLabel = StudioComponents.pillBadge("Compasso 1/1", StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.16f), StudioTheme.PRIMARY);
         barBadgeLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         chordSymbolLabel = new JLabel();
@@ -272,13 +252,9 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         heroCard.add(heroLeft, gc);
 
         // Center: Current / target step
-        JPanel heroCenter = new JPanel();
+        StudioComponents.RoundedPanel heroCenter = StudioComponents.roundedSubCard(null, 12, 16);
         heroCenter.setBackground(StudioTheme.BG);
         heroCenter.setLayout(new BoxLayout(heroCenter, BoxLayout.Y_AXIS));
-        heroCenter.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(12, 14, 12, 14)
-        ));
 
         stepTitleLabel = new JLabel("Nota atual");
         stepTitleLabel.setFont(StudioTheme.FONT_UI_SM);
@@ -753,17 +729,19 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
             boolean done = (i < activeIdx);
 
             Color bg = active ? bgActive : (done ? bgDone : StudioTheme.BG);
-            Border border = active ? borderActive : (done ? borderDone : borderIdle);
+            Color borderColor = active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.BORDER);
+            float thickness = active ? 2.0f : 1.0f;
             Color beatColor = active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.MUTED);
             Color handColor = step.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3;
 
-            JPanel cell = ref.panel();
+            StudioComponents.RoundedPanel cell = ref.panel();
             if (!bg.equals(cell.getBackground())) {
                 cell.setBackground(bg);
             }
-            if (cell.getBorder() != border) {
-                cell.setBorder(border);
+            if (!borderColor.equals(cell.getBorderColor())) {
+                cell.setBorderColor(borderColor);
             }
+            cell.setBorderThickness(thickness);
 
             String beatText = formatBeatLabel(step.beatOffset());
             if (!beatText.equals(ref.beatLbl().getText())) {
@@ -796,11 +774,12 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
 
         for (int i = 0; i < count; i++) {
             final int idx = i;
-            JPanel cell = new JPanel();
+            StudioComponents.RoundedPanel cell = new StudioComponents.RoundedPanel(null, StudioTheme.CONTROL_ARC);
             cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
             cell.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             cell.setBackground(StudioTheme.BG);
-            cell.setBorder(borderIdle);
+            cell.setBorderColor(StudioTheme.BORDER);
+            cell.setBorder(stepPadding);
 
             JLabel beatLbl = new JLabel("", SwingConstants.CENTER);
             beatLbl.setFont(StudioTheme.FONT_MONO_BOLD);

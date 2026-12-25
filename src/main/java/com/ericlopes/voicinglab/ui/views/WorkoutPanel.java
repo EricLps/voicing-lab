@@ -55,15 +55,12 @@ public final class WorkoutPanel extends JPanel implements ModeView {
     private static final Font FONT_TIMER_HERO = StudioTheme.FONT_MONO_BOLD.deriveFont(46.0f);
 
     private final Color bgCardActive;
-    private final Border borderCardActive;
-    private final Border borderCardIdle;
+    private final Border cardPad = BorderFactory.createEmptyBorder(18, 18, 18, 18);
     private final Border borderDotOn;
     private final Border borderDotOff;
-    private final Border borderPhasePrimary;
-    private final Border borderPhaseWarning;
 
     private record WorkoutCardRef(
-            JPanel card,
+            StudioComponents.RoundedPanel card,
             JLabel romanLbl,
             JLabel symLbl,
             JLabel formulaLbl,
@@ -112,24 +109,8 @@ public final class WorkoutPanel extends JPanel implements ModeView {
         this.pianoDock = Objects.requireNonNull(pianoDock, "pianoDock");
 
         this.bgCardActive = StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.18f);
-        this.borderCardActive = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.PRIMARY, 2),
-                BorderFactory.createEmptyBorder(16, 16, 16, 16)
-        );
-        this.borderCardIdle = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(16, 16, 16, 16)
-        );
         this.borderDotOn = BorderFactory.createLineBorder(StudioTheme.FG, 1);
         this.borderDotOff = BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1);
-        this.borderPhasePrimary = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.PRIMARY, 1),
-                BorderFactory.createEmptyBorder(3, 10, 3, 10)
-        );
-        this.borderPhaseWarning = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.WARNING, 1),
-                BorderFactory.createEmptyBorder(3, 10, 3, 10)
-        );
 
         setLayout(new BorderLayout(0, 14));
         setBackground(StudioTheme.CONTENT);
@@ -160,13 +141,12 @@ public final class WorkoutPanel extends JPanel implements ModeView {
         heroLeft.setBackground(StudioTheme.CARD);
         heroLeft.setLayout(new BoxLayout(heroLeft, BoxLayout.Y_AXIS));
 
-        phaseBadge = new JLabel("Fase 1/2 · Aquecimento");
-        phaseBadge.setFont(StudioTheme.FONT_MONO_BOLD);
-        phaseBadge.setForeground(StudioTheme.PRIMARY);
-        phaseBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.PRIMARY, 1),
-                BorderFactory.createEmptyBorder(3, 10, 3, 10)
-        ));
+        phaseBadge = StudioComponents.pillBadge(
+                "Fase 1/2 · Aquecimento",
+                StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.16f),
+                StudioTheme.PRIMARY
+        );
+        phaseBadge.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
         phaseBadge.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         timerLabel = new JLabel("05:00");
@@ -433,10 +413,7 @@ public final class WorkoutPanel extends JPanel implements ModeView {
         Color phaseColor = phase2 ? StudioTheme.WARNING : StudioTheme.PRIMARY;
         phaseBadge.setText(phase2 ? "Fase 2/2 · +5 BPM / 2 voltas" : "Fase 1/2 · Aquecimento");
         phaseBadge.setForeground(phaseColor);
-        Border phaseBorder = phase2 ? borderPhaseWarning : borderPhasePrimary;
-        if (phaseBadge.getBorder() != phaseBorder) {
-            phaseBadge.setBorder(phaseBorder);
-        }
+        phaseBadge.setBackground(StudioTheme.surfaceTint(StudioTheme.CARD, phaseColor, 0.16f));
 
         float progress = 1.0f - (remainingSeconds / (float) TOTAL_SECONDS);
         progressBar.setState(progress, phaseColor);
@@ -463,15 +440,17 @@ public final class WorkoutPanel extends JPanel implements ModeView {
             WorkoutCardRef ref = cardRefs[i];
             boolean active = (i == currentBarIndex);
             Color cardBg = active ? bgCardActive : StudioTheme.CARD;
-            Border cardBorder = active ? borderCardActive : borderCardIdle;
+            Color cardBorder = active ? StudioTheme.PRIMARY : StudioTheme.BORDER;
+            float thickness = active ? 2.0f : 1.0f;
             Color romanColor = active ? StudioTheme.PRIMARY : StudioTheme.MUTED;
 
             if (!cardBg.equals(ref.card().getBackground())) {
                 ref.card().setBackground(cardBg);
             }
-            if (ref.card().getBorder() != cardBorder) {
-                ref.card().setBorder(cardBorder);
+            if (!cardBorder.equals(ref.card().getBorderColor())) {
+                ref.card().setBorderColor(cardBorder);
             }
+            ref.card().setBorderThickness(thickness);
             if (!romanColor.equals(ref.romanLbl().getForeground())) {
                 ref.romanLbl().setForeground(romanColor);
             }
@@ -502,10 +481,11 @@ public final class WorkoutPanel extends JPanel implements ModeView {
             VoicedChord chord = currentBars.get(i);
             int beats = prog.chords().get(i).beats();
 
-            JPanel card = new JPanel();
+            StudioComponents.RoundedPanel card = new StudioComponents.RoundedPanel(null, 22);
             card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
             card.setBackground(StudioTheme.CARD);
-            card.setBorder(borderCardIdle);
+            card.setBorderColor(StudioTheme.BORDER);
+            card.setBorder(cardPad);
 
             JLabel romanLbl = new JLabel(chord.roman());
             romanLbl.setFont(StudioTheme.FONT_MONO_BOLD);

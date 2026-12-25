@@ -156,10 +156,10 @@ public final class MainFrame extends JFrame {
         topRight.setBackground(StudioTheme.SIDEBAR);
 
         // Key stepper (- | C | +)
-        StudioComponents.RoundedPanel keyStepper = new StudioComponents.RoundedPanel(new FlowLayout(FlowLayout.LEFT, 0, 0), 8);
+        StudioComponents.RoundedPanel keyStepper = new StudioComponents.RoundedPanel(new FlowLayout(FlowLayout.LEFT, 0, 0), StudioTheme.CONTROL_ARC);
         keyStepper.setBackground(StudioTheme.CARD);
         keyStepper.setBorderColor(StudioTheme.BORDER);
-        keyStepper.setBorder(BorderFactory.createEmptyBorder(1, 2, 1, 2));
+        keyStepper.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
 
         JButton keyDownBtn = stepperButton(StudioIcons.minus(StudioTheme.MUTED), "Transpor -1 semitom");
         keyDownBtn.addActionListener(e -> controller.transposeKey(-1));
@@ -204,9 +204,10 @@ public final class MainFrame extends JFrame {
         });
         topRight.add(audioBtn);
 
-        // Theme switcher button
-        themeBtn = StudioComponents.iconButton(StudioIcons.palette(StudioTheme.MUTED), "Tema e aparência");
-        themeBtn.setPreferredSize(new Dimension(32, 32));
+        // Theme switcher button (friendly labeled pill)
+        themeBtn = StudioComponents.studioButton("Tema", StudioIcons.palette(StudioTheme.PRIMARY));
+        themeBtn.setPreferredSize(new Dimension(88, 34));
+        themeBtn.setToolTipText("Trocar tema e cores");
         themeBtn.addActionListener(e -> {
             themePopup.refreshFromController();
             int popupW = themePopup.getPreferredSize().width;
@@ -273,18 +274,19 @@ public final class MainFrame extends JFrame {
 
         setContentPane(shell);
 
-        // --- Lightweight non-blocking toast overlay on layered pane ---
+        // --- Lightweight non-blocking toast pill overlay on layered pane ---
         toastLabel = new JLabel("", SwingConstants.CENTER) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     StudioTheme.applyHints(g2);
-                    g2.setColor(StudioTheme.ACCENT);
-                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                    int arc = getHeight();
+                    g2.setColor(StudioTheme.CARD);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
                     g2.setColor(StudioTheme.PRIMARY);
                     g2.setStroke(StudioTheme.STROKE_1);
-                    g2.drawRoundRect(0, 0, Math.max(1, getWidth() - 1), Math.max(1, getHeight() - 1), 10, 10);
+                    g2.drawRoundRect(0, 0, Math.max(1, getWidth() - 1), Math.max(1, getHeight() - 1), arc, arc);
                 } finally {
                     g2.dispose();
                 }
@@ -294,10 +296,10 @@ public final class MainFrame extends JFrame {
         toastLabel.putClientProperty("html.disable", Boolean.TRUE);
         toastLabel.setFont(StudioTheme.FONT_UI_BOLD);
         toastLabel.setForeground(StudioTheme.FG);
-        toastLabel.setBackground(StudioTheme.ACCENT);
+        toastLabel.setBackground(StudioTheme.CARD);
         toastLabel.setOpaque(false);
         toastLabel.setVisible(false);
-        toastLabel.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
+        toastLabel.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
         JLayeredPane layered = getLayeredPane();
         layered.add(toastLabel, JLayeredPane.POPUP_LAYER);
 
@@ -408,11 +410,11 @@ public final class MainFrame extends JFrame {
             JButton b = entry.getValue();
             b.putClientProperty("voicinglab.toggleOn", Boolean.valueOf(active));
             b.setIcon(StudioIcons.forMode(entry.getKey(), 18, active ? StudioTheme.PRIMARY : StudioTheme.MUTED));
-            Color activeBg = StudioTheme.surfaceTint(StudioTheme.SIDEBAR, StudioTheme.PRIMARY, 0.20f);
+            Color activeBg = StudioTheme.surfaceTint(StudioTheme.SIDEBAR, StudioTheme.PRIMARY, 0.18f);
             b.setBackground(active ? activeBg : StudioTheme.SIDEBAR);
             if (b instanceof StudioComponents.RoundedButton rb) {
                 rb.setFilled(active);
-                rb.setOutlineColor(active ? StudioTheme.PRIMARY : null);
+                rb.setOutlineColor(null);
             }
         }
 
@@ -473,14 +475,14 @@ public final class MainFrame extends JFrame {
             }
             StudioComponents.RoundedButton btn = new StudioComponents.RoundedButton(StudioIcons.forMode(mode, 18, StudioTheme.MUTED));
             btn.setToolTipText(mode.label());
-            btn.setArc(9);
+            btn.setArc(20);
             btn.setFilled(false);
             btn.setOutlineColor(null);
             btn.setBackground(StudioTheme.SIDEBAR);
             btn.setBorder(BorderFactory.createEmptyBorder());
             btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            btn.setPreferredSize(new Dimension(40, 36));
-            btn.setMaximumSize(new Dimension(40, 36));
+            btn.setPreferredSize(new Dimension(42, 38));
+            btn.setMaximumSize(new Dimension(42, 38));
             btn.setAlignmentX(Component.CENTER_ALIGNMENT);
             btn.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
@@ -509,14 +511,14 @@ public final class MainFrame extends JFrame {
 
         StudioComponents.RoundedButton guideBtn = new StudioComponents.RoundedButton(StudioIcons.guideBook(StudioTheme.MUTED));
         guideBtn.setToolTipText("Guia de estudo");
-        guideBtn.setArc(9);
+        guideBtn.setArc(20);
         guideBtn.setFilled(false);
         guideBtn.setOutlineColor(null);
         guideBtn.setBackground(StudioTheme.SIDEBAR);
         guideBtn.setBorder(BorderFactory.createEmptyBorder());
         guideBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        guideBtn.setPreferredSize(new Dimension(40, 36));
-        guideBtn.setMaximumSize(new Dimension(40, 36));
+        guideBtn.setPreferredSize(new Dimension(42, 38));
+        guideBtn.setMaximumSize(new Dimension(42, 38));
         guideBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
         guideBtn.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override

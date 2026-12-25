@@ -11,58 +11,58 @@ import java.util.Locale;
 public enum ThemePreset {
 
     OBSIDIAN(
-            "Obsidian", "Escuro · Neutro", false,
-            new Color(0x0C0E12), new Color(0x11141A), new Color(0x141820), new Color(0x191E28),
-            new Color(0x222938), new Color(0x262D3B), new Color(0x394152),
-            new Color(0xF4F6FA), new Color(0x98A2B3),
-            new Color(0x528BFF), new Color(0x3B76F6), new Color(0xFFFFFF),
-            new Color(0x22C55E), new Color(0xF59E0B), new Color(0xEF4444), new Color(0x06B6D4),
-            new Color(0xECEEF2), new Color(0x394152), new Color(0x181C24), new Color(0x090B0E),
-            new Color(12, 14, 18, 196)
+            "Grafite Suave", "Escuro · Equilibrado", false,
+            new Color(0x181B22), new Color(0x1D212B), new Color(0x1A1E27), new Color(0x232834),
+            new Color(0x2C3242), new Color(0x303748), new Color(0x414A5E),
+            new Color(0xF3F5F9), new Color(0x9BA5B8),
+            new Color(0x6393F8), new Color(0x4E80EC), new Color(0xFFFFFF),
+            new Color(0x45C486), new Color(0xEAB44B), new Color(0xEB6B6B), new Color(0x4DBDD6),
+            new Color(0xF1F3F7), new Color(0x414A5E), new Color(0x1C2029), new Color(0x0F1218),
+            new Color(20, 23, 30, 204)
     ),
 
     MIDNIGHT(
-            "Midnight", "Escuro · Índigo", false,
-            new Color(0x0B0D15), new Color(0x101320), new Color(0x131726), new Color(0x191F33),
-            new Color(0x232B45), new Color(0x29304C), new Color(0x3E4769),
-            new Color(0xF1F3FA), new Color(0x949CB8),
-            new Color(0x7C6EF6), new Color(0x6858E8), new Color(0xFFFFFF),
-            new Color(0x34D399), new Color(0xFBBF24), new Color(0xF87171), new Color(0x38BDF8),
-            new Color(0xECEFF7), new Color(0x3E4769), new Color(0x161A2B), new Color(0x090B12),
-            new Color(11, 13, 21, 196)
+            "Índigo Suave", "Escuro · Calmo", false,
+            new Color(0x161926), new Color(0x1B1F30), new Color(0x191C2B), new Color(0x22273B),
+            new Color(0x2C334D), new Color(0x313854), new Color(0x444D70),
+            new Color(0xF2F4FB), new Color(0x9AA3C2),
+            new Color(0x8B7FF7), new Color(0x776AEF), new Color(0xFFFFFF),
+            new Color(0x4BD4A5), new Color(0xF2BE54), new Color(0xF07575), new Color(0x56BDF5),
+            new Color(0xEFF2FA), new Color(0x444D70), new Color(0x1A1E30), new Color(0x0E101B),
+            new Color(18, 21, 34, 204)
     ),
 
     ROSEWOOD(
-            "Warm Studio", "Escuro · Analógico", false,
-            new Color(0x13110E), new Color(0x191612), new Color(0x1C1814), new Color(0x24201B),
-            new Color(0x302A23), new Color(0x342E28), new Color(0x4A4239),
-            new Color(0xF5F2ED), new Color(0xA69D93),
-            new Color(0xE08E45), new Color(0xCA7B33), new Color(0x141210),
-            new Color(0x65C466), new Color(0xEAB308), new Color(0xE05A5A), new Color(0x58B8C8),
-            new Color(0xF3EFE8), new Color(0x4A4239), new Color(0x1F1B17), new Color(0x0D0B09),
-            new Color(19, 17, 14, 196)
+            "Café & Piano", "Escuro · Aconchegante", false,
+            new Color(0x1C1917), new Color(0x221E1B), new Color(0x201C19), new Color(0x2A2521),
+            new Color(0x36302B), new Color(0x3B342E), new Color(0x524940),
+            new Color(0xF6F2EC), new Color(0xABA298),
+            new Color(0xE09858), new Color(0xCE8444), new Color(0x1C1917),
+            new Color(0x6CC47B), new Color(0xE6B84C), new Color(0xE36B6B), new Color(0x5CB8C8),
+            new Color(0xF5F1EB), new Color(0x524940), new Color(0x211D19), new Color(0x110F0D),
+            new Color(24, 20, 18, 204)
     ),
 
     NORD(
-            "Nordic", "Escuro · Nórdico", false,
-            new Color(0x171C23), new Color(0x1D232C), new Color(0x202731), new Color(0x27303D),
-            new Color(0x323D4E), new Color(0x364152), new Color(0x49576D),
-            new Color(0xECEFF4), new Color(0x9CA8B8),
-            new Color(0x88C0D0), new Color(0x73AEC0), new Color(0x141920),
-            new Color(0xA3BE8C), new Color(0xEBCB8B), new Color(0xBF616A), new Color(0x81A1C1),
-            new Color(0xECEFF4), new Color(0x49576D), new Color(0x1E242E), new Color(0x11151B),
-            new Color(23, 28, 35, 196)
+            "Brisa Nórdica", "Escuro · Sereno", false,
+            new Color(0x1F252E), new Color(0x252C37), new Color(0x232A34), new Color(0x2C3442),
+            new Color(0x364051), new Color(0x3A4558), new Color(0x4D5B73),
+            new Color(0xEEF2F7), new Color(0x9FAAC0),
+            new Color(0x7EBAD0), new Color(0x69A9C1), new Color(0x181E26),
+            new Color(0x9BC18C), new Color(0xE5C585), new Color(0xD1717A), new Color(0x89A9C9),
+            new Color(0xEEF2F7), new Color(0x4D5B73), new Color(0x1F252E), new Color(0x12161C),
+            new Color(25, 31, 40, 204)
     ),
 
     PAPER(
-            "Studio Light", "Claro · Papel", true,
-            new Color(0xECEFF4), new Color(0xF7F8FA), new Color(0xF2F4F8), new Color(0xFFFFFF),
-            new Color(0xE5EAF2), new Color(0xD6DEE9), new Color(0xB8C4D4),
-            new Color(0x111827), new Color(0x5B6678),
-            new Color(0x2563EB), new Color(0x1D4ED8), new Color(0xFFFFFF),
-            new Color(0x16A34A), new Color(0xD97706), new Color(0xDC2626), new Color(0x0891B2),
-            new Color(0xFFFFFF), new Color(0xCBD5E1), new Color(0x1F2430), new Color(0x0F1218),
-            new Color(22, 26, 34, 208)
+            "Claro · Suave", "Claro · Limpo", true,
+            new Color(0xEFF2F7), new Color(0xFAFBFE), new Color(0xF5F7FB), new Color(0xFFFFFF),
+            new Color(0xEBF0F8), new Color(0xE2E7F0), new Color(0xCBD4E1),
+            new Color(0x182030), new Color(0x647085),
+            new Color(0x3B76F6), new Color(0x2964E4), new Color(0xFFFFFF),
+            new Color(0x22A86B), new Color(0xD99116), new Color(0xDC4C4C), new Color(0x169CB3),
+            new Color(0xFFFFFF), new Color(0xCBD5E1), new Color(0x222836), new Color(0x11151D),
+            new Color(24, 29, 40, 210)
     );
 
     private final String label;
