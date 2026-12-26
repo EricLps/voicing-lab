@@ -19,6 +19,7 @@ Aplicativo desktop nativo em Java para estudo prático de **voicings sofisticado
   10. **Workout 5m:** treino guiado em 2 fases (aquecimento + aceleração automática de `+5 BPM` a cada 2 voltas).
 
 - **Padrão Brasileiro de Cifra por Padrão:** `C7M(9)`, `F7M(#11)`, `G7(13)`, `G7(4/9)`, `C6(9)`, `A7(#9/b13)`, `C(add9)`, `C7M/E` — com alternância instantânea para **US (`maj`)**, **Jazz (`Δ`)** e **`b | #`**.
+- **Interface Moderna Arredondada & 5 Temas:** design flat matte com cantos arredondados consistentes, **5 temas trocáveis ao vivo** no botão de paleta da barra superior (**Obsidian**, **Midnight**, **Warm Studio**, **Nordic** e **Studio Light**), preferência salva automaticamente e contraste AAA verificado por teste.
 - **Áudio de Baixa Latência & SoundFont:** sintetizador interno `StudioSynthEngine` **zero-allocation** (44,1 kHz / 16-bit estéreo, 48 vozes, *Piano*, *Rhodes*, *Felt*, *Pad*, reverb estéreo com bypass em silêncio e soft limiter) + suporte opcional a arquivos locais `.sf2` / `.dls`.
 - **Segurança & Privacidade:** 100% offline, sem telemetria ou chamadas de rede, validação estrita de arquivos SoundFont (caminho canônico, bloqueio de UNC, extensão e assinatura RIFF/`sfbk`), limites de entrada no parser de cifras e persistência atômica em `~/.voicing-lab/state.json`.
 

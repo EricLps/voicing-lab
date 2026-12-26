@@ -1,5 +1,6 @@
 package com.ericlopes.voicinglab;
 
+import com.ericlopes.voicinglab.audio.AudioEngine;
 import com.ericlopes.voicinglab.audio.SoundFontLoader;
 import com.ericlopes.voicinglab.audio.StudioSynthEngine;
 import com.ericlopes.voicinglab.audio.Timbre;
@@ -8,14 +9,18 @@ import com.ericlopes.voicinglab.persistence.StateRepository;
 import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.ChordDetector;
 import com.ericlopes.voicinglab.theory.NotationStyle;
+import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.StudioComponents;
 import com.ericlopes.voicinglab.ui.StudioTheme;
+import com.ericlopes.voicinglab.ui.ThemePreset;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.JButton;
+import javax.swing.SwingUtilities;
 import java.awt.Color;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -238,5 +243,152 @@ class SecurityAndLifecycleTest {
         JButton iconBtn = StudioComponents.iconButton(null, "Tooltip");
         StudioComponents.setToggleOn(iconBtn, true);
         assertEquals(255, iconBtn.getBackground().getAlpha());
+    }
+
+    @Test
+    void allThemePresetsAreOpaqueAndMeetContrastRequirements() {
+        for (ThemePreset preset : ThemePreset.values()) {
+            List<Color> solidColors = List.of(
+                    preset.bg(), preset.sidebar(), preset.content(), preset.card(), preset.accent(),
+                    preset.border(), preset.borderStrong(), preset.fg(), preset.muted(),
+                    preset.primary(), preset.primaryHover(), preset.primaryFg(),
+                    preset.success(), preset.warning(), preset.error(), preset.chart3(),
+                    preset.keyWhite(), preset.keyWhiteBorder(), preset.keyBlack(), preset.keyBlackBorder()
+            );
+            for (Color c : solidColors) {
+                assertEquals(255, c.getAlpha(), "Theme " + preset.name() + " contains non-opaque surface/accent color");
+            }
+            double cardContrast = contrastRatio(preset.fg(), preset.card());
+            double bgContrast = contrastRatio(preset.fg(), preset.bg());
+            assertTrue(cardContrast >= 7.0, "Theme " + preset.name() + " fg/card contrast too low: " + cardContrast);
+            assertTrue(bgContrast >= 7.0, "Theme " + preset.name() + " fg/bg contrast too low: " + bgContrast);
+        }
+    }
+
+    @Test
+    void themeApplyAndChordHtmlFollowActivePreset() {
+        try {
+            StudioTheme.apply(ThemePreset.PAPER);
+            assertTrue(StudioTheme.isLight());
+            assertEquals(ThemePreset.PAPER, StudioTheme.currentTheme());
+            String lightHtml = StudioComponents.formatChordHtml("C7M(9)", 24);
+            assertTrue(lightHtml.contains(StudioTheme.hex(ThemePreset.PAPER.fg())),
+                    "Expected light theme fg hex in chord HTML: " + lightHtml);
+
+            StudioTheme.apply(ThemePreset.OBSIDIAN);
+            assertFalse(StudioTheme.isLight());
+            assertEquals(ThemePreset.OBSIDIAN, StudioTheme.currentTheme());
+            String darkHtml = StudioComponents.formatChordHtml("C7M(9)", 24);
+            assertTrue(darkHtml.contains(StudioTheme.hex(ThemePreset.OBSIDIAN.fg())),
+                    "Expected dark theme fg hex in chord HTML: " + darkHtml);
+        } finally {
+            StudioTheme.apply(ThemePreset.OBSIDIAN);
+        }
+    }
+
+    @Test
+    void themePresetPersistsAndSanitizesSafely() throws Exception {
+        AppState state = new AppState();
+        state.setThemePreset("  paper ");
+        state.sanitize();
+        assertEquals("PAPER", state.getThemePreset());
+
+        state.setThemePreset("<script>alert(1)</script>");
+        state.sanitize();
+        assertEquals("OBSIDIAN", state.getThemePreset());
+
+        Path stateFile = tempDir.resolve("theme-state.json");
+        StateRepository repo = new StateRepository(stateFile);
+        state.setThemePreset("NORD");
+        repo.save(state);
+        assertEquals("NORD", repo.load().getThemePreset());
+
+        Path controllerFile = tempDir.resolve("controller-theme.json");
+        StateRepository controllerRepo = new StateRepository(controllerFile);
+        AudioEngine dummyAudio = new AudioEngine() {
+            private Timbre timbre = Timbre.PIANO;
+            private int reverb = 20;
+
+            @Override
+            public void start() {
+            }
+
+            @Override
+            public void setTimbre(Timbre timbre) {
+                this.timbre = timbre;
+            }
+
+            @Override
+            public Timbre getTimbre() {
+                return timbre;
+            }
+
+            @Override
+            public void setReverbPercent(int percent) {
+                this.reverb = percent;
+            }
+
+            @Override
+            public int getReverbPercent() {
+                return reverb;
+            }
+
+            @Override
+            public void playNote(int midi, double durationSeconds) {
+            }
+
+            @Override
+            public void playChord(int[] midiNotes, double durationSeconds, boolean arpeggio) {
+            }
+
+            @Override
+            public void playSuccessChime() {
+            }
+
+            @Override
+            public void playClick(boolean accent) {
+            }
+
+            @Override
+            public boolean isHardwareAvailable() {
+                return false;
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+
+        AtomicInteger applyCalls = new AtomicInteger();
+        try (AppController controller = new AppController(controllerRepo, dummyAudio)) {
+            controller.setThemeApplier(preset -> applyCalls.incrementAndGet());
+            controller.setThemePreset(ThemePreset.MIDNIGHT);
+            controller.setThemePreset(ThemePreset.MIDNIGHT);
+            SwingUtilities.invokeAndWait(() -> {
+                // Drain EDT so queued themeApplier invocation finishes before assertion.
+            });
+            assertEquals(ThemePreset.MIDNIGHT, controller.getThemePreset());
+            assertEquals(1, applyCalls.get());
+        }
+        assertEquals("MIDNIGHT", controllerRepo.load().getThemePreset());
+    }
+
+    private static double contrastRatio(Color a, Color b) {
+        double l1 = relativeLuminance(a);
+        double l2 = relativeLuminance(b);
+        double lighter = Math.max(l1, l2);
+        double darker = Math.min(l1, l2);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double relativeLuminance(Color c) {
+        double r = linearizeChannel(c.getRed() / 255.0);
+        double g = linearizeChannel(c.getGreen() / 255.0);
+        double b = linearizeChannel(c.getBlue() / 255.0);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    private static double linearizeChannel(double v) {
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
     }
 }
