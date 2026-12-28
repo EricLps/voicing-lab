@@ -101,7 +101,7 @@ public enum ModeId {
             "Troque de acorde no tempo certo.",
             List.of(
                     "Escolha uma progressão e um andamento confortável.",
-                    "No último tempo, o contorno nas teclas mostra o próximo acorde.",
+                    "O acorde grande é o de agora. O contorno nas teclas mostra o próximo.",
                     "Suba o andamento só quando sair limpo."
             ),
             "Lento e regular ensina a mão mais depressa do que rápido e torto."

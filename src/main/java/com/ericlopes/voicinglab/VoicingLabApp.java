@@ -136,16 +136,19 @@ public final class VoicingLabApp {
     static void registerAllViews(MainFrame frame, AppController controller) {
         PianoDockPanel dock = frame.getPianoDock();
         ArpeggioPanel arpeggioPanel = new ArpeggioPanel(controller, dock);
+        RhythmPanel rhythmPanel = new RhythmPanel(controller, dock);
         java.util.function.Consumer<ModeId> navigate = target -> {
             if (target == ModeId.ARPEGGIO) {
                 arpeggioPanel.loadCustomSource();
+            } else if (target == ModeId.METRONOME) {
+                rhythmPanel.loadSentProgression();
             }
             frame.selectMode(target);
         };
 
         frame.registerView(ModeId.LESSONS, new LessonsPanel(controller, dock, frame::selectMode));
         frame.registerView(ModeId.GRID, new GridPanel(controller, dock, navigate));
-        frame.registerView(ModeId.METRONOME, new RhythmPanel(controller, dock));
+        frame.registerView(ModeId.METRONOME, rhythmPanel);
         frame.registerView(ModeId.WORKOUT, new InputPanel(controller, dock, (rootOffset, quality) -> {
             arpeggioPanel.loadSingleChord(rootOffset, quality);
             frame.selectMode(ModeId.ARPEGGIO);

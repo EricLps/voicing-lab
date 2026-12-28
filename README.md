@@ -37,7 +37,7 @@ src/main/java/com/ericlopes/voicinglab/
 ├── midi/                       # MidiInputManager (USB-MIDI EDT-safe com rate limit)
 ├── persistence/                # AppState sanitizado e StateRepository atômico (JSON)
 └── ui/                         # FlatLaf matte, StudioIcons, StudioPopover, PianoDockPanel, MainFrame
-    └── views/                  # Telas de estudo + CifraComposerDialog
+    └── views/                  # Telas de estudo + ProgressionEditor
 ```
 
 ### Requisitos
