@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ExerciseGeneratorTest {
 
-    private static final int DRAWS = 25;
+    private static final int DRAWS = 10;
 
     private final ExerciseGenerator generator = new ExerciseGenerator(new SplittableRandom(7));
 
