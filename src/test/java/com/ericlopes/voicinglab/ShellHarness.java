@@ -41,7 +41,7 @@ import java.util.Set;
  *
  * <pre>
  * xvfb-run -a java -cp target/classes:target/test-classes:FLATLAF:GSON \
- *     com.ericlopes.voicinglab.ShellHarness [MODE:THEME:WxH[:button name[>button name]]]...
+ *     com.ericlopes.voicinglab.ShellHarness [MODE:THEME:WxH[:button name[>button name]...]]...
  * </pre>
  */
 public final class ShellHarness {
