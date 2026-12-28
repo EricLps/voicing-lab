@@ -27,6 +27,14 @@ public interface ModeView {
      */
     void onModeShown();
 
+    /**
+     * {@code true} when the view shows its own "Tom de" button next to the content it changes, so the
+     * page bar leaves its button out.
+     */
+    default boolean hasOwnKeyButton() {
+        return false;
+    }
+
     default void onMidiNoteOn(int midi, int velocity) {
     }
 

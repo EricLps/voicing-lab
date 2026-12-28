@@ -293,6 +293,7 @@ public final class MainFrame extends JFrame {
             StudioPopover.closeAll(getRootPane());
             // What the previous screen lit does not belong to the next one.
             pianoDock.clearMarks();
+            pianoDock.setStageVisible(true);
         }
 
         controller.setCurrentModeInternal(mode);
@@ -345,7 +346,7 @@ public final class MainFrame extends JFrame {
         if (sub != null) {
             barRight.add(sub);
         }
-        if (!(view instanceof PlaceholderView)) {
+        if (!(view instanceof PlaceholderView) && !view.hasOwnKeyButton()) {
             barRight.add(keyButton);
         }
         pageBar.revalidate();

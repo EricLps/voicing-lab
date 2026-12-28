@@ -156,6 +156,24 @@ public final class PianoDockPanel extends JPanel {
         }
     }
 
+    /**
+     * Hides the strip with the degree markers, for views that draw right down to the felt themselves.
+     * The shell shows it again when another screen opens.
+     */
+    public void setStageVisible(boolean visible) {
+        if (canvas.stageVisible != visible) {
+            canvas.stageVisible = visible;
+            // The keys move inside the canvas even when its size stays the same.
+            canvas.lastWidth = -1;
+            revalidate();
+            repaint();
+        }
+    }
+
+    public boolean isStageVisible() {
+        return canvas.stageVisible;
+    }
+
     /** X of the middle of a key in this panel, for drawings that line up with the keyboard. */
     public int keyCenterX(int midi) {
         canvas.ensureGeometry();
@@ -313,6 +331,7 @@ public final class PianoDockPanel extends JPanel {
         private final Set<Integer> pressed = new HashSet<>();
 
         private boolean compact;
+        private boolean stageVisible = true;
         private boolean showNotes = true;
         private boolean showQwerty = true;
         private int lastWidth = -1;
@@ -389,7 +408,7 @@ public final class PianoDockPanel extends JPanel {
         }
 
         private int stageHeight() {
-            return compact ? 80 : 98;
+            return !stageVisible ? 0 : compact ? 80 : 98;
         }
 
         @Override
@@ -441,9 +460,11 @@ public final class PianoDockPanel extends JPanel {
             Graphics2D g2 = (Graphics2D) g.create();
             try {
                 StudioTheme.applyHints(g2);
-                g2.setColor(StudioTheme.BORDER);
-                g2.fillRect(0, 0, getWidth(), 1);
-                paintStage(g2);
+                if (stageVisible) {
+                    g2.setColor(StudioTheme.BORDER);
+                    g2.fillRect(0, 0, getWidth(), 1);
+                    paintStage(g2);
+                }
                 int stage = stageHeight();
                 g2.setColor(StudioTheme.FELT);
                 g2.fillRect(0, stage, getWidth(), FELT_HEIGHT);

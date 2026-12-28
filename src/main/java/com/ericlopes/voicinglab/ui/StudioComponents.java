@@ -909,6 +909,7 @@ public final class StudioComponents {
         private final Consumer<T> onSelect;
         private List<T> items;
         private Function<T, String> detail;
+        private Function<T, Icon> face;
         private String prefix = "";
         private int selectedIndex;
         private int maxVisibleRows = 10;
@@ -942,6 +943,19 @@ public final class StudioComponents {
             return this;
         }
 
+        /**
+         * Draws the closed button as {@code face} instead of a framed control, for a title that is
+         * also a selector. The face must include its own chevron.
+         */
+        public Dropdown<T> setFace(Function<T, Icon> face) {
+            this.face = face;
+            setFilled(false);
+            setOutlineColor(null);
+            setBorder(BorderFactory.createEmptyBorder());
+            setSelectedIndex(selectedIndex);
+            return this;
+        }
+
         public Dropdown<T> setMaxVisibleRows(int rows) {
             this.maxVisibleRows = Math.max(3, rows);
             return this;
@@ -963,7 +977,14 @@ public final class StudioComponents {
         /** Updates the button without calling the selection callback. */
         public void setSelectedIndex(int index) {
             selectedIndex = Math.max(0, Math.min(items.size() - 1, index));
-            setText(items.isEmpty() ? prefix.trim() : prefix + labeler.apply(items.get(selectedIndex)));
+            String text = items.isEmpty() ? prefix.trim() : prefix + labeler.apply(items.get(selectedIndex));
+            if (face == null || items.isEmpty()) {
+                setText(text);
+            } else {
+                setText("");
+                setIcon(face.apply(items.get(selectedIndex)));
+                getAccessibleContext().setAccessibleName(text);
+            }
         }
 
         private void togglePopup() {

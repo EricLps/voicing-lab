@@ -59,6 +59,11 @@ public final class StudioIcons {
     private static final String P_DROP = "M10 3c0 0 5 5 5 8.5a5 5 0 0 1-10 0C5 8 10 3 10 3z";
     private static final String P_INFO = "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M10 9.5v4 M10 6.4v.1";
 
+    private static final String P_COMPARE = "M4 7h12l-3-3 M16 13H4l3 3";
+    private static final String P_VARY = "M3 6h7 M15 6h2 M10 4h5v4h-5z M3 14h2 M10 14h7 M5 12h5v4H5z";
+    private static final String P_IDEA = "M7.5 14h5 M8.2 17h3.6 M10 3a5 5 0 0 0-3 9c.4.4.5 1 .5 2h5c0-1 .1-1.6.5-2a5 5 0 0 0-3-9";
+    private static final String P_MORE = "M4 6h12 M4 10h12 M4 14h7";
+
     private StudioIcons() {
     }
 
@@ -141,6 +146,30 @@ public final class StudioIcons {
 
     public static Icon info(Color color) {
         return new PathIcon(shape(P_INFO), HEADER_SIZE, color);
+    }
+
+    /** Two opposite arrows: this one against that one. */
+    public static Icon compare(Color color) {
+        return new PathIcon(shape(P_COMPARE), HEADER_SIZE, color);
+    }
+
+    /** Two sliders: options of the current content. */
+    public static Icon vary(Color color) {
+        return new PathIcon(shape(P_VARY), HEADER_SIZE, color);
+    }
+
+    /** Light bulb. */
+    public static Icon idea(Color color) {
+        return new PathIcon(shape(P_IDEA), HEADER_SIZE, color);
+    }
+
+    /** Lines of text: details of the current content. */
+    public static Icon details(Color color) {
+        return new PathIcon(shape(P_MORE), HEADER_SIZE, color);
+    }
+
+    public static Icon target(Color color) {
+        return new PathIcon(shape(P_TARGET), HEADER_SIZE, color);
     }
 
     public static Icon play(Color color) {
