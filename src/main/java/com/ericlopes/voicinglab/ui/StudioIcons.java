@@ -243,15 +243,6 @@ public final class StudioIcons {
         return get(Glyph.PALETTE, DEFAULT_SIZE, color);
     }
 
-    public static void clearThemeCaches() {
-        CACHE.clear();
-    }
-
-    /** Brand mark of the icon rail. */
-    public static Icon logoBars(int size) {
-        return new PathIcon(shape(P_KEYS), size, StudioTheme.PRIMARY);
-    }
-
     public static Icon get(Glyph glyph, int size, Color color) {
         Color safeColor = color == null ? StudioTheme.FG : color;
         IconKey key = new IconKey(glyph, size, safeColor.getRGB());

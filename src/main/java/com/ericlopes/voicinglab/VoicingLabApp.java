@@ -75,13 +75,20 @@ public final class VoicingLabApp {
                 int extendedState = oldFrame == null ? JFrame.NORMAL : oldFrame.getExtendedState();
                 ModeId currentMode = controller.getCurrentMode();
                 boolean dockCollapsed = oldFrame != null && oldFrame.getPianoDock().isCollapsed();
+                boolean appearanceOpen = oldFrame != null && oldFrame.isAppearanceOpen();
 
                 StudioTheme.apply(preset);
                 if (oldFrame != null) {
                     oldFrame.detachForRebuild();
                 }
                 MainFrame rebuilt = buildAndShowFrame(controller, shutdownHook, frameRef, currentMode, bounds, extendedState, dockCollapsed);
-                rebuilt.showToast("Tema: " + preset.label());
+                if (oldFrame != null) {
+                    rebuilt.getNavigation().restore(oldFrame.getNavigation().snapshot());
+                }
+                if (appearanceOpen) {
+                    // The change came from this panel: keep it open so options can be compared.
+                    SwingUtilities.invokeLater(rebuilt::openAppearance);
+                }
             });
 
             buildAndShowFrame(controller, shutdownHook, frameRef, ModeId.LESSONS, null, JFrame.NORMAL, false);
@@ -121,7 +128,12 @@ public final class VoicingLabApp {
         return frame;
     }
 
-    private static void registerAllViews(MainFrame frame, AppController controller) {
+    /**
+     * Installs every finished view. The mode ids name the screen the user sees, so the note trails
+     * live in {@code WORKOUT} (Trilhas), the chord detector in {@code INPUT} (Livre) and the
+     * five-minute progression loop in {@code JAM}.
+     */
+    static void registerAllViews(MainFrame frame, AppController controller) {
         PianoDockPanel dock = frame.getPianoDock();
         ArpeggioPanel arpeggioPanel = new ArpeggioPanel(controller, dock);
         java.util.function.Consumer<ModeId> navigate = target -> {
@@ -134,7 +146,7 @@ public final class VoicingLabApp {
         frame.registerView(ModeId.LESSONS, new LessonsPanel(controller, dock, frame::selectMode));
         frame.registerView(ModeId.GRID, new GridPanel(controller, dock, navigate));
         frame.registerView(ModeId.METRONOME, new MetronomePanel(controller, dock));
-        frame.registerView(ModeId.INPUT, new InputPanel(controller, dock, (rootOffset, quality) -> {
+        frame.registerView(ModeId.WORKOUT, new InputPanel(controller, dock, (rootOffset, quality) -> {
             arpeggioPanel.loadSingleChord(rootOffset, quality);
             frame.selectMode(ModeId.ARPEGGIO);
         }));
@@ -142,8 +154,8 @@ public final class VoicingLabApp {
         frame.registerView(ModeId.ARPEGGIO, arpeggioPanel);
         frame.registerView(ModeId.VOICE_LEADING, new VoiceLeadingPanel(controller, dock));
         frame.registerView(ModeId.REHARM, new ReharmPanel(controller, dock, navigate));
-        frame.registerView(ModeId.JAM, new JamPanel(controller, dock));
-        frame.registerView(ModeId.WORKOUT, new WorkoutPanel(controller, dock));
+        frame.registerView(ModeId.INPUT, new JamPanel(controller, dock));
+        frame.registerView(ModeId.JAM, new WorkoutPanel(controller, dock));
     }
 
     private static int runSelfTest() {

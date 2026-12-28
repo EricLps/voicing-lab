@@ -126,6 +126,7 @@ public final class AppController implements AutoCloseable {
     private volatile Consumer<String> toastHandler;
     private volatile Supplier<ModeView> activeViewSupplier;
     private volatile Consumer<ThemePreset> themeApplier;
+    private volatile MidiNoteListener noteInputHandler;
 
     private record PendingSfNoteOn(int midi, int velocity, long fireAtMs, long durationMs) {
     }
@@ -167,30 +168,47 @@ public final class AppController implements AutoCloseable {
         this.midiManager = new MidiInputManager(new MidiNoteListener() {
             @Override
             public void onNoteOn(int midi, int velocity) {
-                if (closed.get()) {
-                    return;
-                }
-                Runnable dispatch = () -> {
-                    ModeView view = getActiveView();
-                    if (view != null) {
-                        view.onMidiNoteOn(midi, velocity);
-                    }
-                };
-                runOnEdt(dispatch);
+                dispatchNoteOn(midi, velocity);
             }
 
             @Override
             public void onNoteOff(int midi) {
-                if (closed.get()) {
-                    return;
-                }
-                Runnable dispatch = () -> {
-                    ModeView view = getActiveView();
-                    if (view != null) {
-                        view.onMidiNoteOff(midi);
-                    }
-                };
-                runOnEdt(dispatch);
+                dispatchNoteOff(midi);
+            }
+        });
+    }
+
+    /**
+     * Installs the shell handler that sounds, lights and forwards every external note, so MIDI
+     * input behaves the same in every mode. Without a handler the note still sounds.
+     */
+    public void setNoteInputHandler(MidiNoteListener handler) {
+        this.noteInputHandler = handler;
+    }
+
+    /** Entry point of notes coming from MIDI devices. */
+    public void dispatchNoteOn(int midi, int velocity) {
+        if (closed.get()) {
+            return;
+        }
+        runOnEdt(() -> {
+            MidiNoteListener handler = this.noteInputHandler;
+            if (handler != null) {
+                handler.onNoteOn(midi, velocity);
+            } else {
+                playNote(midi, 1.1);
+            }
+        });
+    }
+
+    public void dispatchNoteOff(int midi) {
+        if (closed.get()) {
+            return;
+        }
+        runOnEdt(() -> {
+            MidiNoteListener handler = this.noteInputHandler;
+            if (handler != null) {
+                handler.onNoteOff(midi);
             }
         });
     }
@@ -254,6 +272,7 @@ public final class AppController implements AutoCloseable {
         this.modeNavigator = null;
         this.toastHandler = null;
         this.activeViewSupplier = null;
+        this.noteInputHandler = null;
         stateListeners.clear();
         midiListeners.clear();
     }
@@ -299,6 +318,18 @@ public final class AppController implements AutoCloseable {
             runOnEdt(() -> applier.accept(preset));
         } else {
             notifyStateChanged();
+        }
+    }
+
+    /**
+     * Rebuilds the visible shell after a change of {@link StudioTheme} font or button shape,
+     * the same way a theme change does.
+     */
+    public void refreshAppearance() {
+        Consumer<ThemePreset> applier = this.themeApplier;
+        if (applier != null && !closed.get()) {
+            ThemePreset preset = getThemePreset();
+            runOnEdt(() -> applier.accept(preset));
         }
     }
 

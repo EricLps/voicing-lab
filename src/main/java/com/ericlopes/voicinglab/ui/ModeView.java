@@ -3,12 +3,12 @@ package com.ericlopes.voicinglab.ui;
 import javax.swing.JComponent;
 
 /**
- * Contract implemented by each of the 10 studio view panels hosted in {@link MainFrame}.
+ * Contract implemented by every view panel hosted in {@link MainFrame}.
  */
 public interface ModeView {
 
     /**
-     * Optional compact control group displayed in the top bar next to the mode title.
+     * Optional compact control group shown at the right of the page bar.
      */
     JComponent getHeaderSubComponent();
 

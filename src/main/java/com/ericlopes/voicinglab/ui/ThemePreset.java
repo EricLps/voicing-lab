@@ -107,10 +107,6 @@ public enum ThemePreset {
         return label;
     }
 
-    public String subtitle() {
-        return light ? "Claro" : "Escuro";
-    }
-
     public boolean isLight() {
         return light;
     }

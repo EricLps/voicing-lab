@@ -1,92 +1,103 @@
 package com.ericlopes.voicinglab.ui;
 
-import com.ericlopes.voicinglab.theory.ChordQuality;
+import com.ericlopes.voicinglab.midi.MidiNoteListener;
+import com.ericlopes.voicinglab.theory.Area;
 import com.ericlopes.voicinglab.theory.ModeId;
-import com.ericlopes.voicinglab.theory.NoteName;
-import com.ericlopes.voicinglab.theory.VoicedChord;
-import com.ericlopes.voicinglab.theory.VoicingEngine;
-import com.ericlopes.voicinglab.theory.VoicingStyle;
 
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSlider;
+import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.WindowConstants;
 import javax.swing.text.JTextComponent;
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
+import java.awt.LayoutManager;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
- * Primary desktop shell: 52px IconRail, 48px non-wrapping TopBar, CardLayout view stage,
- * and permanent bottom PianoDockPanel.
+ * Desktop shell: header with the six areas and the settings buttons, page bar with the sibling
+ * screens, card stage with the active view, and the permanent piano at the bottom.
  */
 @SuppressWarnings("serial")
 public final class MainFrame extends JFrame {
 
+    private static final int SIDE_PAD = 20;
+    /** Below this content height the header and the piano switch to their low versions. */
+    private static final int COMPACT_HEIGHT = 700;
+
     private final AppController controller;
-    private final JPanel iconRail;
-    private final JPanel topBar;
+    private final NavigationMemory navigation = new NavigationMemory();
+
+    private final JPanel header;
+    private final PageBar pageBar;
+    private final JPanel barLeft = row(FlowLayout.LEFT, 6);
+    private final JPanel barRight = row(FlowLayout.RIGHT, 8);
+    private final JButton infoButton;
+    private final JButton keyButton;
     private final JPanel stagePanel;
     private final CardLayout stageLayout;
     private final PianoDockPanel pianoDock;
 
-    private final Map<ModeId, JButton> railButtons = new EnumMap<>(ModeId.class);
+    private final Map<Area, StudioComponents.RoundedButton> areaButtons = new EnumMap<>(Area.class);
     private final Map<ModeId, JScrollPane> cardWrappers = new EnumMap<>(ModeId.class);
     private final Map<ModeId, ModeView> views = new EnumMap<>(ModeId.class);
 
-    private final JLabel modeTitleLabel;
-    private final JLabel slashSeparator;
-    private final JPanel headerSubSlot;
-    private final JButton keyCircleBtn;
-    private final JButton audioBtn;
-    private final JButton themeBtn;
-    private final JButton midiBtn;
-    private final MidiLedDot midiLed;
-    private final JButton zenBtn;
-
-    private final StudioComponents.CircleOfFifthsPopup cofPopup;
-    private final StudioComponents.AudioNotationPopup audioPopup;
-    private final StudioComponents.ThemePopup themePopup;
-    private StudioComponents.GuideDialog guideDialog;
+    private final JButton midiButton;
+    private final JButton appearanceButton;
 
     private final JLabel toastLabel;
     private final Timer toastTimer;
     private final KeyEventDispatcher keyDispatcher;
+    private final AWTEventListener mouseWatcher;
     private final Set<Integer> pressedKeyCodes = new HashSet<>();
+    /** Notes held on the computer keyboard, by key code, so that each one is released once. */
+    private final Map<Integer, Integer> heldKeyNotes = new HashMap<>();
 
     private final Runnable stateListener;
     private final Runnable midiStatusListener;
     private Runnable onCleanDispose;
+    private boolean midiConnected;
     private boolean disposedCleanly;
 
     public MainFrame(AppController controller) {
@@ -95,215 +106,71 @@ public final class MainFrame extends JFrame {
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         setSize(new Dimension(1280, 800));
-        setMinimumSize(new Dimension(980, 680));
+        setMinimumSize(new Dimension(980, 640));
         getContentPane().setBackground(StudioTheme.BG);
-        getRootPane().putClientProperty("JRootPane.titleBarBackground", StudioTheme.SIDEBAR);
+        getRootPane().putClientProperty("JRootPane.titleBarBackground", StudioTheme.BG);
         getRootPane().putClientProperty("JRootPane.titleBarForeground", StudioTheme.FG);
 
         JPanel shell = new JPanel(new BorderLayout());
         shell.setBackground(StudioTheme.BG);
 
-        // --- West: 52px IconRail ---
-        iconRail = buildIconRail();
-        shell.add(iconRail, BorderLayout.WEST);
+        // --- Header: name, areas, settings ---
+        midiButton = headerButton(StudioIcons.midiPlug(StudioTheme.FG), "Teclado MIDI");
+        midiButton.addActionListener(e -> openPanel(midiButton, () -> SettingsPanels.midi(controller)));
+        JButton soundButton = headerButton(StudioIcons.sound(StudioTheme.FG), "Som e cifra");
+        soundButton.addActionListener(e -> openPanel(soundButton, () -> SettingsPanels.sound(controller, this)));
+        JButton keyboardButton = headerButton(StudioIcons.keyboard(StudioTheme.FG), "Teclado na tela");
+        appearanceButton = headerButton(StudioIcons.appearance(StudioTheme.FG), "Aparência");
+        appearanceButton.addActionListener(e -> openAppearance());
+        header = buildHeader(soundButton, keyboardButton);
 
-        // --- Center area: TopBar + CardLayout stage ---
-        JPanel mainColumn = new JPanel(new BorderLayout());
-        mainColumn.setBackground(StudioTheme.CONTENT);
+        // --- Page bar: sibling screens or title, help, view controls, key ---
+        infoButton = StudioComponents.infoButton(controller::getCurrentMode);
+        keyButton = StudioComponents.keyButton(controller);
+        pageBar = new PageBar(barLeft, barRight);
 
-        cofPopup = new StudioComponents.CircleOfFifthsPopup(controller);
-        audioPopup = new StudioComponents.AudioNotationPopup(controller, this);
-        themePopup = new StudioComponents.ThemePopup(controller);
+        JPanel north = new JPanel(new BorderLayout());
+        north.setBackground(StudioTheme.BG);
+        north.add(header, BorderLayout.NORTH);
+        north.add(pageBar, BorderLayout.CENTER);
+        shell.add(north, BorderLayout.NORTH);
 
-        topBar = new JPanel(new BorderLayout(12, 0));
-        topBar.setBackground(StudioTheme.SIDEBAR);
-        topBar.setPreferredSize(new Dimension(0, StudioTheme.TOPBAR_HEIGHT));
-        topBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, StudioTheme.BORDER),
-                BorderFactory.createEmptyBorder(0, 14, 0, 12)
-        ));
-
-        // TopBar left
-        JPanel topLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 10));
-        topLeft.setBackground(StudioTheme.SIDEBAR);
-
-        modeTitleLabel = new JLabel(controller.getCurrentMode().label());
-        modeTitleLabel.setFont(StudioTheme.FONT_TITLE);
-        modeTitleLabel.setForeground(StudioTheme.FG);
-        topLeft.add(modeTitleLabel);
-
-        JButton helpBtn = StudioComponents.iconButton(
-                StudioIcons.help(StudioTheme.MUTED),
-                "Guia do modo atual"
-        );
-        helpBtn.setPreferredSize(new Dimension(26, 26));
-        helpBtn.addActionListener(e -> openGuide(0));
-        topLeft.add(helpBtn);
-
-        slashSeparator = new JLabel("/");
-        slashSeparator.setFont(StudioTheme.FONT_TITLE);
-        slashSeparator.setForeground(StudioTheme.BORDER_STRONG);
-        slashSeparator.setVisible(false);
-        topLeft.add(slashSeparator);
-
-        headerSubSlot = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        headerSubSlot.setBackground(StudioTheme.SIDEBAR);
-        topLeft.add(headerSubSlot);
-        topBar.add(topLeft, BorderLayout.WEST);
-
-        // TopBar right (non-wrapping controls)
-        JPanel topRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 10));
-        topRight.setBackground(StudioTheme.SIDEBAR);
-
-        // Key stepper (- | C | +)
-        StudioComponents.RoundedPanel keyStepper = new StudioComponents.RoundedPanel(new FlowLayout(FlowLayout.LEFT, 0, 0), StudioTheme.CONTROL_ARC);
-        keyStepper.setBackground(StudioTheme.CARD);
-        keyStepper.setBorderColor(StudioTheme.BORDER);
-        keyStepper.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
-
-        JButton keyDownBtn = stepperButton(StudioIcons.minus(StudioTheme.MUTED), "Transpor -1 semitom");
-        keyDownBtn.addActionListener(e -> controller.transposeKey(-1));
-
-        keyCircleBtn = new StudioComponents.RoundedButton(NoteName.format(controller.getKeyPc(), controller.getAccidentalMode()));
-        keyCircleBtn.setFont(StudioTheme.FONT_UI_BOLD);
-        keyCircleBtn.setForeground(StudioTheme.FG);
-        keyCircleBtn.setBackground(StudioTheme.CARD);
-        if (keyCircleBtn instanceof StudioComponents.RoundedButton krb) {
-            krb.setFilled(false);
-            krb.setOutlineColor(null);
-        }
-        keyCircleBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        keyCircleBtn.setPreferredSize(new Dimension(44, 28));
-        keyCircleBtn.setToolTipText("Abrir Ciclo de Quintas");
-        keyCircleBtn.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 1, StudioTheme.BORDER));
-        keyCircleBtn.addActionListener(e -> {
-            cofPopup.refreshFromController();
-            cofPopup.show(keyCircleBtn, keyCircleBtn.getWidth() - cofPopup.getPreferredSize().width + 44, keyCircleBtn.getHeight() + 4);
-        });
-
-        JButton keyUpBtn = stepperButton(StudioIcons.plus(StudioTheme.MUTED), "Transpor +1 semitom");
-        keyUpBtn.addActionListener(e -> controller.transposeKey(1));
-
-        keyStepper.add(keyDownBtn);
-        keyStepper.add(keyCircleBtn);
-        keyStepper.add(keyUpBtn);
-        topRight.add(keyStepper);
-
-        // Audio & Notation button
-        audioBtn = StudioComponents.studioButton(
-                controller.getTimbre().getLabel(),
-                StudioIcons.chevD(StudioTheme.MUTED)
-        );
-        audioBtn.setHorizontalTextPosition(SwingConstants.LEFT);
-        audioBtn.setPreferredSize(new Dimension(96, 32));
-        audioBtn.setToolTipText("Áudio, timbre, reverb, SoundFont e cifragem");
-        audioBtn.addActionListener(e -> {
-            audioPopup.refreshFromController();
-            int popupW = audioPopup.getPreferredSize().width;
-            audioPopup.show(audioBtn, audioBtn.getWidth() - popupW, audioBtn.getHeight() + 4);
-        });
-        topRight.add(audioBtn);
-
-        // Theme switcher button (friendly labeled pill)
-        themeBtn = StudioComponents.studioButton("Tema", StudioIcons.palette(StudioTheme.PRIMARY));
-        themeBtn.setPreferredSize(new Dimension(88, 34));
-        themeBtn.setToolTipText("Trocar tema e cores");
-        themeBtn.addActionListener(e -> {
-            themePopup.refreshFromController();
-            int popupW = themePopup.getPreferredSize().width;
-            themePopup.show(themeBtn, themeBtn.getWidth() - popupW, themeBtn.getHeight() + 6);
-        });
-        topRight.add(themeBtn);
-
-        // MIDI button with flat status LED
-        midiLed = new MidiLedDot();
-        midiBtn = StudioComponents.studioButton("MIDI", midiLed);
-        midiBtn.setPreferredSize(new Dimension(82, 32));
-        midiBtn.setToolTipText("Conectar ou desconectar teclado MIDI");
-        midiBtn.addActionListener(e -> toggleMidi());
-        topRight.add(midiBtn);
-
-        // Zen toggle button
-        zenBtn = StudioComponents.iconButton(StudioIcons.zen(StudioTheme.MUTED), "Modo Zen (Esc para sair)");
-        zenBtn.setPreferredSize(new Dimension(32, 32));
-        zenBtn.addActionListener(e -> controller.setZenMode(!controller.isZenMode()));
-        topRight.add(zenBtn);
-
-        topBar.add(topRight, BorderLayout.EAST);
-        mainColumn.add(topBar, BorderLayout.NORTH);
-
-        // CardLayout stage with placeholders for all 10 modes
+        // --- Stage ---
         stageLayout = new CardLayout();
         stagePanel = new JPanel(stageLayout);
-        stagePanel.setBackground(StudioTheme.CONTENT);
+        stagePanel.setBackground(StudioTheme.BG);
         for (ModeId mode : ModeId.values()) {
-            PlaceholderView placeholder = new PlaceholderView(mode, controller);
+            PlaceholderView placeholder = new PlaceholderView(mode);
             JScrollPane scroll = wrapView(placeholder);
             cardWrappers.put(mode, scroll);
             views.put(mode, placeholder);
             stagePanel.add(scroll, mode.name());
         }
-        mainColumn.add(stagePanel, BorderLayout.CENTER);
-        shell.add(mainColumn, BorderLayout.CENTER);
+        shell.add(stagePanel, BorderLayout.CENTER);
 
-        // --- South: Permanent PianoDockPanel ---
+        // --- Piano ---
         pianoDock = new PianoDockPanel();
         pianoDock.setAccidentalMode(controller.getAccidentalMode());
         pianoDock.setShowNotes(controller.isShowPianoNotes());
         pianoDock.setShowQwerty(controller.isShowPianoQwerty());
-        pianoDock.setCallbacks(
-                midi -> {
-                    pianoDock.setPressedKey(midi, true);
-                    controller.playNote(midi, 1.1);
-                    ModeView active = views.get(controller.getCurrentMode());
-                    if (active != null) {
-                        active.onMidiNoteOn(midi, 100);
-                    }
-                },
-                midi -> {
-                    pianoDock.setPressedKey(midi, false);
-                    ModeView active = views.get(controller.getCurrentMode());
-                    if (active != null) {
-                        active.onMidiNoteOff(midi);
-                    }
-                }
-        );
+        pianoDock.setCallbacks(midi -> noteOn(midi, 100), this::noteOff);
         shell.add(pianoDock, BorderLayout.SOUTH);
+        keyboardButton.addActionListener(e ->
+                openPanel(keyboardButton, () -> SettingsPanels.keyboard(controller, pianoDock)));
 
         setContentPane(shell);
-
-        // --- Lightweight non-blocking toast pill overlay on layered pane ---
-        toastLabel = new JLabel("", SwingConstants.CENTER) {
+        shell.addComponentListener(new ComponentAdapter() {
             @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    StudioTheme.applyHints(g2);
-                    int arc = getHeight();
-                    g2.setColor(StudioTheme.CARD);
-                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
-                    g2.setColor(StudioTheme.PRIMARY);
-                    g2.setStroke(StudioTheme.STROKE_1);
-                    g2.drawRoundRect(0, 0, Math.max(1, getWidth() - 1), Math.max(1, getHeight() - 1), arc, arc);
-                } finally {
-                    g2.dispose();
-                }
-                super.paintComponent(g);
+            public void componentResized(ComponentEvent e) {
+                pianoDock.setCompact(shell.getHeight() < COMPACT_HEIGHT);
             }
-        };
-        toastLabel.putClientProperty("html.disable", Boolean.TRUE);
-        toastLabel.setFont(StudioTheme.FONT_UI_BOLD);
-        toastLabel.setForeground(StudioTheme.FG);
-        toastLabel.setBackground(StudioTheme.CARD);
-        toastLabel.setOpaque(false);
-        toastLabel.setVisible(false);
-        toastLabel.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
-        JLayeredPane layered = getLayeredPane();
-        layered.add(toastLabel, JLayeredPane.POPUP_LAYER);
+        });
 
+        // --- Toast ---
+        toastLabel = new ToastLabel();
+        getLayeredPane().add(toastLabel, JLayeredPane.POPUP_LAYER);
         toastTimer = new Timer(2200, e -> toastLabel.setVisible(false));
         toastTimer.setRepeats(false);
-
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
@@ -313,49 +180,59 @@ public final class MainFrame extends JFrame {
             }
         });
 
-        // --- Wire AppController callbacks ---
+        // --- Controller wiring ---
         stateListener = this::syncFromController;
         midiStatusListener = this::syncMidiButton;
         controller.setModeNavigator(this::selectMode);
         controller.setToastHandler(this::showToast);
-        controller.setActiveViewSupplier(() -> views.get(controller.getCurrentMode()));
+        controller.setActiveViewSupplier(this::activeView);
+        controller.setNoteInputHandler(new MidiNoteListener() {
+            @Override
+            public void onNoteOn(int midi, int velocity) {
+                noteOn(midi, velocity);
+            }
+
+            @Override
+            public void onNoteOff(int midi) {
+                noteOff(midi);
+            }
+        });
         controller.addStateListener(stateListener);
         controller.addMidiStatusListener(midiStatusListener);
 
-        // --- Global KeyEventDispatcher ---
+        // --- Keyboard and mouse watchers ---
         keyDispatcher = this::dispatchGlobalKey;
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyDispatcher);
+        mouseWatcher = e -> {
+            if (e.getID() == MouseEvent.MOUSE_PRESSED) {
+                StudioComponents.setKeyboardNavigation(false);
+            }
+        };
+        Toolkit.getDefaultToolkit().addAWTEventListener(mouseWatcher, AWTEvent.MOUSE_EVENT_MASK);
 
-        // --- Clean shutdown ---
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
                 shutdownAndDispose();
             }
+
+            @Override
+            public void windowDeactivated(WindowEvent e) {
+                // Key releases go to the other window from now on.
+                releaseAllNotes();
+            }
         });
 
-        // Activate initial mode and show sample voicing on the dock
         selectMode(controller.getCurrentMode());
         syncFromController();
         syncMidiButton();
-
-        VoicedChord welcome = VoicingEngine.applyVoicing(
-                controller.getKeyPc(),
-                ChordQuality.MAJ9,
-                VoicingStyle.ABERTO,
-                controller.getAccidentalMode(),
-                controller.getNotationStyle(),
-                "I",
-                null
-        );
-        pianoDock.setActiveChord(welcome, welcome.symbol() + "  ·  " + welcome.formula());
-
         setLocationRelativeTo(null);
     }
 
+    // --- Views ---
+
     /**
-     * Replaces the panel for {@code id} with a real Stage 4 {@link ModeView}.
-     * If {@code view} is a {@link JComponent}, it is placed directly into the mode's scroll pane.
+     * Installs the real {@link ModeView} of a mode in place of the placeholder.
      */
     public void registerView(ModeId id, ModeView view) {
         Objects.requireNonNull(id, "id");
@@ -369,24 +246,41 @@ public final class MainFrame extends JFrame {
         }
         views.put(id, view);
         JScrollPane wrapper = cardWrappers.get(id);
-        if (wrapper != null) {
-            wrapper.setViewportView(component);
-            wrapper.revalidate();
-            wrapper.repaint();
-        }
+        wrapper.setViewportView(new ViewHolder(component));
         if (id == controller.getCurrentMode()) {
-            updateHeaderSubSlot(view);
+            rebuildPageBar(id, view);
             view.refresh();
             view.onModeShown();
         }
+    }
+
+    /** View registered for a mode; a placeholder until {@link #registerView} is called. */
+    public ModeView getView(ModeId id) {
+        return views.get(id);
+    }
+
+    private ModeView activeView() {
+        return views.get(controller.getCurrentMode());
     }
 
     public PianoDockPanel getPianoDock() {
         return pianoDock;
     }
 
+    /** Last screen of each area. Persistence can restore it and listen for changes. */
+    public NavigationMemory getNavigation() {
+        return navigation;
+    }
+
     public void setOnCleanDispose(Runnable onCleanDispose) {
         this.onCleanDispose = onCleanDispose;
+    }
+
+    // --- Navigation ---
+
+    /** Opens the last screen used in {@code area}. */
+    public void selectArea(Area area) {
+        controller.switchMode(navigation.screenFor(area));
     }
 
     public void selectMode(ModeId mode) {
@@ -394,38 +288,291 @@ public final class MainFrame extends JFrame {
             return;
         }
         ModeId prev = controller.getCurrentMode();
-        ModeView prevView = views.get(prev);
-        if (prevView != null && prev != mode) {
-            prevView.onModeHidden();
+        if (prev != mode) {
+            views.get(prev).onModeHidden();
+            StudioPopover.closeAll(getRootPane());
+            // What the previous screen lit does not belong to the next one.
+            pianoDock.clearMarks();
         }
 
         controller.setCurrentModeInternal(mode);
+        navigation.visit(mode);
         stageLayout.show(stagePanel, mode.name());
-        modeTitleLabel.setText(mode.label());
 
-        for (Map.Entry<ModeId, JButton> entry : railButtons.entrySet()) {
-            boolean active = entry.getKey() == mode;
-            JButton b = entry.getValue();
-            b.putClientProperty("voicinglab.toggleOn", Boolean.valueOf(active));
-            b.setIcon(StudioIcons.forMode(entry.getKey(), 18, active ? StudioTheme.PRIMARY : StudioTheme.MUTED));
-            Color activeBg = StudioTheme.surfaceTint(StudioTheme.SIDEBAR, StudioTheme.PRIMARY, 0.18f);
-            b.setBackground(active ? activeBg : StudioTheme.SIDEBAR);
-            if (b instanceof StudioComponents.RoundedButton rb) {
-                rb.setFilled(active);
-                rb.setOutlineColor(null);
+        areaButtons.forEach((area, b) -> {
+            boolean active = area == mode.area();
+            Color ink = active ? StudioTheme.PRIMARY_FG : StudioTheme.FG;
+            b.setFilled(active);
+            b.setBackground(active ? StudioTheme.PRIMARY : StudioTheme.SEGMENT_TRACK);
+            b.setForeground(ink);
+            b.setIcon(StudioIcons.forArea(area, 18, ink));
+            StudioComponents.markSelected(b, active);
+        });
+
+        ModeView view = views.get(mode);
+        rebuildPageBar(mode, view);
+        view.refresh();
+        view.onModeShown();
+    }
+
+    private void rebuildPageBar(ModeId mode, ModeView view) {
+        Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        boolean focusInBar = owner != null && barLeft.isAncestorOf(owner);
+
+        barLeft.removeAll();
+        barRight.removeAll();
+        // The home screen has its own headline.
+        pageBar.setVisible(mode != ModeId.HOME);
+        List<ModeId> siblings = mode.area().modes();
+        if (siblings.size() > 1) {
+            List<StudioComponents.Segment> segments = siblings.stream()
+                    .map(m -> new StudioComponents.Segment(m.label(), StudioIcons.forMode(m, 18, StudioTheme.FG), null))
+                    .toList();
+            StudioComponents.SegmentedBar bar = StudioComponents.segmentedBar(
+                    segments, siblings.indexOf(mode), idx -> controller.switchMode(siblings.get(idx)));
+            bar.getAccessibleContext().setAccessibleName(mode.area().label());
+            barLeft.add(bar);
+            if (focusInBar) {
+                bar.getComponent(siblings.indexOf(mode)).requestFocusInWindow();
+            }
+        } else {
+            JLabel title = StudioComponents.plainLabel(mode.label(), StudioTheme.FONT_TITLE, StudioTheme.FG);
+            barLeft.add(title);
+        }
+        barLeft.add(infoButton);
+
+        JComponent sub = view.getHeaderSubComponent();
+        if (sub != null) {
+            barRight.add(sub);
+        }
+        if (!(view instanceof PlaceholderView)) {
+            barRight.add(keyButton);
+        }
+        pageBar.revalidate();
+        pageBar.repaint();
+    }
+
+    // --- Header ---
+
+    private JPanel buildHeader(JButton soundButton, JButton keyboardButton) {
+        JPanel bar = new JPanel(new BorderLayout(24, 0));
+        bar.setBackground(StudioTheme.BG);
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, StudioTheme.BORDER),
+                BorderFactory.createEmptyBorder(9, SIDE_PAD, 9, SIDE_PAD - 6)
+        ));
+        bar.add(StudioComponents.plainLabel("Voicing Lab", StudioTheme.FONT_TITLE, StudioTheme.FG), BorderLayout.WEST);
+
+        AreaRow areas = new AreaRow();
+        areas.getAccessibleContext().setAccessibleName("Áreas");
+        for (Area area : Area.values()) {
+            StudioComponents.RoundedButton b = new StudioComponents.RoundedButton(area.label());
+            b.setFont(StudioTheme.FONT_UI_BOLD);
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            b.addActionListener(e -> selectArea(area));
+            b.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    b.setFilled(true);
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    b.setFilled(area == controller.getCurrentMode().area());
+                }
+            });
+            areaButtons.put(area, b);
+            areas.add(b);
+        }
+        bar.add(areas, BorderLayout.CENTER);
+
+        JPanel settings = row(FlowLayout.RIGHT, 6);
+        settings.add(midiButton);
+        settings.add(soundButton);
+        settings.add(keyboardButton);
+        settings.add(appearanceButton);
+        bar.add(settings, BorderLayout.EAST);
+        return bar;
+    }
+
+    private static JButton headerButton(Icon icon, String name) {
+        JButton b = StudioComponents.iconButton(icon, name);
+        b.setPreferredSize(new Dimension(40, 40));
+        return b;
+    }
+
+    private void openPanel(JButton anchor, Supplier<JComponent> content) {
+        StudioPopover.toggle(anchor, content.get(), StudioPopover.Align.RIGHT, null);
+    }
+
+    /** Opens the appearance panel; also used to reopen it after the shell was rebuilt by it. */
+    public void openAppearance() {
+        openPanel(appearanceButton, () -> SettingsPanels.appearance(controller));
+    }
+
+    public boolean isAppearanceOpen() {
+        return isOpenAt(appearanceButton);
+    }
+
+    private boolean isOpenAt(JButton anchor) {
+        StudioPopover top = StudioPopover.topOf(getRootPane());
+        return top != null && top.anchor() == anchor;
+    }
+
+    // --- Sync ---
+
+    private void syncFromController() {
+        pianoDock.setAccidentalMode(controller.getAccidentalMode());
+        pianoDock.setShowNotes(controller.isShowPianoNotes());
+        pianoDock.setShowQwerty(controller.isShowPianoQwerty());
+
+        if (header.isVisible() == controller.isZenMode()) {
+            StudioPopover.closeAll(getRootPane());
+            header.setVisible(!controller.isZenMode());
+        }
+        activeView().refresh();
+        revalidate();
+        repaint();
+    }
+
+    private void syncMidiButton() {
+        boolean connected = controller.isMidiConnected();
+        midiButton.setToolTipText(connected
+                ? "MIDI: " + String.join(", ", controller.getMidiDeviceNames())
+                : "Teclado MIDI");
+        StudioComponents.setToggleOn(midiButton, connected);
+        if (connected != midiConnected) {
+            midiConnected = connected;
+            if (isOpenAt(midiButton)) {
+                StudioPopover.closeTop(getRootPane());
+                openPanel(midiButton, () -> SettingsPanels.midi(controller));
             }
         }
-
-        ModeView activeView = views.get(mode);
-        updateHeaderSubSlot(activeView);
-        if (activeView != null) {
-            activeView.refresh();
-            activeView.onModeShown();
-        }
-        if (guideDialog != null && guideDialog.isVisible()) {
-            guideDialog.refreshCurrentMode();
-        }
     }
+
+    // --- Notes ---
+
+    /**
+     * Single path of every played note, whatever its source (mouse, computer keyboard or MIDI): it
+     * lights the key, sounds, and only then reaches the active view.
+     */
+    private void noteOn(int midi, int velocity) {
+        pianoDock.setPressedKey(midi, true);
+        controller.playNote(midi, 1.1);
+        activeView().onMidiNoteOn(midi, velocity);
+    }
+
+    private void noteOff(int midi) {
+        pianoDock.setPressedKey(midi, false);
+        activeView().onMidiNoteOff(midi);
+    }
+
+    private void releaseAllNotes() {
+        for (int midi : List.copyOf(heldKeyNotes.values())) {
+            noteOff(midi);
+        }
+        heldKeyNotes.clear();
+        pressedKeyCodes.clear();
+        pianoDock.clearPressedKeys();
+    }
+
+    // --- Global keys ---
+
+    private boolean dispatchGlobalKey(KeyEvent e) {
+        if (disposedCleanly || !isActive()) {
+            return false;
+        }
+        return handleKey(e, KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
+    }
+
+    /** Returns {@code true} when the event was used and must not reach {@code focusOwner}. */
+    boolean handleKey(KeyEvent e, Component focusOwner) {
+        int code = e.getKeyCode();
+        if (e.getID() == KeyEvent.KEY_RELEASED) {
+            pressedKeyCodes.remove(code);
+            Integer midi = heldKeyNotes.remove(code);
+            if (midi != null) {
+                noteOff(midi);
+            }
+            return false;
+        }
+        if (e.getID() != KeyEvent.KEY_PRESSED) {
+            return false;
+        }
+        if (code == KeyEvent.VK_TAB) {
+            StudioComponents.setKeyboardNavigation(true);
+            return false;
+        }
+        boolean repeat = !pressedKeyCodes.add(code);
+
+        StudioPopover popover = StudioPopover.topOf(getRootPane());
+        if (popover != null) {
+            if (code == KeyEvent.VK_ESCAPE) {
+                popover.close();
+                return true;
+            }
+            // Arrows, letters and Enter belong to the open panel.
+            return false;
+        }
+        if (focusOwner instanceof JTextComponent || isOpenCombo(focusOwner)) {
+            return false;
+        }
+        if (code == KeyEvent.VK_ESCAPE) {
+            if (controller.isZenMode()) {
+                controller.setZenMode(false);
+            } else {
+                controller.stopAllTimers();
+            }
+            return true;
+        }
+
+        boolean plain = !e.isControlDown() && !e.isAltDown() && !e.isMetaDown() && !e.isAltGraphDown();
+        // A letter that is also a piano key always plays; views get it only together with Shift.
+        Integer midi = plain && !e.isShiftDown() ? AppController.QWERTY_KEY_TO_MIDI.get(code) : null;
+        if (midi != null) {
+            if (!repeat) {
+                heldKeyNotes.put(code, midi);
+                noteOn(midi, 100);
+            }
+            return true;
+        }
+        if (belongsToFocusedControl(code, focusOwner)) {
+            return false;
+        }
+        if (activeView().onKeyAction(code, e.isShiftDown(), repeat)) {
+            return true;
+        }
+        if (plain && (code == KeyEvent.VK_UP || code == KeyEvent.VK_DOWN)) {
+            controller.transposeKey(code == KeyEvent.VK_UP ? 1 : -1);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isOpenCombo(Component c) {
+        return c instanceof JComboBox<?> combo && combo.isPopupVisible();
+    }
+
+    /**
+     * Someone moving with Tab expects Space, Enter and the arrows to act on the focused control. After
+     * a mouse click the same keys keep their global meaning (listen, next chord, transpose).
+     */
+    private static boolean belongsToFocusedControl(int code, Component owner) {
+        if (!StudioComponents.isKeyboardNavigation()) {
+            return false;
+        }
+        boolean arrow = code == KeyEvent.VK_UP || code == KeyEvent.VK_DOWN
+                || code == KeyEvent.VK_LEFT || code == KeyEvent.VK_RIGHT;
+        if (owner instanceof JSlider || owner instanceof JComboBox<?>) {
+            return arrow || code == KeyEvent.VK_SPACE;
+        }
+        if (owner instanceof StudioComponents.Dropdown<?> && code == KeyEvent.VK_DOWN) {
+            return true;
+        }
+        return owner instanceof AbstractButton && code == KeyEvent.VK_SPACE;
+    }
+
+    // --- Toast ---
 
     public void showToast(String message) {
         if (message == null || message.isBlank()) {
@@ -440,247 +587,36 @@ public final class MainFrame extends JFrame {
     private void positionToast() {
         Dimension pref = toastLabel.getPreferredSize();
         int x = (getLayeredPane().getWidth() - pref.width) / 2;
-        int y = StudioTheme.TOPBAR_HEIGHT + 14;
-        toastLabel.setBounds(Math.max(12, x), y, pref.width, pref.height);
+        toastLabel.setBounds(Math.max(12, x), StudioTheme.TOPBAR_HEIGHT + 14, pref.width, pref.height);
     }
 
-    private JPanel buildIconRail() {
-        JPanel rail = new JPanel();
-        rail.setLayout(new BoxLayout(rail, BoxLayout.Y_AXIS));
-        rail.setBackground(StudioTheme.SIDEBAR);
-        rail.setPreferredSize(new Dimension(StudioTheme.RAIL_WIDTH, 0));
-        rail.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, StudioTheme.BORDER));
-
-        rail.add(Box.createVerticalStrut(10));
-        JLabel logo = new JLabel(StudioIcons.logoBars(28));
-        logo.setAlignmentX(Component.CENTER_ALIGNMENT);
-        logo.setToolTipText("Voicing Lab");
-        rail.add(logo);
-        rail.add(Box.createVerticalStrut(14));
-
-        ModeId[] modes = ModeId.values();
-        for (int i = 0; i < modes.length; i++) {
-            ModeId mode = modes[i];
-            if (i == 5) {
-                rail.add(Box.createVerticalStrut(6));
-                JPanel hairline = new JPanel();
-                hairline.setBackground(StudioTheme.BORDER);
-                hairline.setPreferredSize(new Dimension(28, 1));
-                hairline.setMaximumSize(new Dimension(28, 1));
-                hairline.setAlignmentX(Component.CENTER_ALIGNMENT);
-                rail.add(hairline);
-                rail.add(Box.createVerticalStrut(6));
-            }
-            StudioComponents.RoundedButton btn = new StudioComponents.RoundedButton(StudioIcons.forMode(mode, 18, StudioTheme.MUTED));
-            btn.setToolTipText(mode.label());
-            btn.setArc(20);
-            btn.setFilled(false);
-            btn.setOutlineColor(null);
-            btn.setBackground(StudioTheme.SIDEBAR);
-            btn.setBorder(BorderFactory.createEmptyBorder());
-            btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            btn.setPreferredSize(new Dimension(42, 38));
-            btn.setMaximumSize(new Dimension(42, 38));
-            btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-            btn.addMouseListener(new java.awt.event.MouseAdapter() {
-                @Override
-                public void mouseEntered(java.awt.event.MouseEvent e) {
-                    if (!Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))) {
-                        btn.setFilled(true);
-                        btn.setBackground(StudioTheme.ACCENT);
-                    }
-                }
-
-                @Override
-                public void mouseExited(java.awt.event.MouseEvent e) {
-                    if (!Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))) {
-                        btn.setFilled(false);
-                        btn.setBackground(StudioTheme.SIDEBAR);
-                    }
-                }
-            });
-            btn.addActionListener(e -> controller.switchMode(mode));
-            railButtons.put(mode, btn);
-            rail.add(btn);
-            rail.add(Box.createVerticalStrut(4));
+    private static final class ToastLabel extends JLabel {
+        private ToastLabel() {
+            super("", SwingConstants.CENTER);
+            putClientProperty("html.disable", Boolean.TRUE);
+            setFont(StudioTheme.FONT_UI_BOLD);
+            setForeground(StudioTheme.BG);
+            setOpaque(false);
+            setVisible(false);
+            setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
         }
 
-        rail.add(Box.createVerticalGlue());
-
-        StudioComponents.RoundedButton guideBtn = new StudioComponents.RoundedButton(StudioIcons.guideBook(StudioTheme.MUTED));
-        guideBtn.setToolTipText("Guia de estudo");
-        guideBtn.setArc(20);
-        guideBtn.setFilled(false);
-        guideBtn.setOutlineColor(null);
-        guideBtn.setBackground(StudioTheme.SIDEBAR);
-        guideBtn.setBorder(BorderFactory.createEmptyBorder());
-        guideBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        guideBtn.setPreferredSize(new Dimension(42, 38));
-        guideBtn.setMaximumSize(new Dimension(42, 38));
-        guideBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        guideBtn.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseEntered(java.awt.event.MouseEvent e) {
-                guideBtn.setFilled(true);
-                guideBtn.setBackground(StudioTheme.ACCENT);
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                StudioTheme.applyHints(g2);
+                int arc = Math.min(getHeight(), StudioTheme.CONTROL_ARC);
+                g2.setColor(StudioTheme.FG);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+            } finally {
+                g2.dispose();
             }
-
-            @Override
-            public void mouseExited(java.awt.event.MouseEvent e) {
-                guideBtn.setFilled(false);
-                guideBtn.setBackground(StudioTheme.SIDEBAR);
-            }
-        });
-        guideBtn.addActionListener(e -> openGuide(1));
-        rail.add(guideBtn);
-        rail.add(Box.createVerticalStrut(12));
-
-        return rail;
-    }
-
-    private void updateHeaderSubSlot(ModeView view) {
-        headerSubSlot.removeAll();
-        JComponent sub = view == null ? null : view.getHeaderSubComponent();
-        if (sub != null) {
-            slashSeparator.setVisible(true);
-            headerSubSlot.add(sub);
-        } else {
-            slashSeparator.setVisible(false);
-        }
-        headerSubSlot.revalidate();
-        headerSubSlot.repaint();
-    }
-
-    private void syncFromController() {
-        keyCircleBtn.setText(NoteName.format(controller.getKeyPc(), controller.getAccidentalMode()));
-        audioBtn.setText(controller.getTimbre().getLabel());
-        pianoDock.setAccidentalMode(controller.getAccidentalMode());
-        pianoDock.setShowNotes(controller.isShowPianoNotes());
-        pianoDock.setShowQwerty(controller.isShowPianoQwerty());
-
-        boolean zen = controller.isZenMode();
-        iconRail.setVisible(!zen);
-        StudioComponents.setToggleOn(zenBtn, zen);
-        zenBtn.setIcon(StudioIcons.zen(zen ? StudioTheme.FG : StudioTheme.MUTED));
-
-        ModeView active = views.get(controller.getCurrentMode());
-        if (active != null) {
-            active.refresh();
-        }
-        revalidate();
-        repaint();
-    }
-
-    private void syncMidiButton() {
-        boolean connected = controller.isMidiConnected();
-        midiLed.setConnected(connected);
-        if (connected) {
-            List<String> names = controller.getMidiDeviceNames();
-            midiBtn.setToolTipText("MIDI conectado: " + String.join(", ", names));
-        } else {
-            midiBtn.setToolTipText("Conectar teclado MIDI");
-        }
-        midiBtn.repaint();
-    }
-
-    private void toggleMidi() {
-        if (controller.isMidiConnected()) {
-            controller.disconnectMidi();
-            controller.showToast("MIDI desconectado.");
-        } else {
-            List<String> connected = controller.connectMidi();
-            if (connected.isEmpty()) {
-                controller.showToast("Nenhum dispositivo MIDI encontrado.");
-            } else {
-                controller.showToast("MIDI conectado: " + connected.get(0));
-            }
+            super.paintComponent(g);
         }
     }
 
-    private void openGuide(int tabIndex) {
-        if (guideDialog == null) {
-            guideDialog = new StudioComponents.GuideDialog(this, controller);
-        }
-        guideDialog.showForTab(tabIndex);
-    }
-
-    private boolean dispatchGlobalKey(KeyEvent e) {
-        if (disposedCleanly || !isActive()) {
-            return false;
-        }
-        Component focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-        if (focusOwner instanceof JTextComponent) {
-            return false;
-        }
-
-        int code = e.getKeyCode();
-        if (e.getID() == KeyEvent.KEY_RELEASED) {
-            pressedKeyCodes.remove(code);
-            Integer midi = AppController.QWERTY_KEY_TO_MIDI.get(code);
-            if (midi != null) {
-                pianoDock.setPressedKey(midi, false);
-                ModeView active = views.get(controller.getCurrentMode());
-                if (active != null) {
-                    active.onMidiNoteOff(midi);
-                }
-            }
-            return false;
-        }
-
-        if (e.getID() != KeyEvent.KEY_PRESSED) {
-            return false;
-        }
-
-        boolean repeat = !pressedKeyCodes.add(code);
-
-        if (code == KeyEvent.VK_ESCAPE) {
-            if (cofPopup.isVisible()) {
-                cofPopup.setVisible(false);
-                return true;
-            }
-            if (audioPopup.isVisible()) {
-                audioPopup.setVisible(false);
-                return true;
-            }
-            if (themePopup.isVisible()) {
-                themePopup.setVisible(false);
-                return true;
-            }
-            if (controller.isZenMode()) {
-                controller.setZenMode(false);
-                return true;
-            }
-            controller.stopAllTimers();
-            return true;
-        }
-
-        ModeView active = views.get(controller.getCurrentMode());
-        if (active != null && active.onKeyAction(code, e.isShiftDown(), repeat)) {
-            return true;
-        }
-
-        if (code == KeyEvent.VK_UP && !e.isControlDown() && !e.isAltDown()) {
-            controller.transposeKey(1);
-            return true;
-        }
-        if (code == KeyEvent.VK_DOWN && !e.isControlDown() && !e.isAltDown()) {
-            controller.transposeKey(-1);
-            return true;
-        }
-
-        if (!e.isControlDown() && !e.isAltDown() && !e.isMetaDown() && !repeat) {
-            Integer midi = AppController.QWERTY_KEY_TO_MIDI.get(code);
-            if (midi != null) {
-                pianoDock.setPressedKey(midi, true);
-                controller.playNote(midi, 1.0);
-                if (active != null) {
-                    active.onMidiNoteOn(midi, 100);
-                }
-                return true;
-            }
-        }
-        return false;
-    }
+    // --- Lifecycle ---
 
     /**
      * Releases UI listeners and disposes this frame for live theme reconstruction
@@ -691,19 +627,14 @@ public final class MainFrame extends JFrame {
             return;
         }
         disposedCleanly = true;
-        ModeView active = views.get(controller.getCurrentMode());
-        if (active != null) {
-            active.onModeHidden();
-        }
+        activeView().onModeHidden();
+        StudioPopover.closeAll(getRootPane());
         controller.removeStateListener(stateListener);
         controller.removeMidiStatusListener(midiStatusListener);
         controller.clearShellBindings();
         toastTimer.stop();
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyDispatcher);
-        if (guideDialog != null) {
-            guideDialog.dispose();
-            guideDialog = null;
-        }
+        Toolkit.getDefaultToolkit().removeAWTEventListener(mouseWatcher);
         dispose();
     }
 
@@ -720,125 +651,170 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    private static JButton stepperButton(Icon icon, String tooltip) {
-        StudioComponents.RoundedButton b = new StudioComponents.RoundedButton(icon);
-        b.setToolTipText(tooltip);
-        b.setArc(6);
-        b.setFilled(false);
-        b.setOutlineColor(null);
-        b.setBackground(StudioTheme.CARD);
-        b.setBorder(BorderFactory.createEmptyBorder());
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.setPreferredSize(new Dimension(26, 28));
-        b.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseEntered(java.awt.event.MouseEvent e) {
-                b.setFilled(true);
-                b.setBackground(StudioTheme.ACCENT);
-            }
+    // --- Pieces ---
 
-            @Override
-            public void mouseExited(java.awt.event.MouseEvent e) {
-                b.setFilled(false);
+    private static JPanel row(int align, int gap) {
+        JPanel p = new JPanel(new FlowLayout(align, gap, 0));
+        ((FlowLayout) p.getLayout()).setAlignOnBaseline(false);
+        p.setBackground(StudioTheme.BG);
+        return p;
+    }
+
+    /** Six equal-height buttons that tighten, and finally drop their icons, instead of being cut. */
+    private static final class AreaRow extends JPanel {
+        private static final int HEIGHT = 40;
+        private static final int[][] TIERS = {{13, 8, 2}, {8, 6, 0}};
+
+        private AreaRow() {
+            super(null);
+            setBackground(StudioTheme.BG);
+        }
+
+        @Override
+        public void doLayout() {
+            for (int[] tier : TIERS) {
+                if (apply(tier[0], tier[1], tier[2], true)) {
+                    return;
+                }
             }
-        });
-        return b;
+            apply(8, 0, 0, false);
+        }
+
+        private boolean apply(int pad, int iconGap, int gap, boolean icons) {
+            int x = 0;
+            for (Component c : getComponents()) {
+                StudioComponents.RoundedButton b = (StudioComponents.RoundedButton) c;
+                b.setIconTextGap(iconGap);
+                b.setBorder(BorderFactory.createEmptyBorder(0, pad, 0, pad));
+                int text = b.getFontMetrics(b.getFont()).stringWidth(b.getText());
+                int icon = icons ? 18 + iconGap : 0;
+                b.setIconVisible(icons);
+                int w = text + icon + 2 * pad + 2;
+                b.setBounds(x, (getHeight() - HEIGHT) / 2, w, HEIGHT);
+                x += w + gap;
+            }
+            return x - gap <= getWidth();
+        }
+    }
+
+    /** Keeps a view exactly as wide as the viewport, so nothing is cut at the right edge. */
+    private static final class ViewHolder extends JPanel implements Scrollable {
+        private ViewHolder(JComponent view) {
+            super(new BorderLayout());
+            setBackground(StudioTheme.BG);
+            add(view, BorderLayout.CENTER);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+            return 18;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return Math.max(18, visible.height - 36);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() != null && getParent().getHeight() > getPreferredSize().height;
+        }
     }
 
     private static JScrollPane wrapView(JComponent view) {
-        JScrollPane sp = new JScrollPane(view);
+        JScrollPane sp = new JScrollPane(new ViewHolder(view));
         sp.setBorder(BorderFactory.createEmptyBorder());
-        sp.getViewport().setBackground(StudioTheme.CONTENT);
-        sp.setBackground(StudioTheme.CONTENT);
-        sp.getVerticalScrollBar().setUnitIncrement(16);
+        sp.getViewport().setBackground(StudioTheme.BG);
         sp.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         return sp;
     }
 
-    private static final class MidiLedDot implements Icon {
-        private boolean connected;
+    /** Left group and right group on one line; the right one drops to a second line when it must. */
+    private static final class PageBar extends JPanel implements LayoutManager {
+        private static final int GAP = 12;
+        private final JComponent left;
+        private final JComponent right;
 
-        private void setConnected(boolean connected) {
-            this.connected = connected;
+        private PageBar(JComponent left, JComponent right) {
+            this.left = left;
+            this.right = right;
+            setLayout(this);
+            setBackground(StudioTheme.BG);
+            // The rows already carry their own horizontal gap.
+            setBorder(BorderFactory.createEmptyBorder(9, SIDE_PAD - 6, 4, SIDE_PAD - 8));
+            add(left);
+            add(right);
+        }
+
+        private boolean wraps(int width) {
+            Insets in = getInsets();
+            return right.getComponentCount() > 0 && width > 0
+                    && left.getPreferredSize().width + GAP + right.getPreferredSize().width > width - in.left - in.right;
         }
 
         @Override
-        public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                StudioTheme.applyHints(g2);
-                g2.setColor(connected ? StudioTheme.SUCCESS : StudioTheme.MUTED);
-                g2.fillOval(x, y + 1, 8, 8);
-            } finally {
-                g2.dispose();
+        public Dimension preferredLayoutSize(Container c) {
+            Insets in = getInsets();
+            Container parent = getParent();
+            int l = left.getPreferredSize().height;
+            int r = right.getPreferredSize().height;
+            int h = wraps(parent == null ? 0 : parent.getWidth()) ? l + 6 + r : Math.max(l, r);
+            return new Dimension(0, h + in.top + in.bottom);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container c) {
+            return preferredLayoutSize(c);
+        }
+
+        @Override
+        public void layoutContainer(Container c) {
+            Insets in = getInsets();
+            int w = getWidth() - in.left - in.right;
+            Dimension l = left.getPreferredSize();
+            Dimension r = right.getPreferredSize();
+            if (wraps(getWidth())) {
+                left.setBounds(in.left, in.top, Math.min(w, l.width), l.height);
+                right.setBounds(in.left, in.top + l.height + 6, Math.min(w, r.width), r.height);
+            } else {
+                int line = Math.max(l.height, r.height);
+                left.setBounds(in.left, in.top + (line - l.height) / 2, l.width, l.height);
+                right.setBounds(in.left + w - r.width, in.top + (line - r.height) / 2, r.width, r.height);
             }
         }
 
         @Override
-        public int getIconWidth() {
-            return 8;
+        public void addLayoutComponent(String name, Component comp) {
+            // Both children are fixed.
         }
 
         @Override
-        public int getIconHeight() {
-            return 10;
+        public void removeLayoutComponent(Component comp) {
+            // Both children are fixed.
         }
     }
 
-    /**
-     * Clean placeholder panel displayed until Stage 4 registers each full ModeView.
-     */
-    @SuppressWarnings("serial")
+    /** Neutral screen shown while a mode has no registered view. */
     private static final class PlaceholderView extends JPanel implements ModeView {
-        private final ModeId mode;
-        private final AppController controller;
-        private final JLabel previewChordLabel;
-
-        private PlaceholderView(ModeId mode, AppController controller) {
-            this.mode = mode;
-            this.controller = controller;
-            setBackground(StudioTheme.CONTENT);
-            setLayout(new BorderLayout());
-            setBorder(BorderFactory.createEmptyBorder(32, 36, 32, 36));
-
-            JPanel card = StudioComponents.sectionCard(mode.label().toUpperCase(java.util.Locale.ROOT), StudioTheme.PRIMARY);
-            JPanel inner = new JPanel();
-            inner.setBackground(StudioTheme.CARD);
-            inner.setLayout(new BoxLayout(inner, BoxLayout.Y_AXIS));
-
-            previewChordLabel = new JLabel();
-            previewChordLabel.setFont(StudioTheme.FONT_CHORD_LG);
-            previewChordLabel.setForeground(StudioTheme.FG);
-            previewChordLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-            inner.add(previewChordLabel);
-            inner.add(Box.createVerticalStrut(10));
-
-            JLabel goal = new JLabel("<html><body style='width:580px'>" + StudioComponents.escapeHtml(mode.guideGoal()) + "</body></html>");
-            goal.setFont(StudioTheme.FONT_UI);
-            goal.setForeground(StudioTheme.MUTED);
-            goal.setAlignmentX(Component.LEFT_ALIGNMENT);
-            inner.add(goal);
-            inner.add(Box.createVerticalStrut(16));
-
-            JButton playDemo = StudioComponents.primaryButton("Ouvir acorde de referência", StudioIcons.play(StudioTheme.PRIMARY_FG));
-            playDemo.setAlignmentX(Component.LEFT_ALIGNMENT);
-            playDemo.addActionListener(e -> {
-                VoicedChord chord = VoicingEngine.applyVoicing(
-                        controller.getKeyPc(),
-                        ChordQuality.MAJ9,
-                        VoicingStyle.ABERTO,
-                        controller.getAccidentalMode(),
-                        controller.getNotationStyle(),
-                        "I",
-                        null
-                );
-                controller.playChord(chord);
-            });
-            inner.add(playDemo);
-
-            card.add(inner, BorderLayout.CENTER);
-            add(card, BorderLayout.NORTH);
-            refresh();
+        private PlaceholderView(ModeId mode) {
+            super(new BorderLayout(0, 10));
+            setBackground(StudioTheme.BG);
+            setBorder(BorderFactory.createEmptyBorder(24, SIDE_PAD, 24, SIDE_PAD));
+            add(StudioComponents.plainLabel(mode.label(), StudioTheme.FONT_DISPLAY, StudioTheme.FG), BorderLayout.NORTH);
+            JPanel text = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            text.setBackground(StudioTheme.BG);
+            text.add(StudioComponents.wrappedText(mode.guideGoal(), StudioTheme.FONT_UI, StudioTheme.MUTED, 480));
+            add(text, BorderLayout.CENTER);
         }
 
         @Override
@@ -848,24 +824,17 @@ public final class MainFrame extends JFrame {
 
         @Override
         public void refresh() {
-            VoicedChord chord = VoicingEngine.applyVoicing(
-                    controller.getKeyPc(),
-                    ChordQuality.MAJ9,
-                    VoicingStyle.ABERTO,
-                    controller.getAccidentalMode(),
-                    controller.getNotationStyle(),
-                    "I",
-                    null
-            );
-            previewChordLabel.setText(StudioComponents.formatChordHtml(chord.symbol(), 28));
+            // Static content.
         }
 
         @Override
         public void onModeHidden() {
+            // Nothing to stop.
         }
 
         @Override
         public void onModeShown() {
+            // Static content.
         }
     }
 }
