@@ -1,626 +1,313 @@
 package com.ericlopes.voicinglab.ui.views;
 
-import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog;
-import com.ericlopes.voicinglab.theory.NotationStyle;
-import com.ericlopes.voicinglab.theory.NoteName;
+import com.ericlopes.voicinglab.theory.CurriculumCatalog.ProgChord;
+import com.ericlopes.voicinglab.theory.CurriculumCatalog.Progression;
 import com.ericlopes.voicinglab.theory.VoicedChord;
-import com.ericlopes.voicinglab.theory.VoicingEngine;
-import com.ericlopes.voicinglab.theory.VoicingStyle;
 import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.ModeView;
 import com.ericlopes.voicinglab.ui.PianoDockPanel;
+import com.ericlopes.voicinglab.ui.PianoDockPanel.Mark;
 import com.ericlopes.voicinglab.ui.StudioComponents;
-import com.ericlopes.voicinglab.ui.StudioIcons;
 import com.ericlopes.voicinglab.ui.StudioTheme;
+import com.ericlopes.voicinglab.ui.views.ChordViews.BarStrip;
+import com.ericlopes.voicinglab.ui.views.ChordViews.ChordTitle;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import javax.swing.Timer;
-import javax.swing.border.Border;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.GridLayout;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.awt.event.KeyEvent;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
 /**
- * Mode 10: Guided 5-minute voicing workout with warm-up and progressive BPM acceleration.
+ * Jam: a progression in loop for five minutes. The first two are a warm-up at a steady tempo; then
+ * the tempo goes up by itself every two rounds.
  */
 @SuppressWarnings("serial")
 public final class JamPanel extends JPanel implements ModeView {
 
-    private static final int TOTAL_SECONDS = 300;
-    private static final int PHASE2_START_REMAINING = 180;
-    private static final int MAX_WORKOUT_BPM = 160;
-
-    private final Color bgCardActive;
-    private final Border cardPad = BorderFactory.createEmptyBorder(18, 18, 18, 18);
-    private final Border borderDotOn;
-    private final Border borderDotOff;
-
-    private record WorkoutCardRef(
-            StudioComponents.RoundedPanel card,
-            JLabel romanLbl,
-            JLabel symLbl,
-            JLabel formulaLbl,
-            JLabel trickLbl,
-            JPanel[] beatDots
-    ) {
-    }
+    static final int TOTAL_SECONDS = 300;
+    static final int PHASE_2_FROM = 180;
+    static final int MAX_BPM = 160;
+    private static final int BPM_STEP = 5;
+    private static final int LOOPS_PER_STEP = 2;
 
     private final AppController controller;
-    private final PianoDockPanel pianoDock;
+    private final PianoDockPanel dock;
 
-    private final JPanel headerSub;
-    private final JComboBox<ProgressionItem> progCombo;
+    private final StudioComponents.Dropdown<Progression> progressions;
+    private final BarStrip strip;
+    private final StudioComponents.RoundedProgressBar progress;
+    private final ChordTitle title;
+    private final JLabel nextSymbol;
+    private final JLabel phaseLabel;
+    private final JLabel clockLabel;
+    private final JLabel summary;
+    private final JButton phase2Button;
+    private final JButton startButton;
 
-    private final JLabel timerLabel;
-    private final JLabel phaseBadge;
-    private final JLabel bpmLabel;
-    private final JButton startBtn;
-    private final FlatProgressBar progressBar;
-    private final JPanel chordGrid;
-    private final JLabel loopsLabel;
-    private final JLabel completedLabel;
+    private final Timer beatTimer;
+    private final Timer clockTimer;
 
-    private int progIndex;
-    private int remainingSeconds = TOTAL_SECONDS;
-    private int currentBpm = 76;
-    private int currentBarIndex;
-    private int currentBeat;
+    private Progression progression = CurriculumCatalog.progressions().get(0);
+    private int remaining = TOTAL_SECONDS;
+    private int bpm;
+    private int bar;
+    private int beat;
     private int loops;
+    private int loopsSinceStep;
     private boolean phase2;
     private boolean running;
-    private boolean updatingUi;
-    private int phase2LoopsSinceBump;
 
-    private List<VoicedChord> currentBars = List.of();
-    private WorkoutCardRef[] cardRefs = new WorkoutCardRef[0];
-    private int cachedProgIndex = -1;
-    private int cachedKeyPc = -1;
-    private AccidentalMode cachedAcc;
-    private NotationStyle cachedNotation;
-    private Timer beatTimer;
-    private Timer clockTimer;
-
-    public JamPanel(AppController controller, PianoDockPanel pianoDock) {
+    public JamPanel(AppController controller, PianoDockPanel dock) {
+        super(new BorderLayout());
         this.controller = Objects.requireNonNull(controller, "controller");
-        this.pianoDock = Objects.requireNonNull(pianoDock, "pianoDock");
+        this.dock = Objects.requireNonNull(dock, "dock");
+        setBackground(StudioTheme.BG);
+        bpm = progression.bpm();
+        beatTimer = new Timer(beatDelayMs(), e -> nextBeat());
+        clockTimer = new Timer(1000, e -> nextSecond());
 
-        this.bgCardActive = StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.18f);
-        this.borderDotOn = BorderFactory.createLineBorder(StudioTheme.FG, 1);
-        this.borderDotOff = BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1);
+        progressions = StudioComponents.dropdown(CurriculumCatalog.progressions(), 0, Progression::name, p -> {
+            progression = p;
+            reset();
+        }).setDetail(p -> p.style() + ", " + p.bpm() + " BPM");
+        progressions.setToolTipText("Escolher a progressão");
 
-        setLayout(new BorderLayout(0, 14));
-        setBackground(StudioTheme.CONTENT);
-        setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
+        ViewLayout.Column stage = new ViewLayout.Column(StudioTheme.BG);
+        stage.setBorder(BorderFactory.createEmptyBorder(8, 20, 12, 20));
+        strip = new BarStrip(this::pickBar);
+        stage.add(strip, 0);
+        progress = new StudioComponents.RoundedProgressBar(TOTAL_SECONDS);
+        progress.setColors(StudioTheme.BORDER, StudioTheme.PRIMARY);
+        progress.setPreferredSize(new Dimension(200, 4));
+        stage.add(progress, 10);
 
-        // --- Header sub-component ---
-        headerSub = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        headerSub.setBackground(StudioTheme.SIDEBAR);
-        progCombo = new JComboBox<>(buildProgressionItems());
-        progCombo.setFont(StudioTheme.FONT_UI_SM);
-        progCombo.setBackground(StudioTheme.CARD);
-        progCombo.setForeground(StudioTheme.FG);
-        progCombo.setRenderer(new MatteRenderer());
-        progCombo.setPreferredSize(new Dimension(210, 28));
-        progCombo.addActionListener(e -> {
-            if (!updatingUi && progCombo.getSelectedIndex() >= 0) {
-                progIndex = progCombo.getSelectedIndex();
-                resetWorkout();
-            }
-        });
-        headerSub.add(progCombo);
+        title = new ChordTitle(92);
+        nextSymbol = StudioComponents.plainLabel("", StudioTheme.FONT_DISPLAY, StudioTheme.FG);
+        phaseLabel = ChordViews.caption("");
+        clockLabel = StudioComponents.plainLabel("", StudioTheme.FONT_DISPLAY, StudioTheme.FG);
+        phase2Button = StudioComponents.studioButton("Pular aquecimento", null);
+        phase2Button.setToolTipText("Vai direto para a fase em que o andamento sobe");
+        phase2Button.addActionListener(e -> startPhase2());
+        JButton again = StudioComponents.studioButton("Recomeçar", null);
+        again.addActionListener(e -> reset());
+        startButton = StudioComponents.primaryButton("Iniciar", null);
+        startButton.setBorder(BorderFactory.createEmptyBorder(12, 22, 12, 22));
+        startButton.addActionListener(e -> toggle());
 
-        // --- Hero timer card ---
-        JPanel heroCard = StudioComponents.roundedCard(new BorderLayout(16, 14), 20, 22);
+        ViewLayout.WrapRow row = new ViewLayout.WrapRow(StudioTheme.BG, 24, 16, true);
+        row.add(title);
+        row.add(StudioComponents.keyButton(controller));
+        row.add(ChordViews.stacked(ChordViews.caption("Depois, no contorno das teclas"), nextSymbol, 0));
+        ViewLayout.WrapRow transport = new ViewLayout.WrapRow(StudioTheme.BG, 12, 8, true);
+        transport.add(ChordViews.stacked(phaseLabel, clockLabel, 0));
+        transport.add(phase2Button);
+        transport.add(again);
+        transport.add(startButton);
+        row.push(transport);
+        stage.add(row, 18);
 
-        JPanel heroLeft = new JPanel();
-        heroLeft.setBackground(StudioTheme.CARD);
-        heroLeft.setLayout(new BoxLayout(heroLeft, BoxLayout.Y_AXIS));
-
-        phaseBadge = StudioComponents.pillBadge(
-                "Fase 1/2 · Aquecimento",
-                StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.16f),
-                StudioTheme.PRIMARY
-        );
-        phaseBadge.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
-        phaseBadge.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        timerLabel = new JLabel("05:00");
-        timerLabel.setFont(StudioTheme.FONT_CHORD_HERO);
-        timerLabel.setForeground(StudioTheme.FG);
-        timerLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        heroLeft.add(phaseBadge);
-        heroLeft.add(Box.createVerticalStrut(10));
-        heroLeft.add(timerLabel);
-
-        JPanel heroRight = new JPanel();
-        heroRight.setBackground(StudioTheme.CARD);
-        heroRight.setLayout(new BoxLayout(heroRight, BoxLayout.Y_AXIS));
-
-        bpmLabel = new JLabel("76 BPM");
-        bpmLabel.setFont(StudioTheme.FONT_CHORD_LG);
-        bpmLabel.setForeground(StudioTheme.FG);
-        bpmLabel.setAlignmentX(Component.RIGHT_ALIGNMENT);
-
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        btnRow.setBackground(StudioTheme.CARD);
-
-        startBtn = StudioComponents.primaryButton("Iniciar", StudioIcons.play(StudioTheme.PRIMARY_FG));
-        startBtn.addActionListener(e -> toggleRun());
-        JButton phase2Btn = StudioComponents.studioButton("Fase 2", StudioIcons.arrowUR(StudioTheme.WARNING));
-        phase2Btn.addActionListener(e -> jumpToPhase2());
-        JButton resetBtn = StudioComponents.studioButton("Reset", StudioIcons.reset(StudioTheme.MUTED));
-        resetBtn.addActionListener(e -> resetWorkout());
-
-        btnRow.add(startBtn);
-        btnRow.add(phase2Btn);
-        btnRow.add(resetBtn);
-        btnRow.setAlignmentX(Component.RIGHT_ALIGNMENT);
-
-        heroRight.add(bpmLabel);
-        heroRight.add(Box.createVerticalStrut(14));
-        heroRight.add(btnRow);
-
-        progressBar = new FlatProgressBar();
-        progressBar.setPreferredSize(new Dimension(0, 6));
-
-        heroCard.add(heroLeft, BorderLayout.WEST);
-        heroCard.add(heroRight, BorderLayout.EAST);
-        heroCard.add(progressBar, BorderLayout.SOUTH);
-
-        // --- 4-col chord grid ---
-        chordGrid = new JPanel(new GridLayout(1, 4, 12, 0));
-        chordGrid.setBackground(StudioTheme.CONTENT);
-
-        // --- Footer stats ---
-        JPanel footer = StudioComponents.roundedCard(new BorderLayout(12, 0), 12, 16);
-
-        loopsLabel = new JLabel("Voltas: 0");
-        loopsLabel.setFont(StudioTheme.FONT_MONO_BOLD);
-        loopsLabel.setForeground(StudioTheme.FG);
-
-        completedLabel = new JLabel("Sessões concluídas: " + controller.getCompletedWorkouts());
-        completedLabel.setFont(StudioTheme.FONT_MONO_BOLD);
-        completedLabel.setForeground(StudioTheme.SUCCESS);
-
-        footer.add(loopsLabel, BorderLayout.WEST);
-        footer.add(completedLabel, BorderLayout.EAST);
-
-        add(heroCard, BorderLayout.NORTH);
-        add(chordGrid, BorderLayout.CENTER);
-        add(footer, BorderLayout.SOUTH);
-
-        currentBpm = currentProgression().bpm();
-        rebuildBars();
-        renderAll();
+        summary = ChordViews.caption("");
+        stage.add(summary, 14);
+        add(stage, BorderLayout.CENTER);
+        render();
     }
+
+    // --- ModeView ---
 
     @Override
     public JComponent getHeaderSubComponent() {
-        return headerSub;
+        return progressions;
+    }
+
+    @Override
+    public boolean hasOwnKeyButton() {
+        return true;
     }
 
     @Override
     public void refresh() {
-        rebuildBars();
-        renderAll();
+        render();
     }
 
     @Override
     public void onModeShown() {
-        rebuildBars();
-        renderAll();
+        render();
     }
 
     @Override
     public void onModeHidden() {
-        pauseTimers();
+        pause();
     }
 
-    private void toggleRun() {
+    @Override
+    public boolean onKeyAction(int keyCode, boolean shift, boolean repeat) {
+        if (keyCode != KeyEvent.VK_SPACE || repeat) {
+            return false;
+        }
+        toggle();
+        return true;
+    }
+
+    // --- Session ---
+
+    private void toggle() {
         if (running) {
-            pauseTimers();
-            renderAll();
+            pause();
             return;
         }
-        if (remainingSeconds <= 0) {
-            resetWorkout();
+        if (remaining == 0) {
+            reset();
         }
         running = true;
-        startBtn.setText("Pausar");
-        startBtn.setIcon(StudioIcons.pause(StudioTheme.PRIMARY_FG));
-        onBeatTick();
-
-        beatTimer = new Timer(computeBeatDelayMs(), e -> {
-            if (!running || !isShowing()) {
-                pauseTimers();
-                return;
-            }
-            advanceBeatAndTick();
-        });
-        beatTimer.setRepeats(true);
+        beat = 0;
+        soundBeat();
+        beatTimer.setDelay(beatDelayMs());
+        beatTimer.setInitialDelay(beatDelayMs());
         beatTimer.start();
-
-        clockTimer = new Timer(1000, e -> {
-            if (!running || !isShowing()) {
-                pauseTimers();
-                return;
-            }
-            tickClock();
-        });
-        clockTimer.setRepeats(true);
         clockTimer.start();
+        render();
     }
 
-    private void pauseTimers() {
-        running = false;
-        if (beatTimer != null) {
-            beatTimer.stop();
-            beatTimer = null;
+    private void pause() {
+        beatTimer.stop();
+        clockTimer.stop();
+        if (running) {
+            running = false;
+            beat = 0;
+            render();
         }
-        if (clockTimer != null) {
-            clockTimer.stop();
-            clockTimer = null;
-        }
-        startBtn.setText("Iniciar");
-        startBtn.setIcon(StudioIcons.play(StudioTheme.PRIMARY_FG));
     }
 
-    private void jumpToPhase2() {
-        phase2 = true;
-        phase2LoopsSinceBump = 0;
-        if (remainingSeconds > PHASE2_START_REMAINING) {
-            remainingSeconds = PHASE2_START_REMAINING;
-        }
-        controller.showToast("Fase 2 iniciada: +5 BPM a cada 2 voltas.");
-        renderAll();
-    }
-
-    private void resetWorkout() {
-        pauseTimers();
-        remainingSeconds = TOTAL_SECONDS;
-        currentBpm = currentProgression().bpm();
-        currentBarIndex = 0;
-        currentBeat = 0;
+    private void reset() {
+        pause();
+        remaining = TOTAL_SECONDS;
+        bpm = progression.bpm();
+        bar = 0;
+        beat = 0;
         loops = 0;
+        loopsSinceStep = 0;
         phase2 = false;
-        phase2LoopsSinceBump = 0;
-        rebuildBars();
-        renderAll();
+        render();
     }
 
-    private void tickClock() {
-        remainingSeconds = Math.max(0, remainingSeconds - 1);
-        if (!phase2 && remainingSeconds <= PHASE2_START_REMAINING) {
-            phase2 = true;
-            phase2LoopsSinceBump = 0;
-            controller.showToast("Fase 2: +5 BPM a cada 2 voltas!");
+    private void startPhase2() {
+        phase2 = true;
+        loopsSinceStep = 0;
+        remaining = Math.min(remaining, PHASE_2_FROM);
+        render();
+    }
+
+    /** One second of the session. */
+    void nextSecond() {
+        remaining = Math.max(0, remaining - 1);
+        if (!phase2 && remaining <= PHASE_2_FROM) {
+            startPhase2();
         }
-        if (remainingSeconds == 0) {
-            pauseTimers();
+        if (remaining == 0) {
+            pause();
             controller.playSuccessChime();
-            int nextCount = controller.getCompletedWorkouts() + 1;
-            controller.setCompletedWorkouts(nextCount);
-            controller.showToast("Treino concluído! Total: " + nextCount);
+            controller.setCompletedWorkouts(controller.getCompletedWorkouts() + 1);
+            controller.showToast("Jam completa. Descanse as mãos.");
         }
-        renderHeaderAndProgress();
+        render();
     }
 
-    private void advanceBeatAndTick() {
-        CurriculumCatalog.Progression prog = currentProgression();
-        int beatsInBar = prog.chords().get(Math.max(0, Math.min(prog.chords().size() - 1, currentBarIndex))).beats();
-        currentBeat++;
-        if (currentBeat >= beatsInBar) {
-            currentBeat = 0;
-            currentBarIndex++;
-            if (currentBarIndex >= currentBars.size()) {
-                currentBarIndex = 0;
-                loops++;
-                if (phase2) {
-                    phase2LoopsSinceBump++;
-                    if (phase2LoopsSinceBump >= 2) {
-                        phase2LoopsSinceBump = 0;
-                        int bumped = Math.min(MAX_WORKOUT_BPM, currentBpm + 5);
-                        if (bumped != currentBpm) {
-                            currentBpm = bumped;
-                            if (beatTimer != null) {
-                                beatTimer.setDelay(computeBeatDelayMs());
-                            }
-                            controller.showToast("Andamento aumentado: " + currentBpm + " BPM");
-                        }
-                    }
-                }
+    void nextBeat() {
+        beat++;
+        if (beat >= progression.chords().get(bar).beats()) {
+            beat = 0;
+            bar = (bar + 1) % progression.chords().size();
+            if (bar == 0) {
+                nextLoop();
             }
         }
-        onBeatTick();
+        soundBeat();
+        render();
     }
 
-    private void onBeatTick() {
-        boolean downbeat = (currentBeat == 0);
-        controller.playClick(downbeat);
-        VoicedChord active = currentBars.get(Math.max(0, Math.min(currentBars.size() - 1, currentBarIndex)));
-        if (downbeat) {
-            double durSec = Math.max(0.5, (computeBeatDelayMs() * 3.2) / 1000.0);
-            controller.playChordMidis(active.midiNotes(), durSec, controller.isArpeggio());
-        }
-        renderAll();
-    }
-
-    private int computeBeatDelayMs() {
-        return Math.max(250, Math.round(60_000.0f / Math.max(40, Math.min(MAX_WORKOUT_BPM, currentBpm))));
-    }
-
-    private void rebuildBars() {
-        CurriculumCatalog.Progression prog = currentProgression();
-        int keyPc = controller.getKeyPc();
-        var acc = controller.getAccidentalMode();
-        var not = controller.getNotationStyle();
-        List<VoicedChord> list = new ArrayList<>(prog.chords().size());
-        for (CurriculumCatalog.ProgChord pc : prog.chords()) {
-            list.add(VoicingEngine.applyVoicing(
-                    NoteName.wrapPc(keyPc + pc.degreeOffset()),
-                    pc.quality(),
-                    VoicingStyle.ABERTO,
-                    acc,
-                    not,
-                    pc.roman(),
-                    null
-            ));
-        }
-        currentBars = List.copyOf(list);
-        if (currentBarIndex >= currentBars.size()) {
-            currentBarIndex = 0;
+    private void nextLoop() {
+        loops++;
+        if (phase2 && ++loopsSinceStep >= LOOPS_PER_STEP) {
+            loopsSinceStep = 0;
+            bpm = Math.min(MAX_BPM, bpm + BPM_STEP);
+            beatTimer.setDelay(beatDelayMs());
         }
     }
 
-    private void renderAll() {
-        renderHeaderAndProgress();
-        renderChordGrid();
-        updatePianoDock();
-    }
-
-    private void renderHeaderAndProgress() {
-        int mins = remainingSeconds / 60;
-        int secs = remainingSeconds % 60;
-        timerLabel.setText(String.format(Locale.ROOT, "%02d:%02d", mins, secs));
-        bpmLabel.setText(currentBpm + " BPM");
-
-        Color phaseColor = phase2 ? StudioTheme.WARNING : StudioTheme.PRIMARY;
-        phaseBadge.setText(phase2 ? "Fase 2/2 · +5 BPM / 2 voltas" : "Fase 1/2 · Aquecimento");
-        phaseBadge.setForeground(phaseColor);
-        phaseBadge.setBackground(StudioTheme.surfaceTint(StudioTheme.CARD, phaseColor, 0.16f));
-
-        float progress = 1.0f - (remainingSeconds / (float) TOTAL_SECONDS);
-        progressBar.setState(progress, phaseColor);
-
-        loopsLabel.setText("Voltas: " + loops);
-        completedLabel.setText("Sessões concluídas: " + controller.getCompletedWorkouts());
-    }
-
-    private void renderChordGrid() {
-        CurriculumCatalog.Progression prog = currentProgression();
-        int keyPc = controller.getKeyPc();
-        AccidentalMode acc = controller.getAccidentalMode();
-        NotationStyle notation = controller.getNotationStyle();
-
-        if (cachedProgIndex != progIndex
-                || cachedKeyPc != keyPc
-                || cachedAcc != acc
-                || cachedNotation != notation
-                || cardRefs.length != currentBars.size()) {
-            rebuildChordGrid(prog, keyPc, acc, notation);
-        }
-
-        for (int i = 0; i < cardRefs.length; i++) {
-            WorkoutCardRef ref = cardRefs[i];
-            boolean active = (i == currentBarIndex);
-            Color cardBg = active ? bgCardActive : StudioTheme.CARD;
-            Color cardBorder = active ? StudioTheme.PRIMARY : StudioTheme.BORDER;
-            float thickness = active ? 2.0f : 1.0f;
-            Color romanColor = active ? StudioTheme.PRIMARY : StudioTheme.MUTED;
-
-            if (!cardBg.equals(ref.card().getBackground())) {
-                ref.card().setBackground(cardBg);
-            }
-            if (!cardBorder.equals(ref.card().getBorderColor())) {
-                ref.card().setBorderColor(cardBorder);
-            }
-            ref.card().setBorderThickness(thickness);
-            if (!romanColor.equals(ref.romanLbl().getForeground())) {
-                ref.romanLbl().setForeground(romanColor);
-            }
-
-            JPanel[] dots = ref.beatDots();
-            for (int b = 0; b < dots.length; b++) {
-                boolean on = active && b == currentBeat;
-                Color dotBg = on ? (b == 0 ? StudioTheme.WARNING : StudioTheme.PRIMARY) : StudioTheme.BG;
-                Border dotBorder = on ? borderDotOn : borderDotOff;
-                JPanel dot = dots[b];
-                if (!dotBg.equals(dot.getBackground())) {
-                    dot.setBackground(dotBg);
-                }
-                if (dot.getBorder() != dotBorder) {
-                    dot.setBorder(dotBorder);
-                }
-            }
+    private void soundBeat() {
+        controller.playClick(beat == 0);
+        if (beat == 0) {
+            controller.playChordMidis(chordAt(bar).midiNotes(), Math.max(0.5, beatDelayMs() * 3.2 / 1000.0),
+                    controller.isArpeggio());
         }
     }
 
-    private void rebuildChordGrid(CurriculumCatalog.Progression prog, int keyPc, AccidentalMode acc, NotationStyle notation) {
-        chordGrid.removeAll();
-        int cols = Math.max(1, Math.min(4, currentBars.size()));
-        chordGrid.setLayout(new GridLayout(1, cols, 12, 0));
-        WorkoutCardRef[] refs = new WorkoutCardRef[currentBars.size()];
-
-        for (int i = 0; i < currentBars.size(); i++) {
-            VoicedChord chord = currentBars.get(i);
-            int beats = prog.chords().get(i).beats();
-
-            StudioComponents.RoundedPanel card = new StudioComponents.RoundedPanel(null, 22);
-            card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-            card.setBackground(StudioTheme.CARD);
-            card.setBorderColor(StudioTheme.BORDER);
-            card.setBorder(cardPad);
-
-            JLabel romanLbl = new JLabel(chord.roman());
-            romanLbl.setFont(StudioTheme.FONT_MONO_BOLD);
-            romanLbl.setForeground(StudioTheme.MUTED);
-            romanLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            JLabel symLbl = new JLabel(StudioComponents.formatChordHtml(chord.symbol(), 28));
-            symLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            JLabel formulaLbl = new JLabel(chord.formula());
-            formulaLbl.setFont(StudioTheme.FONT_MONO);
-            formulaLbl.setForeground(StudioTheme.MUTED);
-            formulaLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            JLabel trickLbl = new JLabel("<html><body style='width:140px'>" + StudioComponents.escapeHtml(chord.handTrick()) + "</body></html>");
-            trickLbl.setFont(StudioTheme.FONT_UI_SM);
-            trickLbl.setForeground(StudioTheme.MUTED);
-            trickLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            JPanel beatDots = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-            beatDots.setOpaque(false);
-            JPanel[] dots = new JPanel[beats];
-            for (int b = 0; b < beats; b++) {
-                JPanel dot = new JPanel();
-                dot.setPreferredSize(new Dimension(10, 10));
-                dot.setBackground(StudioTheme.BG);
-                dot.setBorder(borderDotOff);
-                dots[b] = dot;
-                beatDots.add(dot);
-            }
-            beatDots.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            card.add(romanLbl);
-            card.add(Box.createVerticalStrut(6));
-            card.add(symLbl);
-            card.add(Box.createVerticalStrut(8));
-            card.add(formulaLbl);
-            card.add(Box.createVerticalStrut(6));
-            card.add(trickLbl);
-            card.add(Box.createVerticalGlue());
-            card.add(Box.createVerticalStrut(12));
-            card.add(beatDots);
-
-            refs[i] = new WorkoutCardRef(card, romanLbl, symLbl, formulaLbl, trickLbl, dots);
-            chordGrid.add(card);
+    private void pickBar(int index) {
+        bar = index;
+        beat = 0;
+        if (running) {
+            soundBeat();
+            beatTimer.restart();
+        } else {
+            controller.playChord(chordAt(bar));
         }
-
-        cardRefs = refs;
-        cachedProgIndex = progIndex;
-        cachedKeyPc = keyPc;
-        cachedAcc = acc;
-        cachedNotation = notation;
-        chordGrid.revalidate();
-        chordGrid.repaint();
+        render();
     }
 
-    private void updatePianoDock() {
-        if (currentBars.isEmpty()) {
-            return;
-        }
-        VoicedChord active = currentBars.get(Math.max(0, Math.min(currentBars.size() - 1, currentBarIndex)));
-        String readout = "Treino  ·  " + active.symbol() + "  ·  Tempo " + (currentBeat + 1);
-        Set<Integer> glow = running && currentBeat == 0
-                ? Set.of(active.bassMidi())
-                : Collections.emptySet();
-        pianoDock.setState(
-                active,
-                readout,
-                "roles",
-                PianoDockPanel.buildRoleColorMap(active),
-                Collections.emptySet(),
-                glow,
-                controller.isShowPianoQwerty()
-        );
+    private int beatDelayMs() {
+        return Math.round(60_000f / bpm);
     }
 
-    private CurriculumCatalog.Progression currentProgression() {
-        List<CurriculumCatalog.Progression> list = CurriculumCatalog.progressions();
-        return list.get(Math.max(0, Math.min(list.size() - 1, progIndex)));
+    boolean isTimerRunning() {
+        return beatTimer.isRunning() || clockTimer.isRunning();
     }
 
-    private static ProgressionItem[] buildProgressionItems() {
-        List<CurriculumCatalog.Progression> list = CurriculumCatalog.progressions();
-        ProgressionItem[] items = new ProgressionItem[list.size()];
-        for (int i = 0; i < list.size(); i++) {
-            CurriculumCatalog.Progression p = list.get(i);
-            items[i] = new ProgressionItem(p.name() + " · " + p.bpm() + " BPM");
-        }
-        return items;
+    int bpm() {
+        return bpm;
     }
 
-    private record ProgressionItem(String label) {
-        @Override
-        public String toString() {
-            return label;
-        }
+    // --- Drawing ---
+
+    private VoicedChord chordAt(int index) {
+        ProgChord c = progression.chords().get(index);
+        return new ChordSlot(c.degreeOffset(), c.quality()).voice(controller);
     }
 
-    @SuppressWarnings("serial")
-    private static final class FlatProgressBar extends JComponent {
-        private float progress;
-        private Color fillColor = StudioTheme.PRIMARY;
+    private void render() {
+        List<ProgChord> chords = progression.chords();
+        VoicedChord now = chordAt(bar);
+        VoicedChord next = chordAt((bar + 1) % chords.size());
+        strip.setBars(chords.stream().map(c -> new ChordSlot(c.degreeOffset(), c.quality()).symbol(controller)).toList(),
+                chords.stream().map(ProgChord::beats).toList());
+        strip.setActive(bar, beat + 1);
+        progress.setValue(TOTAL_SECONDS - remaining);
+        title.setText(now.symbol());
+        nextSymbol.setText(next.symbol());
+        phaseLabel.setText(phase2 ? "Subindo, " + bpm + " BPM" : "Aquecimento, " + bpm + " BPM");
+        clockLabel.setText(String.format(Locale.ROOT, "%d:%02d", remaining / 60, remaining % 60));
+        phase2Button.setVisible(!phase2);
+        startButton.setText(running ? "Pausar" : "Iniciar");
+        int done = controller.getCompletedWorkouts();
+        summary.setText((loops == 1 ? "1 volta" : loops + " voltas") + " nesta jam, "
+                + (done == 1 ? "1 jam completa" : done + " jams completas") + " até hoje");
 
-        private void setState(float progress, Color fillColor) {
-            this.progress = Math.max(0.0f, Math.min(1.0f, progress));
-            this.fillColor = fillColor == null ? StudioTheme.PRIMARY : fillColor;
-            repaint();
+        Set<Integer> ghosts = new HashSet<>();
+        for (int midi : next.midiNotes()) {
+            ghosts.add(midi);
         }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g;
-            int w = getWidth();
-            int h = getHeight();
-            g2.setColor(StudioTheme.BG);
-            g2.fillRect(0, 0, w, h);
-            int filled = Math.round(w * progress);
-            if (filled > 0) {
-                g2.setColor(fillColor);
-                g2.fillRect(0, 0, filled, h);
-            }
-            g2.setColor(StudioTheme.BORDER);
-            g2.drawRect(0, 0, Math.max(0, w - 1), Math.max(0, h - 1));
-        }
-    }
-
-    @SuppressWarnings("serial")
-    private static final class MatteRenderer extends DefaultListCellRenderer {
-        @Override
-        public Component getListCellRendererComponent(
-                JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus
-        ) {
-            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            setFont(StudioTheme.FONT_UI_SM);
-            setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-            setBackground(isSelected ? StudioTheme.ACCENT : StudioTheme.CARD);
-            setForeground(StudioTheme.FG);
-            return this;
-        }
+        dock.showMarks(now.tones().stream().map(Mark::of).toList(), ghosts);
+        revalidate();
+        repaint();
     }
 }
