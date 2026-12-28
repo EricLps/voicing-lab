@@ -167,12 +167,12 @@ class CurriculumAndDetectorTest {
 
     @Test
     void modeIdMetadataAndChordQualityLookupAreComplete() {
-        assertEquals(10, ModeId.values().length);
+        assertEquals(13, ModeId.values().length);
         for (ModeId mode : ModeId.values()) {
             assertFalse(mode.label().isBlank());
-            assertTrue(mode.group() == 1 || mode.group() == 2);
+            assertTrue(mode.area().modes().contains(mode));
             assertFalse(mode.guideGoal().isBlank());
-            assertFalse(mode.guideSteps().isEmpty());
+            assertEquals(3, mode.guideSteps().size());
             assertFalse(mode.guideTip().isBlank());
         }
 

@@ -1,5 +1,6 @@
 package com.ericlopes.voicinglab.ui;
 
+import com.ericlopes.voicinglab.theory.Area;
 import com.ericlopes.voicinglab.theory.ModeId;
 
 import javax.swing.Icon;
@@ -12,9 +13,13 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Crisp Java2D vector icons (1.6px round caps/joins, flat matte colors, cached singletons).
@@ -30,23 +35,34 @@ public final class StudioIcons {
     }
 
     private static final Map<IconKey, Icon> CACHE = new ConcurrentHashMap<>();
-    private static final Map<Integer, Icon> LOGO_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Path2D.Double> SHAPES = new ConcurrentHashMap<>();
+    private static final Pattern PATH_TOKEN = Pattern.compile("[A-Za-z]|-?(?:\\d+\\.?\\d*|\\.\\d+)");
+    private static final int HEADER_SIZE = 18;
+
+    // Outline paths on a 20-unit grid
+    private static final String P_HOME = "M4 5h12v11H4z M4 8.5h12 M7 3v3 M13 3v3";
+    private static final String P_THEORY = "M3 4.5h5a2 2 0 0 1 2 2V16a2 2 0 0 0-2-1.5H3z M17 4.5h-5a2 2 0 0 0-2 2V16a2 2 0 0 1 2-1.5h5z";
+    private static final String P_EXERCISES = "M4 4h12v12H4z M7 10l2.2 2.2L13.5 8";
+    private static final String P_KEYS = "M3 4h14v12H3z M7.7 4v12 M12.3 4v12";
+    private static final String P_TRAILS = "M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h5v5h-5z";
+    private static final String P_TARGET = "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6";
+    private static final String P_EAR = "M4 12v-2a6 6 0 0 1 12 0v2 M4 12h3v4H5a1 1 0 0 1-1-1z M16 12h-3v4h2a1 1 0 0 0 1-1z";
+    private static final String P_LEADING = "M3 6c6 0 8 8 14 8 M3 14c6 0 8-8 14-8";
+    private static final String P_ARPEGGIO = "M4 16v-3 M8 16v-6 M12 16V7 M16 16V4";
+    private static final String P_RHYTHM = "M7 3h6l3 14H4z M10 13l5-7";
+    private static final String P_COMPOSE = "M4 16l1-4L13.5 3.5l3 3L8 15z M11.5 5.5l3 3";
+    private static final String P_GRID = "M3 4h14v12H3z M3 8h14 M3 12h14 M10 4v12";
+    private static final String P_LOOP = "M4 9V8a2 2 0 0 1 2-2h10 M13 3l3 3-3 3 M16 11v1a2 2 0 0 1-2 2H4 M7 17l-3-3 3-3";
+    private static final String P_FREE = "M3 10h2l2-5 3 10 3-8 2 3h2";
+    private static final String P_PLUG = "M7 3v4 M13 3v4 M5 7h10v3a5 5 0 0 1-10 0z M10 15v3";
+    private static final String P_SOUND = "M3 8v4h3l4 3V5L6 8z M13 7.5a4 4 0 0 1 0 5 M15.5 5a7.5 7.5 0 0 1 0 10";
+    private static final String P_DROP = "M10 3c0 0 5 5 5 8.5a5 5 0 0 1-10 0C5 8 10 3 10 3z";
+    private static final String P_INFO = "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M10 9.5v4 M10 6.4v.1";
 
     private StudioIcons() {
     }
 
     public enum Glyph {
-        MODE_LESSONS,
-        MODE_GRID,
-        MODE_METRONOME,
-        MODE_INPUT,
-        MODE_EAR,
-        MODE_ARPEGGIO,
-        MODE_VOICE_LEADING,
-        MODE_REHARM,
-        MODE_JAM,
-        MODE_WORKOUT,
-
         PLAY,
         PLAY_LG,
         PAUSE,
@@ -79,19 +95,52 @@ public final class StudioIcons {
     }
 
     public static Icon forMode(ModeId mode, int size, Color color) {
-        Glyph glyph = switch (Objects.requireNonNull(mode, "mode")) {
-            case LESSONS -> Glyph.MODE_LESSONS;
-            case GRID -> Glyph.MODE_GRID;
-            case METRONOME -> Glyph.MODE_METRONOME;
-            case INPUT -> Glyph.MODE_INPUT;
-            case EAR -> Glyph.MODE_EAR;
-            case ARPEGGIO -> Glyph.MODE_ARPEGGIO;
-            case VOICE_LEADING -> Glyph.MODE_VOICE_LEADING;
-            case REHARM -> Glyph.MODE_REHARM;
-            case JAM -> Glyph.MODE_JAM;
-            case WORKOUT -> Glyph.MODE_WORKOUT;
-        };
-        return get(glyph, size, color);
+        return new PathIcon(shape(switch (Objects.requireNonNull(mode, "mode")) {
+            case HOME -> P_HOME;
+            case THEORY -> P_THEORY;
+            case EXERCISES -> P_EXERCISES;
+            case LESSONS -> P_KEYS;
+            case WORKOUT -> P_TRAILS;
+            case EAR -> P_EAR;
+            case VOICE_LEADING -> P_LEADING;
+            case ARPEGGIO -> P_ARPEGGIO;
+            case METRONOME -> P_RHYTHM;
+            case REHARM -> P_COMPOSE;
+            case GRID -> P_GRID;
+            case JAM -> P_LOOP;
+            case INPUT -> P_FREE;
+        }), size, color);
+    }
+
+    public static Icon forArea(Area area, int size, Color color) {
+        return new PathIcon(shape(switch (Objects.requireNonNull(area, "area")) {
+            case HOJE -> P_HOME;
+            case TEORIA -> P_THEORY;
+            case VOICINGS -> P_KEYS;
+            case PRATICAR -> P_TARGET;
+            case COMPOR -> P_COMPOSE;
+            case LIVRE -> P_FREE;
+        }), size, color);
+    }
+
+    public static Icon midiPlug(Color color) {
+        return new PathIcon(shape(P_PLUG), HEADER_SIZE, color);
+    }
+
+    public static Icon sound(Color color) {
+        return new PathIcon(shape(P_SOUND), HEADER_SIZE, color);
+    }
+
+    public static Icon keyboard(Color color) {
+        return new PathIcon(shape(P_KEYS), HEADER_SIZE, color);
+    }
+
+    public static Icon appearance(Color color) {
+        return new PathIcon(shape(P_DROP), HEADER_SIZE, color);
+    }
+
+    public static Icon info(Color color) {
+        return new PathIcon(shape(P_INFO), HEADER_SIZE, color);
     }
 
     public static Icon play(Color color) {
@@ -195,7 +244,12 @@ public final class StudioIcons {
     }
 
     public static void clearThemeCaches() {
-        LOGO_CACHE.clear();
+        CACHE.clear();
+    }
+
+    /** Brand mark of the icon rail. */
+    public static Icon logoBars(int size) {
+        return new PathIcon(shape(P_KEYS), size, StudioTheme.PRIMARY);
     }
 
     public static Icon get(Glyph glyph, int size, Color color) {
@@ -218,57 +272,134 @@ public final class StudioIcons {
         if (icon instanceof VectorIcon v) {
             return get(v.glyph, v.size, color);
         }
+        if (icon instanceof PathIcon p) {
+            return new PathIcon(p.path, p.size, color);
+        }
         return icon;
     }
 
-    /**
-     * Brand mark for the IconRail: crisp geometric piano voicing bars (zero glow, flat studio colors).
-     */
-    public static Icon logoBars(int size) {
-        Icon cached = LOGO_CACHE.get(size);
-        if (cached != null) {
-            return cached;
-        }
-        if (LOGO_CACHE.size() >= MAX_CACHE_SIZE) {
-            LOGO_CACHE.clear();
-        }
-        return LOGO_CACHE.computeIfAbsent(size, LogoBarsIcon::new);
+    private static Path2D.Double shape(String svg) {
+        return SHAPES.computeIfAbsent(svg, StudioIcons::parsePath);
     }
 
-    private static final class LogoBarsIcon implements Icon {
-        private final int size;
-
-        private LogoBarsIcon(int size) {
-            this.size = size;
+    /**
+     * Parses the small SVG path subset used by the icon set: {@code M L H V C A Z}, absolute and
+     * relative, with circular unrotated arcs.
+     */
+    static Path2D.Double parsePath(String svg) {
+        Path2D.Double path = new Path2D.Double();
+        Matcher m = PATH_TOKEN.matcher(svg);
+        List<String> tokens = new ArrayList<>();
+        while (m.find()) {
+            tokens.add(m.group());
         }
+        double x = 0;
+        double y = 0;
+        double startX = 0;
+        double startY = 0;
+        char cmd = 'M';
+        int i = 0;
+        while (i < tokens.size()) {
+            String t = tokens.get(i);
+            if (Character.isLetter(t.charAt(0))) {
+                cmd = t.charAt(0);
+                i++;
+                if (cmd == 'Z' || cmd == 'z') {
+                    path.closePath();
+                    x = startX;
+                    y = startY;
+                    continue;
+                }
+            }
+            boolean rel = Character.isLowerCase(cmd);
+            double ox = rel ? x : 0;
+            double oy = rel ? y : 0;
+            switch (Character.toUpperCase(cmd)) {
+                case 'M' -> {
+                    x = ox + num(tokens, i);
+                    y = oy + num(tokens, i + 1);
+                    i += 2;
+                    path.moveTo(x, y);
+                    startX = x;
+                    startY = y;
+                    cmd = rel ? 'l' : 'L';
+                }
+                case 'L' -> {
+                    x = ox + num(tokens, i);
+                    y = oy + num(tokens, i + 1);
+                    i += 2;
+                    path.lineTo(x, y);
+                }
+                case 'H' -> {
+                    x = ox + num(tokens, i++);
+                    path.lineTo(x, y);
+                }
+                case 'V' -> {
+                    y = oy + num(tokens, i++);
+                    path.lineTo(x, y);
+                }
+                case 'C' -> {
+                    path.curveTo(ox + num(tokens, i), oy + num(tokens, i + 1),
+                            ox + num(tokens, i + 2), oy + num(tokens, i + 3),
+                            ox + num(tokens, i + 4), oy + num(tokens, i + 5));
+                    x = ox + num(tokens, i + 4);
+                    y = oy + num(tokens, i + 5);
+                    i += 6;
+                }
+                case 'A' -> {
+                    double r = num(tokens, i);
+                    boolean large = num(tokens, i + 3) != 0;
+                    boolean sweep = num(tokens, i + 4) != 0;
+                    double ex = ox + num(tokens, i + 5);
+                    double ey = oy + num(tokens, i + 6);
+                    appendArc(path, x, y, ex, ey, r, large, sweep);
+                    x = ex;
+                    y = ey;
+                    i += 7;
+                }
+                default -> throw new IllegalArgumentException("Unsupported path command: " + cmd);
+            }
+        }
+        return path;
+    }
 
+    private static double num(List<String> tokens, int index) {
+        return Double.parseDouble(tokens.get(index));
+    }
+
+    private static void appendArc(Path2D.Double path, double x0, double y0, double x1, double y1,
+                                  double radius, boolean large, boolean sweep) {
+        double dx = x1 - x0;
+        double dy = y1 - y0;
+        double d = Math.hypot(dx, dy);
+        double r = Math.max(radius, d / 2);
+        double h = Math.sqrt(Math.max(0, r * r - d * d / 4));
+        double side = large == sweep ? -1 : 1;
+        double cx = (x0 + x1) / 2 - side * h * dy / d;
+        double cy = (y0 + y1) / 2 + side * h * dx / d;
+        double a0 = Math.toDegrees(Math.atan2(-(y0 - cy), x0 - cx));
+        double a1 = Math.toDegrees(Math.atan2(-(y1 - cy), x1 - cx));
+        double extent = a1 - a0;
+        if (sweep && extent > 0) {
+            extent -= 360;
+        } else if (!sweep && extent < 0) {
+            extent += 360;
+        }
+        path.append(new Arc2D.Double(cx - r, cy - r, 2 * r, 2 * r, a0, extent, Arc2D.OPEN), true);
+    }
+
+    /** Stroked outline icon drawn on a 20-unit grid. */
+    private record PathIcon(Path2D.Double path, int size, Color color) implements Icon {
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
             try {
                 StudioTheme.applyHints(g2);
                 g2.translate(x, y);
-                double s = size / 24.0;
-                g2.scale(s, s);
-
-                g2.setColor(StudioTheme.ACCENT);
-                g2.fill(new RoundRectangle2D.Double(1, 1, 22, 22, 6, 6));
-                g2.setColor(StudioTheme.BORDER_STRONG);
-                g2.setStroke(StudioTheme.STROKE_1);
-                g2.draw(new RoundRectangle2D.Double(1, 1, 22, 22, 6, 6));
-
-                // Five voicing bars representing 2 LH + 3 RH open voicing
-                g2.setColor(StudioTheme.PRIMARY);
-                g2.fill(new RoundRectangle2D.Double(5, 11, 2.2, 8, 1.1, 1.1));
-                g2.setColor(StudioTheme.SUCCESS);
-                g2.fill(new RoundRectangle2D.Double(8.4, 8, 2.2, 11, 1.1, 1.1));
-
-                g2.setColor(StudioTheme.CHART3);
-                g2.fill(new RoundRectangle2D.Double(12.6, 5.5, 2.2, 13.5, 1.1, 1.1));
-                g2.setColor(StudioTheme.WARNING);
-                g2.fill(new RoundRectangle2D.Double(16.0, 9.0, 2.2, 10, 1.1, 1.1));
-                g2.setColor(StudioTheme.FG);
-                g2.fill(new RoundRectangle2D.Double(19.4, 12.5, 1.6, 6.5, 0.8, 0.8));
+                g2.scale(size / 20.0, size / 20.0);
+                g2.setColor(color == null ? StudioTheme.FG : color);
+                g2.setStroke(StudioTheme.STROKE_1_6_ROUND);
+                g2.draw(path);
             } finally {
                 g2.dispose();
             }
@@ -325,103 +456,6 @@ public final class StudioIcons {
 
     private static void drawGlyph(Graphics2D g2, Glyph glyph) {
         switch (glyph) {
-            case MODE_LESSONS -> {
-                // Open book
-                Path2D.Double p = new Path2D.Double();
-                p.moveTo(12, 6);
-                p.quadTo(8, 4.5, 3.5, 5.5);
-                p.lineTo(3.5, 18.5);
-                p.quadTo(8, 17.5, 12, 19);
-                p.quadTo(16, 17.5, 20.5, 18.5);
-                p.lineTo(20.5, 5.5);
-                p.quadTo(16, 4.5, 12, 6);
-                p.moveTo(12, 6);
-                p.lineTo(12, 19);
-                g2.draw(p);
-            }
-            case MODE_GRID -> {
-                g2.draw(new RoundRectangle2D.Double(3.5, 3.5, 7, 7, 2, 2));
-                g2.draw(new RoundRectangle2D.Double(13.5, 3.5, 7, 7, 2, 2));
-                g2.draw(new RoundRectangle2D.Double(3.5, 13.5, 7, 7, 2, 2));
-                g2.draw(new RoundRectangle2D.Double(13.5, 13.5, 7, 7, 2, 2));
-            }
-            case MODE_METRONOME -> {
-                Path2D.Double p = new Path2D.Double();
-                p.moveTo(7, 20);
-                p.lineTo(10, 4);
-                p.lineTo(14, 4);
-                p.lineTo(17, 20);
-                p.closePath();
-                g2.draw(p);
-                g2.draw(new Line2D.Double(12, 16, 17.5, 7));
-                g2.fill(new Ellipse2D.Double(15.2, 8.2, 2.8, 2.8));
-            }
-            case MODE_INPUT -> {
-                // Piano keys mini icon
-                g2.draw(new RoundRectangle2D.Double(3, 5, 18, 14, 2.5, 2.5));
-                g2.draw(new Line2D.Double(9, 5, 9, 19));
-                g2.draw(new Line2D.Double(15, 5, 15, 19));
-                fillRectCompat(g2, 7.4, 5, 3.2, 8);
-                fillRectCompat(g2, 13.4, 5, 3.2, 8);
-            }
-            case MODE_EAR -> {
-                // Clean headphones
-                g2.draw(new Arc2D.Double(4.5, 4.5, 15, 15, 0, 180, Arc2D.OPEN));
-                g2.draw(new RoundRectangle2D.Double(3.5, 12, 4, 7, 2, 2));
-                g2.draw(new RoundRectangle2D.Double(16.5, 12, 4, 7, 2, 2));
-            }
-            case MODE_ARPEGGIO -> {
-                // Ascending connected steps
-                g2.draw(new Line2D.Double(4, 18, 9, 13));
-                g2.draw(new Line2D.Double(9, 13, 14, 10));
-                g2.draw(new Line2D.Double(14, 10, 20, 5));
-                g2.fill(new Ellipse2D.Double(2.5, 16.5, 3.4, 3.4));
-                g2.fill(new Ellipse2D.Double(7.5, 11.5, 3.4, 3.4));
-                g2.fill(new Ellipse2D.Double(12.5, 8.5, 3.4, 3.4));
-                g2.fill(new Ellipse2D.Double(18.0, 3.5, 3.4, 3.4));
-            }
-            case MODE_VOICE_LEADING -> {
-                // Two columns linked by smooth voice lines
-                g2.fill(new Ellipse2D.Double(3.5, 5.5, 3.2, 3.2));
-                g2.fill(new Ellipse2D.Double(3.5, 10.5, 3.2, 3.2));
-                g2.fill(new Ellipse2D.Double(3.5, 15.5, 3.2, 3.2));
-                g2.fill(new Ellipse2D.Double(17.3, 5.5, 3.2, 3.2));
-                g2.fill(new Ellipse2D.Double(17.3, 12.0, 3.2, 3.2));
-                g2.fill(new Ellipse2D.Double(17.3, 16.0, 3.2, 3.2));
-                g2.draw(new Line2D.Double(6.7, 7.1, 17.3, 7.1));
-                g2.draw(new Line2D.Double(6.7, 12.1, 17.3, 13.6));
-                g2.draw(new Line2D.Double(6.7, 17.1, 17.3, 17.6));
-            }
-            case MODE_REHARM -> {
-                // Sliders / harmonic swap
-                g2.draw(new Line2D.Double(4, 7, 20, 7));
-                g2.draw(new Line2D.Double(4, 12, 20, 12));
-                g2.draw(new Line2D.Double(4, 17, 20, 17));
-                g2.fill(new Ellipse2D.Double(7, 4.8, 4.4, 4.4));
-                g2.fill(new Ellipse2D.Double(13.5, 9.8, 4.4, 4.4));
-                g2.fill(new Ellipse2D.Double(9.5, 14.8, 4.4, 4.4));
-            }
-            case MODE_JAM -> {
-                // Loop / cycle arrows
-                g2.draw(new Arc2D.Double(4.5, 5.5, 15, 13, 15, 150, Arc2D.OPEN));
-                g2.draw(new Arc2D.Double(4.5, 5.5, 15, 13, 195, 150, Arc2D.OPEN));
-                Path2D.Double topArr = new Path2D.Double();
-                topArr.moveTo(16.5, 5.5);
-                topArr.lineTo(19.6, 8.2);
-                topArr.lineTo(16.0, 9.6);
-                g2.draw(topArr);
-                Path2D.Double botArr = new Path2D.Double();
-                botArr.moveTo(7.5, 18.5);
-                botArr.lineTo(4.4, 15.8);
-                botArr.lineTo(8.0, 14.4);
-                g2.draw(botArr);
-            }
-            case MODE_WORKOUT -> {
-                // Three-bar progress / target trail
-                g2.draw(new Ellipse2D.Double(4, 4, 16, 16));
-                g2.draw(new Ellipse2D.Double(8.2, 8.2, 7.6, 7.6));
-                g2.fill(new Ellipse2D.Double(10.6, 10.6, 2.8, 2.8));
-            }
             case PLAY, PLAY_LG -> {
                 Path2D.Double tri = new Path2D.Double();
                 tri.moveTo(7, 5);

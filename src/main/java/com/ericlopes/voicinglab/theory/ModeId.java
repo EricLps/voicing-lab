@@ -3,129 +3,163 @@ package com.ericlopes.voicinglab.theory;
 import java.util.List;
 
 /**
- * Top-level study and studio modes with inline Portuguese guidance text.
+ * Screens of the app with their {@link Area} and inline Portuguese guidance (goal, three steps, tip).
+ * Declaration order is the order of the sibling screens inside each area.
  */
 public enum ModeId {
+    HOME(
+            "Hoje",
+            Area.HOJE,
+            "Comece por aqui e pratique um pouco todo dia.",
+            List.of(
+                    "Veja o que o app separou para a sessão de hoje.",
+                    "Clique em um item para ir direto ao exercício.",
+                    "Volte de onde parou quando tiver mais tempo."
+            ),
+            "Quinze minutos por dia rendem mais do que duas horas no fim de semana."
+    ),
+    THEORY(
+            "Lições",
+            Area.TEORIA,
+            "Aprenda do zero, uma ideia por vez.",
+            List.of(
+                    "Leia, toque nos exemplos e veja as notas no piano.",
+                    "Em \"Sua vez\", acerte no teclado para continuar.",
+                    "No fim há uma prova. Só contam acertos sem dica, e ela libera a próxima lição."
+            ),
+            "Troque o tom de uma lição que você já entendeu: a ideia é a mesma, as teclas mudam."
+    ),
+    EXERCISES(
+            "Exercícios",
+            Area.TEORIA,
+            "O app pede, você toca.",
+            List.of(
+                    "As perguntas não acabam e são sorteadas. A tônica também, mas você pode fixar uma.",
+                    "Responda pelo MIDI, pelas letras do PC ou clicando nas teclas.",
+                    "Vale em qualquer oitava, a não ser que a pergunta fale do baixo."
+            ),
+            "Errou? Diga o nome das notas em voz alta antes de tentar de novo."
+    ),
     LESSONS(
             "Aulas",
-            1,
-            "Construa fluência em voicings abertos com 2 notas na mão esquerda e 3 na direita.",
+            Area.VOICINGS,
+            "Aprenda voicings com as duas mãos.",
             List.of(
-                    "Escolha um módulo e toque cada acorde mantendo o pulso estável.",
-                    "Compare o papel das guias (3ª e 7ª) com as extensões de cor (9ª, 11ª, 13ª).",
-                    "Transponha o mesmo módulo pelo ciclo de quintas antes de avançar."
+                    "Ouça e compare com a tríade simples.",
+                    "Troque a abertura para sentir o peso das notas.",
+                    "Esconda as notas e toque de memória."
             ),
             "Se o som embolar no grave, confira se a terça não ficou abaixo de C3."
     ),
-    GRID(
-            "Grade",
-            1,
-            "Combine acordes por função harmônica (Tônica, Subdominante e Dominante) para montar sequências.",
+    WORKOUT(
+            "Trilhas",
+            Area.VOICINGS,
+            "Domine os 18 acordes nos 12 tons.",
             List.of(
-                    "Clique em um grau para ouvir e ver o voicing aberto no teclado.",
-                    "Troque a variação de cor sem perder a função do compasso.",
-                    "Alterne entre estilos de abertura para sentir o peso das notas."
+                    "Escolha a trilha de uma nota ou deixe no aleatório.",
+                    "Monte o acorde pedido pelo MIDI, pelas letras do PC ou clicando nas teclas.",
+                    "Se travar, peça a dica. Depois monte de novo sem ela."
             ),
-            "Comece resolvendo em Tônica, crie tensão no Dominante e volte sem saltos bruscos."
-    ),
-    METRONOME(
-            "Metrônomo",
-            1,
-            "Trave o groove e pratique trocas de acordes no tempo exato.",
-            List.of(
-                    "Defina um andamento confortável e ligue o acento do primeiro tempo.",
-                    "Mude o acorde apenas na cabeça do compasso seguinte.",
-                    "Suba o BPM em blocos de 5 somente quando três voltas saírem limpas."
-            ),
-            "Andamento lento com som equilibrado ensina a mão mais rápido que velocidade."
-    ),
-    INPUT(
-            "Detector",
-            1,
-            "Descubra qual acorde você está tocando e veja três continuações naturais.",
-            List.of(
-                    "Acione notas no teclado ou via MIDI para identificar o acorde em tempo real.",
-                    "Confira a fórmula intervalar e a sensação harmônica sugerida.",
-                    "Teste as três continuações recomendadas para ouvir o caminho harmônico."
-            ),
-            "Tocar a mesma tríade com baixo diferente transforma o acorde em inversão expressiva."
+            "Comece pelos acordes da Base e só avance quando eles saírem sem pensar."
     ),
     EAR(
             "Ouvido",
-            1,
-            "Treine reconhecimento auditivo de notas isoladas, tríades e acordes estendidos.",
+            Area.PRATICAR,
+            "Reconheça notas e acordes pelo som.",
             List.of(
-                    "Escolha o nível entre Notas, Básicos ou Ricos.",
-                    "Ouça o desafio com calma e cante a fundamental antes de responder.",
-                    "Confirme pela cifra digitada ou pelas opções de múltipla escolha."
+                    "Ouça e cante a tônica antes de responder.",
+                    "Use nota por nota se precisar.",
+                    "Responda pela cifra ou monte o som no teclado."
             ),
-            "Associe cada qualidade a uma sensação física: brilho, aconchego, suspensão ou tensão."
-    ),
-    ARPEGGIO(
-            "Arpejos",
-            2,
-            "Transforme voicings parados em texturas contínuas com dedilhado confortável.",
-            List.of(
-                    "Selecione um padrão adequado ao estilo desejado.",
-                    "Observe a alternância entre mão esquerda e direita em cada subdivisão.",
-                    "Pratique com pedal de sustain leve para não misturar acordes diferentes."
-            ),
-            "Mantenha o pulso constante e dê destaque suave apenas à nota mais aguda."
+            "Associe cada tipo de acorde a uma sensação: brilho, aconchego, suspensão ou tensão."
     ),
     VOICE_LEADING(
             "Condução",
-            2,
-            "Ligue acordes vizinhos mantendo notas em comum e movendo os dedos o mínimo possível.",
+            Area.PRATICAR,
+            "Ligue acordes movendo pouco os dedos.",
             List.of(
-                    "Compare as notas âncora que permanecem na mesma tecla entre A e B.",
-                    "Observe as linhas de conexão da mão direita e da mão esquerda.",
-                    "Pratique alternando A e B devagar até enxergar o movimento antes de tocar."
+                    "Ache as notas que ficam na mesma tecla nos dois acordes.",
+                    "Siga as linhas para ver para onde vai cada voz.",
+                    "Alterne os dois acordes devagar. O contorno nas teclas mostra o outro."
             ),
-            "Quanto menor o deslocamento das vozes, mais elegante e profissional o piano soa."
+            "Quanto menos as vozes andam, mais natural a troca soa."
+    ),
+    ARPEGGIO(
+            "Arpejos",
+            Area.PRATICAR,
+            "Transforme acordes em movimento.",
+            List.of(
+                    "Escolha o acorde e um padrão.",
+                    "Ouça em loop e repare em qual mão toca cada nota.",
+                    "Passe para o treino e toque o padrão nota por nota."
+            ),
+            "Mantenha o pulso constante e dê destaque só à nota mais aguda."
+    ),
+    METRONOME(
+            "Ritmo",
+            Area.PRATICAR,
+            "Troque de acorde no tempo certo.",
+            List.of(
+                    "Escolha uma progressão e um andamento confortável.",
+                    "No último tempo, o contorno nas teclas mostra o próximo acorde.",
+                    "Suba o andamento só quando sair limpo."
+            ),
+            "Lento e regular ensina a mão mais depressa do que rápido e torto."
     ),
     REHARM(
             "Rearmonizar",
-            2,
-            "Enriqueça progressões simples com substituições, cores modais e acordes de passagem.",
+            Area.COMPOR,
+            "Monte e rearmonize uma progressão.",
             List.of(
-                    "Carregue um modelo ou digite uma cifra para gerar a base.",
-                    "Compare Original, Neo-Soul, Worship e Jazz preservando os acordes de passagem inseridos.",
-                    "Experimente substituições pontuais e fills conectores entre compassos."
+                    "Escolha um modelo ou digite a sua cifra.",
+                    "Troque o estilo e compare com o original.",
+                    "O + entre dois acordes insere uma passagem."
             ),
-            "Troque um acorde por vez: menos mudanças bem escolhidas soam mais musicais."
+            "Troque um acorde por vez: poucas mudanças bem escolhidas soam mais musicais."
+    ),
+    GRID(
+            "Grade",
+            Area.COMPOR,
+            "Monte sequências por função harmônica.",
+            List.of(
+                    "Clique em um grau para ouvir o acorde e ver as notas no teclado.",
+                    "Use o + para juntar acordes na sua progressão.",
+                    "Sorteie variações de cor sem perder a função de cada grau."
+            ),
+            "Comece na tônica, crie tensão no dominante e volte sem saltos."
     ),
     JAM(
             "Jam",
-            2,
-            "Toque progressões completas em loop para improvisar melodias e acompanhamentos.",
+            Area.COMPOR,
+            "Toque uma progressão em loop durante cinco minutos.",
             List.of(
-                    "Escolha uma progressão de estilo e ajuste o andamento.",
-                    "Ouça os acordes base e cante pequenas frases sobre as notas guias.",
-                    "Mude o tom para dominar o mesmo vocabulário em qualquer região."
+                    "Escolha a progressão e aperte Iniciar.",
+                    "Na primeira fase, acerte as trocas com calma.",
+                    "Na segunda, o andamento sobe sozinho a cada duas voltas."
             ),
-            "Deixe espaço de silêncio entre frases; pausa também faz parte da harmonia."
+            "Quando as trocas saírem sozinhas, deixe a mão direita improvisar entre os acordes."
     ),
-    WORKOUT(
-            "Treino",
-            2,
-            "Consolide os 18 acordes da trilha em três níveis pelo ciclo de quintas.",
+    INPUT(
+            "Tocar livre",
+            Area.LIVRE,
+            "Toque e descubra o acorde.",
             List.of(
-                    "Comece pela trilha Base, siga para Bonitos e avance até Avançados.",
-                    "Tente montar cada voicing de memória antes de conferir o teclado.",
-                    "Marque apenas os acordes que você já toca nos tons vizinhos sem hesitar."
+                    "Toque duas notas ou mais.",
+                    "Veja o nome do acorde, a fórmula e a sensação que ele passa.",
+                    "Clique em uma das continuações sugeridas para ouvir."
             ),
-            "Cinco minutos diários nos tons mais difíceis valem mais que uma sessão longa rara."
+            "Mude só o baixo e veja a mesma tríade ganhar outro nome."
     );
 
     private final String label;
-    private final int group;
+    private final Area area;
     private final String guideGoal;
     private final List<String> guideSteps;
     private final String guideTip;
 
-    ModeId(String label, int group, String guideGoal, List<String> guideSteps, String guideTip) {
+    ModeId(String label, Area area, String guideGoal, List<String> guideSteps, String guideTip) {
         this.label = label;
-        this.group = group;
+        this.area = area;
         this.guideGoal = guideGoal;
         this.guideSteps = List.copyOf(guideSteps);
         this.guideTip = guideTip;
@@ -135,8 +169,8 @@ public enum ModeId {
         return label;
     }
 
-    public int group() {
-        return group;
+    public Area area() {
+        return area;
     }
 
     public String guideGoal() {

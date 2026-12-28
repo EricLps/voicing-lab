@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -86,7 +85,7 @@ class AppIntegrationTest {
                     "QWERTY midi out of range: " + midi);
         }
         assertEquals(24, map.values().stream().distinct().count());
-        assertEquals(List.of(ModeId.values()).size(), 10);
+        assertEquals(13, ModeId.values().length);
     }
 
     @Test
