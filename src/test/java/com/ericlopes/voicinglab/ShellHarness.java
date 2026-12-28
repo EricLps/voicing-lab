@@ -41,7 +41,7 @@ import java.util.Set;
  *
  * <pre>
  * xvfb-run -a java -cp target/classes:target/test-classes:FLATLAF:GSON \
- *     com.ericlopes.voicinglab.ShellHarness [MODE:THEME:WxH[:button name]]...
+ *     com.ericlopes.voicinglab.ShellHarness [MODE:THEME:WxH[:button name[>button name]]]...
  * </pre>
  */
 public final class ShellHarness {
@@ -254,8 +254,10 @@ public final class ShellHarness {
         });
         Thread.sleep(500);
         if (parts.length > 3 && !parts[3].isEmpty()) {
-            SwingUtilities.invokeAndWait(() -> findButton(frame[0].getRootPane(), parts[3]).doClick());
-            Thread.sleep(300);
+            for (String name : parts[3].split(">")) {
+                SwingUtilities.invokeAndWait(() -> findButton(frame[0].getRootPane(), name).doClick());
+                Thread.sleep(300);
+            }
         }
         SwingUtilities.invokeAndWait(() -> {
             Component root = frame[0].getRootPane();
