@@ -1,6 +1,7 @@
 package com.ericlopes.voicinglab.theory;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -155,11 +156,6 @@ public final class VoiceLeadingEngine {
                 continue;
             }
 
-            // Keep slash-third bass clear and distinct from muddy bottom range.
-            if (qB == ChordQuality.MAJ7_OVER_3 && lh0 < 48) {
-                continue;
-            }
-
             double lhDist = (aLhLen == 2)
                     ? Math.abs(lh0 - aLh[0]) + Math.abs(lh1 - aLh[1])
                     : (totalA > 0 ? Math.abs(lh0 - aMidis[0]) : 0.0);
@@ -183,8 +179,9 @@ public final class VoiceLeadingEngine {
                     int anchors = countCommonMidis(aMidis, lh0, lh1, rh0, rh1, rh2);
                     double distSum = lhDist + minimalSortedDistance(aRh, aRhLen, rh0, rh1, rh2);
 
-                    double score = anchors * 100.0
-                            - distSum
+                    // Common tones decide first, then total movement; the rest only breaks ties.
+                    double score = anchors * 100_000.0
+                            - distSum * 100.0
                             - lhDist * 0.35
                             - span * 0.5
                             - Math.abs(lh0 - 48.0) * 0.15;
@@ -289,109 +286,90 @@ public final class VoiceLeadingEngine {
     }
 
     /**
-     * Strict 1-to-1 matching:
-     * Pass 1 exact MIDI anchors, Pass 2 nearest same-hand pairs, Pass 3 fallback nearest pairs.
+     * Strict 1-to-1 matching: shared MIDI notes stay put, then the remaining voices are paired so that the
+     * total movement is the smallest possible, with the fewest hand swaps among equally short pairings.
      */
     private static List<VoiceLink> matchVoices(List<ChordTone> tonesA, List<ChordTone> tonesB) {
         int nA = tonesA.size();
         int nB = tonesB.size();
-        boolean[] usedA = new boolean[nA];
+        int[] pairing = new int[nA];
+        Arrays.fill(pairing, -1);
         boolean[] usedB = new boolean[nB];
-        List<VoiceLink> links = new ArrayList<>(Math.min(nA, nB));
 
-        // Pass 1: exact MIDI anchors (prefer same hand if ever tied).
         for (int i = 0; i < nA; i++) {
-            ChordTone a = tonesA.get(i);
-            int matchIdx = -1;
             for (int j = 0; j < nB; j++) {
+                if (!usedB[j] && tonesA.get(i).midi() == tonesB.get(j).midi()) {
+                    pairing[i] = j;
+                    usedB[j] = true;
+                    break;
+                }
+            }
+        }
+
+        // At most five voices per chord, so trying every pairing is cheap and exact.
+        PairingSearch search = new PairingSearch(tonesA, tonesB, pairing.clone());
+        search.explore(0, pairing, usedB, 0);
+
+        List<VoiceLink> links = new ArrayList<>(Math.min(nA, nB));
+        for (int i = 0; i < nA; i++) {
+            int j = search.best[i];
+            if (j < 0) {
+                continue;
+            }
+            ChordTone a = tonesA.get(i);
+            ChordTone b = tonesB.get(j);
+            int delta = b.midi() - a.midi();
+            links.add(new VoiceLink(i, j, delta == 0, a.hand() != b.hand(), delta));
+        }
+        return links;
+    }
+
+    private static final class PairingSearch {
+        // One swap costs less than a semitone even if all five voices change hands.
+        private static final int SEMITONE_COST = 10;
+
+        private final List<ChordTone> tonesA;
+        private final List<ChordTone> tonesB;
+        private int[] best;
+        private int bestCost = Integer.MAX_VALUE;
+
+        PairingSearch(List<ChordTone> tonesA, List<ChordTone> tonesB, int[] initial) {
+            this.tonesA = tonesA;
+            this.tonesB = tonesB;
+            this.best = initial;
+        }
+
+        void explore(int i, int[] pairing, boolean[] usedB, int cost) {
+            if (cost >= bestCost) {
+                return;
+            }
+            if (i == tonesA.size()) {
+                bestCost = cost;
+                best = pairing.clone();
+                return;
+            }
+            if (pairing[i] >= 0) {
+                explore(i + 1, pairing, usedB, cost);
+                return;
+            }
+            ChordTone a = tonesA.get(i);
+            boolean paired = false;
+            for (int j = 0; j < usedB.length; j++) {
                 if (usedB[j]) {
                     continue;
                 }
+                paired = true;
                 ChordTone b = tonesB.get(j);
-                if (a.midi() == b.midi()) {
-                    matchIdx = j;
-                    if (a.hand() == b.hand()) {
-                        break;
-                    }
-                }
+                int step = Math.abs(b.midi() - a.midi()) * SEMITONE_COST + (a.hand() == b.hand() ? 0 : 1);
+                usedB[j] = true;
+                pairing[i] = j;
+                explore(i + 1, pairing, usedB, cost + step);
+                pairing[i] = -1;
+                usedB[j] = false;
             }
-            if (matchIdx >= 0) {
-                usedA[i] = true;
-                usedB[matchIdx] = true;
-                boolean swap = a.hand() != tonesB.get(matchIdx).hand();
-                links.add(new VoiceLink(i, matchIdx, true, swap, 0));
+            if (!paired) {
+                explore(i + 1, pairing, usedB, cost);
             }
         }
-
-        // Pass 2: nearest same-hand unmatched pairs.
-        while (true) {
-            int bestI = -1;
-            int bestJ = -1;
-            int bestDist = Integer.MAX_VALUE;
-            for (int i = 0; i < nA; i++) {
-                if (usedA[i]) {
-                    continue;
-                }
-                ChordTone a = tonesA.get(i);
-                for (int j = 0; j < nB; j++) {
-                    if (usedB[j]) {
-                        continue;
-                    }
-                    ChordTone b = tonesB.get(j);
-                    if (a.hand() != b.hand()) {
-                        continue;
-                    }
-                    int dist = Math.abs(b.midi() - a.midi());
-                    if (dist < bestDist) {
-                        bestDist = dist;
-                        bestI = i;
-                        bestJ = j;
-                    }
-                }
-            }
-            if (bestI < 0) {
-                break;
-            }
-            usedA[bestI] = true;
-            usedB[bestJ] = true;
-            int delta = tonesB.get(bestJ).midi() - tonesA.get(bestI).midi();
-            links.add(new VoiceLink(bestI, bestJ, false, false, delta));
-        }
-
-        // Pass 3: fallback nearest unmatched pairs across hands.
-        while (true) {
-            int bestI = -1;
-            int bestJ = -1;
-            int bestDist = Integer.MAX_VALUE;
-            for (int i = 0; i < nA; i++) {
-                if (usedA[i]) {
-                    continue;
-                }
-                ChordTone a = tonesA.get(i);
-                for (int j = 0; j < nB; j++) {
-                    if (usedB[j]) {
-                        continue;
-                    }
-                    ChordTone b = tonesB.get(j);
-                    int dist = Math.abs(b.midi() - a.midi());
-                    if (dist < bestDist) {
-                        bestDist = dist;
-                        bestI = i;
-                        bestJ = j;
-                    }
-                }
-            }
-            if (bestI < 0) {
-                break;
-            }
-            usedA[bestI] = true;
-            usedB[bestJ] = true;
-            ChordTone a = tonesA.get(bestI);
-            ChordTone b = tonesB.get(bestJ);
-            links.add(new VoiceLink(bestI, bestJ, false, a.hand() != b.hand(), b.midi() - a.midi()));
-        }
-
-        links.sort(Comparator.comparingInt(VoiceLink::indexA));
-        return links;
     }
 }
