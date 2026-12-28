@@ -2,867 +2,430 @@ package com.ericlopes.voicinglab.ui.views;
 
 import com.ericlopes.voicinglab.persistence.AppState;
 import com.ericlopes.voicinglab.persistence.SavedChordEntry;
-import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.ChordQuality;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog.ArpeggioPattern;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog.GridSlot;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog.HarmonicSection;
-import com.ericlopes.voicinglab.theory.HarmonicFunction;
 import com.ericlopes.voicinglab.theory.ModeId;
-import com.ericlopes.voicinglab.theory.NotationStyle;
-import com.ericlopes.voicinglab.theory.NoteName;
 import com.ericlopes.voicinglab.theory.ReharmEngine;
 import com.ericlopes.voicinglab.theory.VoicedChord;
-import com.ericlopes.voicinglab.theory.VoicingEngine;
 import com.ericlopes.voicinglab.theory.VoicingStyle;
 import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.ModeView;
 import com.ericlopes.voicinglab.ui.PianoDockPanel;
 import com.ericlopes.voicinglab.ui.StudioComponents;
 import com.ericlopes.voicinglab.ui.StudioIcons;
+import com.ericlopes.voicinglab.ui.StudioPopover;
 import com.ericlopes.voicinglab.ui.StudioTheme;
+import com.ericlopes.voicinglab.ui.views.ChordViews.ChordCard;
+import com.ericlopes.voicinglab.ui.views.ChordViews.PlusButton;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Random;
 import java.util.function.Consumer;
 
 /**
- * Mode 2: Functional harmony chord grid (Tônica, Subdominante, Dominante) with
- * single-line Progression Builder, collapsible suggestions, blind mode, and variation shuffle.
+ * Grade: nine chords sorted by what they do in the key. Click to hear, "+" to add to a sequence,
+ * shuffle to try other colours of the same degrees, or hide the names and trust the ear.
  */
 @SuppressWarnings("serial")
 public final class GridPanel extends JPanel implements ModeView {
 
-    private static final String[] STYLE_OPTIONS = {
-            "Nenhum (Aleatório)", "Neo-Soul", "Jazz / Lo-fi", "Worship", "Pop"
-    };
-
-    private static final int MAX_BUILDER = AppState.MAX_PANEL_BUILDER_CHORDS;
+    private static final int MAX_CHORDS = AppState.MAX_PANEL_BUILDER_CHORDS;
+    /** Stored preferred style and the name shown for it. */
+    private static final List<String> STYLES = List.of("Nenhum", "Neo-Soul", "Jazz", "Worship", "Pop");
 
     private final AppController controller;
-    private final PianoDockPanel pianoDock;
+    private final PianoDockPanel dock;
     private final Consumer<ModeId> navigate;
-    private final List<HarmonicSection> sections;
-    private final Random rng = new Random();
+    private final List<HarmonicSection> sections = CurriculumCatalog.harmonicSections();
+    private final Random random = new Random();
 
-    private final JPanel headerSub;
-    private final JComboBox<VoicingStyle> voicingCombo;
-    private final JComboBox<String> styleCombo;
-    private final JButton blindBtn;
-    private final JButton shuffleBtn;
+    private final StudioComponents.Dropdown<String> styles;
+    private final JButton blindButton;
+    private final JButton ideasButton;
+    private final JButton playButton;
+    private final JButton rhythmButton;
+    private final JPanel sequenceRow;
+    private final ViewLayout.WrapRow sequenceActions;
+    private final List<List<ChordCard>> cards = new ArrayList<>();
 
-    private final JPanel chipsRail;
-    private final JButton suggestToggleBtn;
-    private final JButton playBuilderBtn;
-    private final JButton sendMetroBtn;
-    private final JButton clearBuilderBtn;
+    private final List<ChordQuality[]> qualities = new ArrayList<>();
+    private final List<ChordSlot> sequence = new ArrayList<>();
+    private VoicingStyle voicing = VoicingStyle.ABERTO;
+    private boolean blind;
+    /** Chord on the piano; {@code null} before the first click. */
+    private ChordSlot lit;
+    private int gridSection = -1;
+    private int gridIndex = -1;
+    private int place = -1;
 
-    private final JPanel suggestionsDrawer;
-    private final JPanel arpSuggestionBox;
-    private final JPanel passingSuggestionsBox;
-    private final JPanel sectionsContainer;
-
-    private VoicingStyle voicingStyle = VoicingStyle.ABERTO;
-    private boolean blindMode;
-    private boolean suggestionsOpen;
-    private boolean updatingUi;
-
-    private final List<ChordQuality[]> activeQualities = new ArrayList<>();
-    private final List<SavedChordEntry> builder = new ArrayList<>();
-    private int selectedSection = -1;
-    private int selectedSlot = -1;
-
-    private record PassingIdea(int insertIndex, ReharmEngine.PassingChord chord) {
-    }
-
-    public GridPanel(AppController controller, PianoDockPanel pianoDock, Consumer<ModeId> navigate) {
+    public GridPanel(AppController controller, PianoDockPanel dock, Consumer<ModeId> navigate) {
+        super(new BorderLayout());
         this.controller = Objects.requireNonNull(controller, "controller");
-        this.pianoDock = Objects.requireNonNull(pianoDock, "pianoDock");
-        this.navigate = navigate;
-        this.sections = CurriculumCatalog.harmonicSections();
-
-        for (HarmonicSection sec : sections) {
-            ChordQuality[] arr = new ChordQuality[sec.slots().size()];
-            for (int i = 0; i < sec.slots().size(); i++) {
-                arr[i] = sec.slots().get(i).quality();
-            }
-            activeQualities.add(arr);
+        this.dock = Objects.requireNonNull(dock, "dock");
+        this.navigate = Objects.requireNonNull(navigate, "navigate");
+        setBackground(StudioTheme.BG);
+        for (HarmonicSection section : sections) {
+            qualities.add(section.slots().stream().map(GridSlot::quality).toArray(ChordQuality[]::new));
         }
-        builder.addAll(controller.getPanelBuilder());
 
-        setLayout(new BorderLayout(0, 12));
-        setBackground(StudioTheme.CONTENT);
-        setBorder(BorderFactory.createEmptyBorder(14, 20, 16, 20));
+        ViewLayout.Column stage = new ViewLayout.Column(StudioTheme.BG);
+        stage.setBorder(BorderFactory.createEmptyBorder(8, 20, 12, 20));
 
-        // --- Header sub-component ---
-        headerSub = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        headerSub.setBackground(StudioTheme.SIDEBAR);
+        // --- Tools ---
+        ViewLayout.WrapRow tools = new ViewLayout.WrapRow(6, 8);
+        tools.add(StudioComponents.keyButton(controller));
+        StudioComponents.Dropdown<VoicingStyle> voicings = StudioComponents.dropdown(
+                List.of(VoicingStyle.values()), 0, VoicingStyle::label, v -> {
+                    voicing = v;
+                    showGridChord();
+                    render();
+                });
+        voicings.setToolTipText("Abertura dos acordes");
+        tools.add(voicings);
+        styles = StudioComponents.dropdown(STYLES, 0, s -> "Nenhum".equals(s) ? "Todos os estilos" : s, s -> {
+            controller.setPreferredStyle(s);
+            shuffle();
+        });
+        styles.setToolTipText("Estilo das cores sorteadas");
+        tools.add(styles);
+        JButton shuffle = StudioComponents.iconButton(StudioIcons.shuffle(StudioTheme.FG), "Sortear outras cores");
+        shuffle.addActionListener(e -> shuffle());
+        tools.add(shuffle);
+        blindButton = StudioComponents.iconButton(StudioIcons.eyeOff(StudioTheme.FG), "Esconder os nomes e tocar de ouvido");
+        blindButton.addActionListener(e -> {
+            blind = !blind;
+            render();
+        });
+        tools.add(blindButton);
 
-        voicingCombo = new JComboBox<>(VoicingStyle.values());
-        voicingCombo.setFont(StudioTheme.FONT_UI_SM);
-        voicingCombo.setBackground(StudioTheme.CARD);
-        voicingCombo.setForeground(StudioTheme.FG);
-        voicingCombo.setRenderer(new VoicingRenderer());
-        voicingCombo.addActionListener(e -> {
-            if (!updatingUi && voicingCombo.getSelectedItem() instanceof VoicingStyle vs) {
-                voicingStyle = vs;
-                refresh();
+        ideasButton = StudioComponents.studioButton("Sugestões", null);
+        playButton = StudioComponents.studioButton("Ouvir tudo", null);
+        playButton.addActionListener(e -> playSequence());
+        rhythmButton = StudioComponents.primaryButton("Treinar no ritmo", null);
+        rhythmButton.addActionListener(e -> sendToRhythm());
+        ideasButton.addActionListener(e -> StudioPopover.toggle(ideasButton, ideasPanel(), StudioPopover.Align.RIGHT, null));
+        tools.push(ideasButton);
+        tools.add(playButton);
+        tools.add(rhythmButton);
+        stage.add(tools, 0);
+
+        // --- Sequence ---
+        sequenceRow = new ViewLayout.EqualRow(6, 44);
+        stage.add(sequenceRow, 12);
+        sequenceActions = new ViewLayout.WrapRow(4, 0);
+        stage.add(sequenceActions, 2);
+
+        // --- Three functions, three chords each ---
+        JPanel columns = new JPanel(new GridLayout(1, sections.size(), 18, 0));
+        columns.setBackground(StudioTheme.BG);
+        for (int s = 0; s < sections.size(); s++) {
+            HarmonicSection section = sections.get(s);
+            ViewLayout.Column column = new ViewLayout.Column(StudioTheme.BG);
+            JComponent name = ChordViews.heading(section.name());
+            name.setToolTipText(section.subtitle());
+            column.add(name, 0);
+            List<ChordCard> sectionCards = new ArrayList<>();
+            for (int i = 0; i < section.slots().size(); i++) {
+                final int sec = s;
+                final int index = i;
+                ChordCard card = new ChordCard(() -> pickCard(sec, index));
+                sectionCards.add(card);
+                JPanel row = new JPanel(new BorderLayout(6, 0));
+                row.setBackground(StudioTheme.BG);
+                row.setPreferredSize(new Dimension(200, 68));
+                row.add(card, BorderLayout.CENTER);
+                PlusButton plus = new PlusButton("Juntar " + section.slots().get(i).roman() + " à sequência",
+                        () -> append(chordAt(sec, index)));
+                plus.setPreferredSize(new Dimension(36, 68));
+                row.add(plus, BorderLayout.EAST);
+                column.add(row, 6);
             }
-        });
-        headerSub.add(voicingCombo);
-
-        styleCombo = new JComboBox<>(STYLE_OPTIONS);
-        styleCombo.setFont(StudioTheme.FONT_UI_SM);
-        styleCombo.setBackground(StudioTheme.CARD);
-        styleCombo.setForeground(StudioTheme.FG);
-        styleCombo.setRenderer(new MatteRenderer());
-        styleCombo.addActionListener(e -> {
-            if (!updatingUi && styleCombo.getSelectedItem() instanceof String selected) {
-                controller.setPreferredStyle(toStoredStyle(selected));
-                shuffleVariations(false);
-            }
-        });
-        headerSub.add(styleCombo);
-
-        blindBtn = StudioComponents.studioButton("Cego", StudioIcons.eyeOff(StudioTheme.MUTED));
-        blindBtn.setFont(StudioTheme.FONT_UI_SM);
-        blindBtn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        ));
-        blindBtn.addActionListener(e -> {
-            blindMode = !blindMode;
-            refresh();
-        });
-        headerSub.add(blindBtn);
-
-        shuffleBtn = StudioComponents.iconButton(StudioIcons.shuffle(StudioTheme.FG), "Sortear variações de cor");
-        shuffleBtn.setPreferredSize(new Dimension(30, 28));
-        shuffleBtn.addActionListener(e -> shuffleVariations(true));
-        headerSub.add(shuffleBtn);
-
-        // --- North: Progression Builder bar + collapsible suggestions drawer ---
-        JPanel topStack = new JPanel();
-        topStack.setLayout(new BoxLayout(topStack, BoxLayout.Y_AXIS));
-        topStack.setBackground(StudioTheme.CONTENT);
-
-        JPanel builderBar = StudioComponents.roundedCard(new BorderLayout(10, 0), 6, 12);
-        builderBar.setPreferredSize(new Dimension(0, 48));
-        builderBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-
-        chipsRail = new JPanel();
-        chipsRail.setLayout(new BoxLayout(chipsRail, BoxLayout.X_AXIS));
-        chipsRail.setBackground(StudioTheme.CARD);
-
-        JScrollPane chipsScroll = new JScrollPane(chipsRail);
-        chipsScroll.setBorder(BorderFactory.createEmptyBorder());
-        chipsScroll.getViewport().setBackground(StudioTheme.CARD);
-        chipsScroll.setBackground(StudioTheme.CARD);
-        chipsScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
-        chipsScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        chipsScroll.getHorizontalScrollBar().setUnitIncrement(16);
-        builderBar.add(chipsScroll, BorderLayout.CENTER);
-
-        JPanel pinnedRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        pinnedRight.setBackground(StudioTheme.CARD);
-
-        suggestToggleBtn = StudioComponents.studioButton("Sugestões (0)", StudioIcons.spark(StudioTheme.WARNING));
-        suggestToggleBtn.setFont(StudioTheme.FONT_UI_SM);
-        suggestToggleBtn.addActionListener(e -> {
-            suggestionsOpen = !suggestionsOpen;
-            refresh();
-        });
-
-        playBuilderBtn = StudioComponents.primaryButton("Ouvir", StudioIcons.play(StudioTheme.PRIMARY_FG));
-        playBuilderBtn.setFont(StudioTheme.FONT_UI_SM);
-        playBuilderBtn.addActionListener(e -> playBuilderSequence());
-
-        sendMetroBtn = StudioComponents.studioButton("Metrônomo", StudioIcons.arrowUR(StudioTheme.FG));
-        sendMetroBtn.setFont(StudioTheme.FONT_UI_SM);
-        sendMetroBtn.addActionListener(e -> sendBuilderToMetronome());
-
-        clearBuilderBtn = StudioComponents.studioButton("Limpar", StudioIcons.trash(StudioTheme.MUTED));
-        clearBuilderBtn.setFont(StudioTheme.FONT_UI_SM);
-        clearBuilderBtn.addActionListener(e -> {
-            builder.clear();
-            controller.setPanelBuilder(builder);
-            suggestionsOpen = false;
-            refresh();
-        });
-
-        pinnedRight.add(suggestToggleBtn);
-        pinnedRight.add(playBuilderBtn);
-        pinnedRight.add(sendMetroBtn);
-        pinnedRight.add(clearBuilderBtn);
-        builderBar.add(pinnedRight, BorderLayout.EAST);
-
-        builderBar.setAlignmentX(Component.LEFT_ALIGNMENT);
-        topStack.add(builderBar);
-
-        // Collapsible 2-column suggestions drawer (default hidden)
-        suggestionsDrawer = new JPanel(new GridLayout(1, 2, 10, 0));
-        suggestionsDrawer.setBackground(StudioTheme.CONTENT);
-        suggestionsDrawer.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
-        suggestionsDrawer.setAlignmentX(Component.LEFT_ALIGNMENT);
-        suggestionsDrawer.setVisible(false);
-
-        JPanel arpCard = StudioComponents.sectionCard("DEDILHADO SUGERIDO", StudioTheme.CHART3);
-        arpSuggestionBox = new JPanel();
-        arpSuggestionBox.setLayout(new BoxLayout(arpSuggestionBox, BoxLayout.Y_AXIS));
-        arpSuggestionBox.setBackground(StudioTheme.CARD);
-        arpCard.add(arpSuggestionBox, BorderLayout.CENTER);
-        suggestionsDrawer.add(arpCard);
-
-        JPanel passCard = StudioComponents.sectionCard("PASSAGENS SUGERIDAS", StudioTheme.WARNING);
-        passingSuggestionsBox = new JPanel();
-        passingSuggestionsBox.setLayout(new BoxLayout(passingSuggestionsBox, BoxLayout.Y_AXIS));
-        passingSuggestionsBox.setBackground(StudioTheme.CARD);
-        passCard.add(passingSuggestionsBox, BorderLayout.CENTER);
-        suggestionsDrawer.add(passCard);
-
-        topStack.add(suggestionsDrawer);
-        add(topStack, BorderLayout.NORTH);
-
-        // --- Center: 3 Harmonic Sections ---
-        sectionsContainer = new JPanel();
-        sectionsContainer.setLayout(new BoxLayout(sectionsContainer, BoxLayout.Y_AXIS));
-        sectionsContainer.setBackground(StudioTheme.CONTENT);
-        add(sectionsContainer, BorderLayout.CENTER);
+            cards.add(sectionCards);
+            columns.add(column);
+        }
+        stage.add(columns, 6);
+        add(stage, BorderLayout.CENTER);
+        loadSequence();
+        render();
     }
+
+    // --- ModeView ---
 
     @Override
     public JComponent getHeaderSubComponent() {
-        return headerSub;
+        return null;
     }
 
     @Override
-    public void onModeShown() {
-        builder.clear();
-        builder.addAll(controller.getPanelBuilder());
-        refresh();
-    }
-
-    @Override
-    public void onModeHidden() {
-        // No local timers in GridPanel.
+    public boolean hasOwnKeyButton() {
+        return true;
     }
 
     @Override
     public void refresh() {
-        updatingUi = true;
-        try {
-            voicingCombo.setSelectedItem(voicingStyle);
-            styleCombo.setSelectedItem(toDisplayStyle(controller.getPreferredStyle()));
+        render();
+    }
 
-            blindBtn.setText(blindMode ? "Cego: ON" : "Cego");
-            blindBtn.setIcon(blindMode ? StudioIcons.eyeOff(StudioTheme.WARNING) : StudioIcons.eye(StudioTheme.MUTED));
-            StudioComponents.setToggleOn(blindBtn, blindMode);
-            blindBtn.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(blindMode ? StudioTheme.WARNING : StudioTheme.BORDER, 1),
-                    BorderFactory.createEmptyBorder(4, 8, 4, 8)
-            ));
+    @Override
+    public void onModeShown() {
+        loadSequence();
+        render();
+    }
 
-            List<PassingIdea> passingIdeas = computePassingIdeas();
-            int totalSuggestions = builder.isEmpty() ? 0 : (1 + passingIdeas.size());
-            suggestToggleBtn.setText("Sugestões (" + totalSuggestions + ")");
-            suggestToggleBtn.setEnabled(!builder.isEmpty());
-            StudioComponents.setToggleOn(suggestToggleBtn, suggestionsOpen && !builder.isEmpty());
+    @Override
+    public void onModeHidden() {
+        controller.stopSequence();
+    }
 
-            boolean hasBuilder = !builder.isEmpty();
-            playBuilderBtn.setEnabled(hasBuilder);
-            sendMetroBtn.setEnabled(hasBuilder);
-            clearBuilderBtn.setEnabled(hasBuilder);
+    @Override
+    public boolean onKeyAction(int keyCode, boolean shift, boolean repeat) {
+        if (keyCode != KeyEvent.VK_SPACE || repeat || sequence.isEmpty()) {
+            return false;
+        }
+        playSequence();
+        return true;
+    }
 
-            rebuildChipsRail();
-            rebuildSuggestionsDrawer(passingIdeas);
-            suggestionsDrawer.setVisible(suggestionsOpen && hasBuilder);
+    // --- Grid ---
 
-            rebuildSections();
+    private ChordSlot chordAt(int section, int index) {
+        return new ChordSlot(sections.get(section).slots().get(index).degreeOffset(), qualities.get(section)[index], voicing);
+    }
 
-            if (selectedSection >= 0 && selectedSlot >= 0 && !blindMode) {
-                VoicedChord sel = chordForSlot(selectedSection, selectedSlot);
-                pianoDock.setActiveChord(sel, sel.symbol() + "  ·  " + sel.formula());
-            } else if (blindMode) {
-                pianoDock.setState(
-                        null,
-                        "Modo Cego ativo — ouça os cartões sem ver as teclas",
-                        "roles",
-                        Collections.emptyMap(),
-                        Collections.emptySet(),
-                        Collections.emptySet(),
-                        controller.isShowPianoQwerty()
-                );
-            }
-        } finally {
-            updatingUi = false;
+    private void pickCard(int section, int index) {
+        gridSection = section;
+        gridIndex = index;
+        place = -1;
+        showGridChord();
+        controller.playChord(lit.voice(controller));
+        render();
+    }
+
+    private void showGridChord() {
+        if (gridSection >= 0) {
+            lit = chordAt(gridSection, gridIndex);
         }
     }
 
-    private void rebuildChipsRail() {
-        chipsRail.removeAll();
-        int keyPc = controller.getKeyPc();
-        AccidentalMode acc = controller.getAccidentalMode();
-        NotationStyle not = controller.getNotationStyle();
-
-        if (builder.isEmpty()) {
-            JLabel hint = new JLabel("Clique em + nos acordes abaixo para montar sua progressão (máx. " + MAX_BUILDER + ").");
-            hint.setFont(StudioTheme.FONT_UI_SM);
-            hint.setForeground(StudioTheme.MUTED);
-            chipsRail.add(hint);
-            chipsRail.add(Box.createHorizontalStrut(10));
-
-            JButton suggestProg = StudioComponents.studioButton("Sugerir Progressão", StudioIcons.spark(StudioTheme.PRIMARY));
-            suggestProg.setFont(StudioTheme.FONT_UI_SM);
-            suggestProg.addActionListener(e -> loadSuggestedProgression());
-            chipsRail.add(suggestProg);
-        } else {
-            for (int i = 0; i < builder.size(); i++) {
-                final int idx = i;
-                SavedChordEntry entry = builder.get(i);
-                ChordQuality q = ChordQuality.fromKey(entry.getQualityKey()).orElse(ChordQuality.MAJ9);
-                VoicingStyle vs = parseVoicing(entry.getVoicingName());
-                int rootPc = NoteName.wrapPc(keyPc + entry.getOffset());
-                VoicedChord chord = VoicingEngine.applyVoicing(rootPc, q, vs, acc, not, "", null);
-
-                JPanel chip = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 2));
-                chip.setBackground(StudioTheme.BG);
-                chip.setBorder(BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1));
-                chip.setMaximumSize(new Dimension(180, 32));
-                chip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-                JLabel numLbl = new JLabel(String.valueOf(i + 1));
-                numLbl.setFont(StudioTheme.FONT_MONO_BOLD);
-                numLbl.setForeground(StudioTheme.PRIMARY);
-                chip.add(numLbl);
-
-                JLabel symLbl = new JLabel(blindMode ? "?" : StudioComponents.formatChordHtml(chord.symbol(), 13));
-                symLbl.setForeground(StudioTheme.FG);
-                chip.add(symLbl);
-
-                JButton removeBtn = new JButton(StudioIcons.close(StudioTheme.MUTED));
-                removeBtn.setToolTipText("Remover acorde");
-                removeBtn.setBorder(BorderFactory.createEmptyBorder(1, 2, 1, 2));
-                removeBtn.setContentAreaFilled(false);
-                removeBtn.setFocusPainted(false);
-                removeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                removeBtn.addActionListener(e -> {
-                    builder.remove(idx);
-                    controller.setPanelBuilder(builder);
-                    refresh();
-                });
-                chip.add(removeBtn);
-
-                chip.addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mouseClicked(MouseEvent e) {
-                        controller.playChord(chord);
-                        if (!blindMode) {
-                            pianoDock.setActiveChord(chord, chord.symbol() + "  ·  " + chord.formula());
-                        }
-                    }
-                });
-
-                chipsRail.add(chip);
-                if (i < builder.size() - 1) {
-                    JLabel arrow = new JLabel("->");
-                    arrow.setFont(StudioTheme.FONT_MONO);
-                    arrow.setForeground(StudioTheme.BORDER_STRONG);
-                    chipsRail.add(Box.createHorizontalStrut(4));
-                    chipsRail.add(arrow);
-                    chipsRail.add(Box.createHorizontalStrut(4));
+    private void shuffle() {
+        String style = controller.getPreferredStyle();
+        List<ChordQuality> preferred = "Nenhum".equalsIgnoreCase(style)
+                ? List.of() : CurriculumCatalog.filteredLushQualities(style);
+        for (int s = 0; s < sections.size(); s++) {
+            List<GridSlot> slots = sections.get(s).slots();
+            for (int i = 0; i < slots.size(); i++) {
+                List<ChordQuality> all = slots.get(i).variations();
+                List<ChordQuality> fitting = all.stream().filter(preferred::contains).toList();
+                List<ChordQuality> pool = fitting.isEmpty() ? all : fitting;
+                if (!pool.isEmpty()) {
+                    qualities.get(s)[i] = pool.get(random.nextInt(pool.size()));
                 }
             }
         }
-        chipsRail.revalidate();
-        chipsRail.repaint();
+        showGridChord();
+        render();
     }
 
-    private void rebuildSuggestionsDrawer(List<PassingIdea> passingIdeas) {
-        arpSuggestionBox.removeAll();
-        passingSuggestionsBox.removeAll();
-        if (builder.isEmpty()) {
+    // --- Sequence ---
+
+    private void loadSequence() {
+        sequence.clear();
+        for (SavedChordEntry e : controller.getPanelBuilder()) {
+            sequence.add(ChordSlot.of(e));
+        }
+        place = Math.min(place, sequence.size() - 1);
+    }
+
+    private void append(ChordSlot slot) {
+        insert(sequence.size(), slot);
+    }
+
+    private void insert(int index, ChordSlot slot) {
+        if (sequence.size() >= MAX_CHORDS) {
+            controller.showToast("Cabem até " + MAX_CHORDS + " acordes.");
             return;
         }
+        sequence.add(index, slot);
+        saveSequence();
+    }
 
-        // Left: Arpeggio suggestion based on first chord in builder
-        SavedChordEntry first = builder.get(0);
-        ChordQuality firstQ = ChordQuality.fromKey(first.getQualityKey()).orElse(ChordQuality.MAJ9);
-        ArpeggioPattern arp = CurriculumCatalog.suggestArpPatternForBuilder(firstQ);
+    private void saveSequence() {
+        controller.setPanelBuilder(sequence.stream().map(ChordSlot::toEntry).toList());
+        render();
+    }
 
-        JLabel arpName = new JLabel(arp.name() + "  ·  " + arp.style() + "  ·  " + arp.bpm() + " BPM");
-        arpName.setFont(StudioTheme.FONT_UI_BOLD);
-        arpName.setForeground(StudioTheme.FG);
-        arpName.setAlignmentX(Component.LEFT_ALIGNMENT);
-        arpSuggestionBox.add(arpName);
-        arpSuggestionBox.add(Box.createVerticalStrut(4));
+    private void pickPlace(int index) {
+        place = index;
+        gridSection = -1;
+        lit = sequence.get(index);
+        controller.playChord(lit.voice(controller));
+        render();
+    }
 
-        JLabel arpDesc = new JLabel("<html><body style='width:320px'>" + StudioComponents.escapeHtml(arp.desc()) + "</body></html>");
-        arpDesc.setFont(StudioTheme.FONT_UI_SM);
-        arpDesc.setForeground(StudioTheme.MUTED);
-        arpDesc.setAlignmentX(Component.LEFT_ALIGNMENT);
-        arpSuggestionBox.add(arpDesc);
-        arpSuggestionBox.add(Box.createVerticalStrut(8));
+    private void removePlace() {
+        sequence.remove(place);
+        place = -1;
+        saveSequence();
+    }
 
-        JButton openArpBtn = StudioComponents.studioButton("Abrir", StudioIcons.arrowUR(StudioTheme.CHART3));
-        openArpBtn.setFont(StudioTheme.FONT_UI_SM);
-        openArpBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
-        openArpBtn.addActionListener(e -> {
-            if (navigate != null) {
-                navigate.accept(ModeId.ARPEGGIO);
+    private void playSequence() {
+        controller.playChordSequence(sequence.stream().map(s -> s.voice(controller)).toList(), controller.getReharmBpm());
+    }
+
+    private void sendToRhythm() {
+        controller.stopSequence();
+        controller.setCustomMetroChords(sequence.stream().map(ChordSlot::toEntry).toList());
+        navigate.accept(ModeId.METRONOME);
+    }
+
+    private void useSuggested() {
+        sequence.clear();
+        sequence.add(new ChordSlot(2, ChordQuality.M9, voicing));
+        sequence.add(new ChordSlot(7, ChordQuality.DOM13, voicing));
+        sequence.add(new ChordSlot(0, ChordQuality.MAJ9, voicing));
+        sequence.add(new ChordSlot(9, ChordQuality.M9, voicing));
+        place = -1;
+        saveSequence();
+    }
+
+    // --- Drawing ---
+
+    private void render() {
+        styles.setSelectedIndex(Math.max(0, STYLES.indexOf(controller.getPreferredStyle())));
+        StudioComponents.setToggleOn(blindButton, blind);
+        playButton.setEnabled(!sequence.isEmpty());
+        rhythmButton.setEnabled(!sequence.isEmpty());
+
+        for (int s = 0; s < sections.size(); s++) {
+            for (int i = 0; i < cards.get(s).size(); i++) {
+                ChordSlot slot = chordAt(s, i);
+                cards.get(s).get(i).show(slot.voice(controller), sections.get(s).slots().get(i).roman(), positionsOf(slot),
+                        s == gridSection && i == gridIndex, blind);
+            }
+        }
+        ViewLayout.rebuild(sequenceRow, this::fillSequence);
+        ViewLayout.rebuild(sequenceActions, this::fillSequenceActions);
+
+        if (blind || lit == null) {
+            dock.clearMarks();
+        } else {
+            VoicedChord chord = lit.voice(controller);
+            dock.setActiveChord(chord, chord.symbol() + ", " + chord.formula());
+        }
+        revalidate();
+        repaint();
+    }
+
+    /** Places this chord has in the sequence, such as "1, 4". */
+    private String positionsOf(ChordSlot slot) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < sequence.size(); i++) {
+            if (sequence.get(i).offset() == slot.offset() && sequence.get(i).quality() == slot.quality()) {
+                out.append(out.isEmpty() ? "" : ", ").append(i + 1);
+            }
+        }
+        return out.toString();
+    }
+
+    private void fillSequence() {
+        for (int i = 0; i < MAX_CHORDS; i++) {
+            if (i < sequence.size()) {
+                final int index = i;
+                JButton b = ChordViews.chordOption(blind ? "?" : sequence.get(i).symbol(controller), () -> pickPlace(index));
+                b.setBorder(BorderFactory.createEmptyBorder(6, 4, 6, 4));
+                b.getAccessibleContext().setAccessibleName((i + 1) + ", " + b.getText());
+                ChordViews.setSelected(b, i == place);
+                sequenceRow.add(b);
             } else {
-                controller.switchMode(ModeId.ARPEGGIO);
+                sequenceRow.add(new ChordViews.EmptyPlace());
             }
+        }
+    }
+
+    private void fillSequenceActions() {
+        if (sequence.isEmpty()) {
+            sequenceActions.add(ChordViews.caption("Use o + dos acordes para montar a sua sequência, ou"));
+            sequenceActions.add(ChordViews.link("comece com ii V I vi", this::useSuggested));
+            return;
+        }
+        if (place >= 0) {
+            sequenceActions.add(ChordViews.link("Remover acorde " + (place + 1), this::removePlace));
+        }
+        sequenceActions.add(ChordViews.link("Limpar a sequência", () -> {
+            sequence.clear();
+            place = -1;
+            saveSequence();
+        }));
+    }
+
+    /** An arpeggio for the first chord and passing chords for the gaps. */
+    private JPanel ideasPanel() {
+        ViewLayout.Column body = ChordViews.popoverBody();
+        if (sequence.isEmpty()) {
+            body.add(ChordViews.heading("Uma sequência para começar"), 0);
+            body.add(StudioComponents.exampleRow("ii V I vi", "neo-soul", () -> {
+                StudioPopover.closeTop(getRootPane());
+                useSuggested();
+            }), 8);
+            return body;
+        }
+        ArpeggioPattern pattern = CurriculumCatalog.suggestArpPatternForBuilder(sequence.get(0).quality());
+        body.add(ChordViews.heading("Dedilhado que combina"), 0);
+        JButton open = StudioComponents.studioButton(pattern.name() + ", " + pattern.bpm() + " BPM", null);
+        open.setToolTipText(pattern.desc());
+        open.addActionListener(e -> {
+            controller.setCustomMetroChords(sequence.stream().map(ChordSlot::toEntry).toList());
+            navigate.accept(ModeId.ARPEGGIO);
         });
-        arpSuggestionBox.add(openArpBtn);
+        body.add(open, 8);
 
-        // Right: Passing chord suggestions between consecutive chords
-        if (passingIdeas.isEmpty()) {
-            JLabel none = new JLabel("Adicione pelo menos 2 acordes para ver passagens.");
-            none.setFont(StudioTheme.FONT_UI_SM);
-            none.setForeground(StudioTheme.MUTED);
-            none.setAlignmentX(Component.LEFT_ALIGNMENT);
-            passingSuggestionsBox.add(none);
-        } else {
-            int keyPc = controller.getKeyPc();
-            AccidentalMode acc = controller.getAccidentalMode();
-            NotationStyle not = controller.getNotationStyle();
-            int shown = Math.min(4, passingIdeas.size());
-            for (int i = 0; i < shown; i++) {
-                PassingIdea idea = passingIdeas.get(i);
-                VoicedChord pChord = VoicingEngine.applyVoicing(
-                        idea.chord().rootPc(), idea.chord().quality(), voicingStyle, acc, not, "", null
-                );
-                int relOffset = NoteName.wrapPc(idea.chord().rootPc() - keyPc);
-
-                JPanel row = new JPanel(new BorderLayout(8, 0));
-                row.setBackground(StudioTheme.BG);
-                row.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(StudioTheme.BORDER, 1),
-                        BorderFactory.createEmptyBorder(5, 8, 5, 8)
-                ));
-                row.setAlignmentX(Component.LEFT_ALIGNMENT);
-                row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-
-                JLabel info = new JLabel(StudioComponents.formatChordHtml(pChord.symbol(), 13));
-                info.setForeground(StudioTheme.FG);
-                row.add(info, BorderLayout.WEST);
-
-                JLabel tag = new JLabel(idea.chord().tag());
-                tag.setFont(StudioTheme.FONT_UI_SM);
-                tag.setForeground(StudioTheme.MUTED);
-                row.add(tag, BorderLayout.CENTER);
-
-                JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-                btns.setBackground(StudioTheme.BG);
-                JButton hear = StudioComponents.iconButton(StudioIcons.play(StudioTheme.FG), "Ouvir passagem");
-                hear.setPreferredSize(new Dimension(26, 24));
-                hear.addActionListener(e -> {
-                    controller.playChord(pChord);
-                    if (!blindMode) {
-                        pianoDock.setActiveChord(pChord, pChord.symbol() + "  ·  " + idea.chord().tag());
-                    }
-                });
-                JButton add = StudioComponents.iconButton(StudioIcons.plus(StudioTheme.SUCCESS), "Inserir na progressão");
-                add.setPreferredSize(new Dimension(26, 24));
-                add.setEnabled(builder.size() < MAX_BUILDER);
-                add.addActionListener(e -> {
-                    if (builder.size() >= MAX_BUILDER) {
-                        controller.showToast("Limite máximo de " + MAX_BUILDER + " acordes atingido.");
-                        return;
-                    }
-                    int safePos = Math.max(0, Math.min(builder.size(), idea.insertIndex()));
-                    builder.add(safePos, new SavedChordEntry(
-                            relOffset, idea.chord().quality().key(), voicingStyle.name(), HarmonicFunction.PASSING.name()
-                    ));
-                    controller.setPanelBuilder(builder);
-                    refresh();
-                });
-                btns.add(hear);
-                btns.add(add);
-                row.add(btns, BorderLayout.EAST);
-
-                passingSuggestionsBox.add(row);
-                if (i < shown - 1) {
-                    passingSuggestionsBox.add(Box.createVerticalStrut(4));
+        body.add(ChordViews.heading("Acordes de passagem"), 16);
+        if (sequence.size() < 2) {
+            body.add(ChordViews.caption("Junte dois acordes para ver as passagens."), 6);
+            return body;
+        }
+        int shown = 0;
+        for (int i = 0; i + 1 < sequence.size() && shown < 6; i++) {
+            ChordSlot from = sequence.get(i);
+            ChordSlot to = sequence.get(i + 1);
+            for (ReharmEngine.PassingChord idea : ReharmEngine.passingChordsBetween(
+                    from.rootPc(controller), from.quality(), to.rootPc(controller), to.quality()).subList(0, 2)) {
+                if (shown++ < 6) {
+                    body.add(ideaRow(i + 1, new ChordSlot(idea.rootPc() - controller.getKeyPc(), idea.quality(), voicing), to, idea), 6);
                 }
             }
         }
-        arpSuggestionBox.revalidate();
-        arpSuggestionBox.repaint();
-        passingSuggestionsBox.revalidate();
-        passingSuggestionsBox.repaint();
+        return body;
     }
 
-    private void rebuildSections() {
-        sectionsContainer.removeAll();
-        for (int s = 0; s < sections.size(); s++) {
-            HarmonicSection sec = sections.get(s);
-            Color accent = functionColor(sec.function());
-
-            JPanel sectionBlock = new JPanel(new BorderLayout(0, 8));
-            sectionBlock.setBackground(StudioTheme.CONTENT);
-            sectionBlock.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            JPanel secHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-            secHeader.setBackground(StudioTheme.CONTENT);
-            JPanel bar = new JPanel();
-            bar.setBackground(accent);
-            bar.setPreferredSize(new Dimension(3, 14));
-            secHeader.add(bar);
-
-            JLabel secTitle = new JLabel(sec.name().toUpperCase(Locale.ROOT));
-            secTitle.setFont(StudioTheme.FONT_UI_BOLD);
-            secTitle.setForeground(accent);
-            secHeader.add(secTitle);
-
-            JLabel secSub = new JLabel(sec.subtitle());
-            secSub.setFont(StudioTheme.FONT_UI_SM);
-            secSub.setForeground(StudioTheme.MUTED);
-            secHeader.add(secSub);
-            sectionBlock.add(secHeader, BorderLayout.NORTH);
-
-            JPanel cardsRow = new JPanel(new GridLayout(1, 3, 10, 0));
-            cardsRow.setBackground(StudioTheme.CONTENT);
-            for (int c = 0; c < sec.slots().size(); c++) {
-                cardsRow.add(buildChordCard(s, c, sec.slots().get(c), sec.function(), accent));
-            }
-            sectionBlock.add(cardsRow, BorderLayout.CENTER);
-
-            sectionsContainer.add(sectionBlock);
-            if (s < sections.size() - 1) {
-                sectionsContainer.add(Box.createVerticalStrut(14));
-            }
-        }
-        sectionsContainer.revalidate();
-        sectionsContainer.repaint();
-    }
-
-    private JPanel buildChordCard(int secIdx, int slotIdx, GridSlot slot, HarmonicFunction fn, Color accent) {
-        VoicedChord chord = chordForSlot(secIdx, slotIdx);
-        boolean selected = (secIdx == selectedSection && slotIdx == selectedSlot);
-
-        StudioComponents.RoundedPanel card = new StudioComponents.RoundedPanel(new BorderLayout(0, 6), 20);
-        card.setBackground(selected ? StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.18f) : StudioTheme.CARD);
-        card.setBorderColor(selected ? StudioTheme.PRIMARY : StudioTheme.BORDER);
-        card.setBorderThickness(selected ? 1.5f : 1.0f);
-        card.setPreferredSize(new Dimension(220, 146));
-        card.setMinimumSize(new Dimension(180, 140));
-        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        card.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
-
-        // Top row: Roman badge + formula + order badges + "+" button
-        JPanel topRow = new JPanel(new BorderLayout(6, 0));
-        topRow.setOpaque(false);
-
-        JPanel topLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        topLeft.setOpaque(false);
-        StudioComponents.RoundedBadge romanBadge = StudioComponents.pillBadge(
-                slot.roman(),
-                StudioTheme.surfaceTint(StudioTheme.CARD, accent, 0.16f),
-                accent
-        );
-        romanBadge.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
-        topLeft.add(romanBadge);
-
-        JLabel formulaLbl = new JLabel(blindMode ? "Oculto" : chord.formula());
-        formulaLbl.setFont(StudioTheme.FONT_MONO);
-        formulaLbl.setForeground(StudioTheme.MUTED);
-        topLeft.add(formulaLbl);
-        topRow.add(topLeft, BorderLayout.WEST);
-
-        JPanel topRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
-        topRight.setOpaque(false);
-        List<Integer> positions = findBuilderPositions(slot.degreeOffset(), chord.quality());
-        for (Integer pos : positions) {
-            StudioComponents.RoundedBadge badge = StudioComponents.pillBadge(
-                    String.valueOf(pos),
-                    StudioTheme.PRIMARY,
-                    StudioTheme.PRIMARY_FG
-            );
-            badge.setBorder(BorderFactory.createEmptyBorder(2, 7, 2, 7));
-            topRight.add(badge);
-        }
-
-        JButton addBtn = StudioComponents.iconButton(StudioIcons.plus(StudioTheme.FG), "Adicionar à progressão");
-        addBtn.setPreferredSize(new Dimension(24, 24));
-        addBtn.addActionListener(e -> addToBuilder(slot.degreeOffset(), chord.quality(), fn));
-        topRight.add(addBtn);
-        topRow.add(topRight, BorderLayout.EAST);
-        card.add(topRow, BorderLayout.NORTH);
-
-        // Center: Chord symbol + notes
-        JPanel mid = new JPanel();
-        mid.setLayout(new BoxLayout(mid, BoxLayout.Y_AXIS));
-        mid.setOpaque(false);
-
-        JLabel symLbl = new JLabel(blindMode ? StudioComponents.formatChordHtml("?", 22) : StudioComponents.formatChordHtml(chord.symbol(), 22));
-        symLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-        mid.add(symLbl);
-        mid.add(Box.createVerticalStrut(3));
-
-        JLabel notesLbl = new JLabel(blindMode ? "Modo Cego — clique para ouvir" : String.join(" · ", chord.noteNames()));
-        notesLbl.setFont(StudioTheme.FONT_MONO);
-        notesLbl.setForeground(StudioTheme.MUTED);
-        notesLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-        mid.add(notesLbl);
-        card.add(mid, BorderLayout.CENTER);
-
-        // South: MiniPianoPanel or Oculto bar
-        if (blindMode) {
-            StudioComponents.RoundedPanel hiddenBar = new StudioComponents.RoundedPanel(new BorderLayout(), 12);
-            hiddenBar.setBackground(StudioTheme.BG);
-            hiddenBar.setBorderColor(StudioTheme.BORDER);
-            hiddenBar.setPreferredSize(new Dimension(180, 34));
-            JLabel hiddenLbl = new JLabel("Oculto", SwingConstants.CENTER);
-            hiddenLbl.setFont(StudioTheme.FONT_MONO_BOLD);
-            hiddenLbl.setForeground(StudioTheme.MUTED);
-            hiddenBar.add(hiddenLbl, BorderLayout.CENTER);
-            card.add(hiddenBar, BorderLayout.SOUTH);
-        } else {
-            PianoDockPanel.MiniPianoPanel mini = new PianoDockPanel.MiniPianoPanel();
-            mini.setChord(chord);
-            card.add(mini, BorderLayout.SOUTH);
-        }
-
-        card.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                selectedSection = secIdx;
-                selectedSlot = slotIdx;
-                controller.playChord(chord);
-                refresh();
-            }
+    private JPanel ideaRow(int index, ChordSlot slot, ChordSlot target, ReharmEngine.PassingChord idea) {
+        String symbol = slot.symbol(controller);
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.setBackground(StudioTheme.CARD);
+        StudioComponents.ExampleRow listen = StudioComponents.exampleRow(symbol, "antes de " + target.symbol(controller),
+                () -> controller.playChord(slot.voice(controller)));
+        listen.setToolTipText(idea.reason());
+        row.add(listen, BorderLayout.CENTER);
+        PlusButton add = new PlusButton("Inserir " + symbol, () -> {
+            StudioPopover.closeTop(getRootPane());
+            insert(index, slot);
         });
-        return card;
-    }
-
-    private void addToBuilder(int offset, ChordQuality q, HarmonicFunction fn) {
-        if (builder.size() >= MAX_BUILDER) {
-            controller.showToast("Limite máximo de " + MAX_BUILDER + " acordes na progressão.");
-            return;
-        }
-        builder.add(new SavedChordEntry(NoteName.wrapPc(offset), q.key(), voicingStyle.name(), fn.name()));
-        controller.setPanelBuilder(builder);
-        refresh();
-    }
-
-    private void loadSuggestedProgression() {
-        builder.clear();
-        builder.add(new SavedChordEntry(2, ChordQuality.M9.key(), voicingStyle.name(), HarmonicFunction.SUBDOMINANT.name()));
-        builder.add(new SavedChordEntry(7, ChordQuality.DOM13.key(), voicingStyle.name(), HarmonicFunction.DOMINANT.name()));
-        builder.add(new SavedChordEntry(0, ChordQuality.MAJ9.key(), voicingStyle.name(), HarmonicFunction.TONIC.name()));
-        builder.add(new SavedChordEntry(9, ChordQuality.M9.key(), voicingStyle.name(), HarmonicFunction.TONIC.name()));
-        controller.setPanelBuilder(builder);
-        controller.showToast("Progressão sugerida carregada (ii–V–I–vi).");
-        refresh();
-    }
-
-    private void playBuilderSequence() {
-        if (builder.isEmpty()) {
-            return;
-        }
-        int keyPc = controller.getKeyPc();
-        AccidentalMode acc = controller.getAccidentalMode();
-        NotationStyle not = controller.getNotationStyle();
-        List<VoicedChord> chords = new ArrayList<>(builder.size());
-        for (SavedChordEntry entry : builder) {
-            ChordQuality q = ChordQuality.fromKey(entry.getQualityKey()).orElse(ChordQuality.MAJ9);
-            VoicingStyle vs = parseVoicing(entry.getVoicingName());
-            int rootPc = NoteName.wrapPc(keyPc + entry.getOffset());
-            chords.add(VoicingEngine.applyVoicing(rootPc, q, vs, acc, not, "", null));
-        }
-        controller.playChordSequence(chords, 84);
-    }
-
-    private void sendBuilderToMetronome() {
-        if (builder.isEmpty()) {
-            return;
-        }
-        controller.setCustomMetroChords(builder);
-        controller.showToast("Progressão enviada ao Metrônomo.");
-        if (navigate != null) {
-            navigate.accept(ModeId.METRONOME);
-        } else {
-            controller.switchMode(ModeId.METRONOME);
-        }
-    }
-
-    private void shuffleVariations(boolean announce) {
-        String pref = controller.getPreferredStyle();
-        List<ChordQuality> preferredPool = (pref == null || pref.equalsIgnoreCase("Nenhum"))
-                ? List.of()
-                : CurriculumCatalog.filteredLushQualities(pref);
-
-        for (int s = 0; s < sections.size(); s++) {
-            HarmonicSection sec = sections.get(s);
-            ChordQuality[] arr = activeQualities.get(s);
-            for (int c = 0; c < sec.slots().size(); c++) {
-                List<ChordQuality> vars = sec.slots().get(c).variations();
-                if (vars.isEmpty()) {
-                    continue;
-                }
-                List<ChordQuality> candidates = new ArrayList<>();
-                for (ChordQuality q : vars) {
-                    if (preferredPool.contains(q)) {
-                        candidates.add(q);
-                    }
-                }
-                if (candidates.isEmpty()) {
-                    candidates = vars;
-                }
-                arr[c] = candidates.get(rng.nextInt(candidates.size()));
-            }
-        }
-        refresh();
-        if (announce) {
-            controller.showToast("Variações harmônicas atualizadas.");
-        }
-    }
-
-    private List<PassingIdea> computePassingIdeas() {
-        if (builder.size() < 2) {
-            return List.of();
-        }
-        int keyPc = controller.getKeyPc();
-        List<PassingIdea> result = new ArrayList<>();
-        for (int i = 0; i < builder.size() - 1; i++) {
-            SavedChordEntry from = builder.get(i);
-            SavedChordEntry to = builder.get(i + 1);
-            ChordQuality fromQ = ChordQuality.fromKey(from.getQualityKey()).orElse(ChordQuality.MAJ9);
-            ChordQuality toQ = ChordQuality.fromKey(to.getQualityKey()).orElse(ChordQuality.MAJ9);
-            List<ReharmEngine.PassingChord> pcs = CurriculumCatalog.suggestPassingIdeasForBuilder(
-                    from.getOffset(), fromQ, to.getOffset(), toQ, keyPc
-            );
-            for (ReharmEngine.PassingChord pc : pcs) {
-                result.add(new PassingIdea(i + 1, pc));
-            }
-        }
-        return result;
-    }
-
-    private List<Integer> findBuilderPositions(int offset, ChordQuality quality) {
-        int wrapped = NoteName.wrapPc(offset);
-        String key = quality.key();
-        List<Integer> positions = new ArrayList<>();
-        for (int i = 0; i < builder.size(); i++) {
-            SavedChordEntry e = builder.get(i);
-            if (NoteName.wrapPc(e.getOffset()) == wrapped && key.equals(e.getQualityKey())) {
-                positions.add(i + 1);
-            }
-        }
-        return positions;
-    }
-
-    private VoicedChord chordForSlot(int secIdx, int slotIdx) {
-        GridSlot slot = sections.get(secIdx).slots().get(slotIdx);
-        ChordQuality q = activeQualities.get(secIdx)[slotIdx];
-        int rootPc = NoteName.wrapPc(controller.getKeyPc() + slot.degreeOffset());
-        return VoicingEngine.applyVoicing(
-                rootPc, q, voicingStyle, controller.getAccidentalMode(), controller.getNotationStyle(), slot.roman(), null
-        );
-    }
-
-    private static Color functionColor(HarmonicFunction fn) {
-        return switch (fn) {
-            case TONIC -> StudioTheme.PRIMARY;
-            case SUBDOMINANT -> StudioTheme.SUCCESS;
-            case DOMINANT -> StudioTheme.WARNING;
-            case PASSING -> StudioTheme.CHART3;
-        };
-    }
-
-    private static VoicingStyle parseVoicing(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return VoicingStyle.ABERTO;
-        }
-        try {
-            return VoicingStyle.valueOf(raw.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ignored) {
-            return VoicingStyle.ABERTO;
-        }
-    }
-
-    private static String toStoredStyle(String display) {
-        if (display == null || display.startsWith("Nenhum")) {
-            return "Nenhum";
-        }
-        if (display.startsWith("Jazz")) {
-            return "Jazz";
-        }
-        return display;
-    }
-
-    private static String toDisplayStyle(String stored) {
-        if (stored == null || stored.isBlank() || stored.equalsIgnoreCase("Nenhum")) {
-            return STYLE_OPTIONS[0];
-        }
-        if (stored.equalsIgnoreCase("Jazz") || stored.equalsIgnoreCase("Lo-Fi")) {
-            return STYLE_OPTIONS[2];
-        }
-        for (String opt : STYLE_OPTIONS) {
-            if (opt.equalsIgnoreCase(stored)) {
-                return opt;
-            }
-        }
-        return STYLE_OPTIONS[0];
-    }
-
-    @SuppressWarnings("serial")
-    private static final class VoicingRenderer extends DefaultListCellRenderer {
-        @Override
-        public Component getListCellRendererComponent(
-                JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus
-        ) {
-            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            setFont(StudioTheme.FONT_UI_SM);
-            setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-            if (value instanceof VoicingStyle vs) {
-                setText(vs.label());
-            }
-            setBackground(isSelected ? StudioTheme.ACCENT : StudioTheme.CARD);
-            setForeground(StudioTheme.FG);
-            return this;
-        }
-    }
-
-    @SuppressWarnings("serial")
-    private static final class MatteRenderer extends DefaultListCellRenderer {
-        @Override
-        public Component getListCellRendererComponent(
-                JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus
-        ) {
-            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            setFont(StudioTheme.FONT_UI_SM);
-            setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-            setBackground(isSelected ? StudioTheme.ACCENT : StudioTheme.CARD);
-            setForeground(StudioTheme.FG);
-            return this;
-        }
+        add.setEnabled(sequence.size() < MAX_CHORDS);
+        add.setPreferredSize(new Dimension(40, 40));
+        row.add(add, BorderLayout.EAST);
+        return row;
     }
 }
