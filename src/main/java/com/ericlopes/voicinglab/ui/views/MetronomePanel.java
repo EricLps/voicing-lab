@@ -165,7 +165,6 @@ public final class MetronomePanel extends JPanel implements ModeView {
         progCombo.setFont(StudioTheme.FONT_UI_SM);
         progCombo.setBackground(StudioTheme.CARD);
         progCombo.setForeground(StudioTheme.FG);
-        progCombo.setFocusable(false);
         progCombo.setPreferredSize(new Dimension(240, 28));
         progCombo.setRenderer(new MatteRenderer());
         progCombo.addActionListener(e -> {
@@ -196,8 +195,6 @@ public final class MetronomePanel extends JPanel implements ModeView {
         bpmReadout.setPreferredSize(new Dimension(62, 24));
 
         bpmSlider = new JSlider(MIN_BPM, MAX_BPM, bpm);
-        bpmSlider.setBackground(StudioTheme.CARD);
-        bpmSlider.setFocusable(false);
         bpmSlider.setPreferredSize(new Dimension(130, 28));
         bpmSlider.addChangeListener(e -> {
             int val = bpmSlider.getValue();
@@ -225,7 +222,6 @@ public final class MetronomePanel extends JPanel implements ModeView {
         timeSigCombo.setFont(StudioTheme.FONT_MONO_BOLD);
         timeSigCombo.setBackground(StudioTheme.BG);
         timeSigCombo.setForeground(StudioTheme.FG);
-        timeSigCombo.setFocusable(false);
         timeSigCombo.setRenderer(new MatteRenderer());
         timeSigCombo.addActionListener(e -> {
             if (!updatingUi && timeSigCombo.getSelectedItem() instanceof String sig) {
@@ -375,7 +371,6 @@ public final class MetronomePanel extends JPanel implements ModeView {
         editorQualityCombo.setFont(StudioTheme.FONT_UI_SM);
         editorQualityCombo.setBackground(StudioTheme.BG);
         editorQualityCombo.setForeground(StudioTheme.FG);
-        editorQualityCombo.setFocusable(false);
         editorQualityCombo.setRenderer(new QualityRenderer());
         editorQualityCombo.addActionListener(e -> {
             if (!updatingUi && editorQualityCombo.getSelectedItem() instanceof ChordQuality q) {
@@ -393,7 +388,6 @@ public final class MetronomePanel extends JPanel implements ModeView {
         editorVoicingCombo.setFont(StudioTheme.FONT_UI_SM);
         editorVoicingCombo.setBackground(StudioTheme.BG);
         editorVoicingCombo.setForeground(StudioTheme.FG);
-        editorVoicingCombo.setFocusable(false);
         editorVoicingCombo.setRenderer(new VoicingRenderer());
         editorVoicingCombo.addActionListener(e -> {
             if (!updatingUi && editorVoicingCombo.getSelectedItem() instanceof VoicingStyle vs) {

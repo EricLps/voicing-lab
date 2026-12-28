@@ -128,7 +128,6 @@ public final class GridPanel extends JPanel implements ModeView {
         voicingCombo.setFont(StudioTheme.FONT_UI_SM);
         voicingCombo.setBackground(StudioTheme.CARD);
         voicingCombo.setForeground(StudioTheme.FG);
-        voicingCombo.setFocusable(false);
         voicingCombo.setRenderer(new VoicingRenderer());
         voicingCombo.addActionListener(e -> {
             if (!updatingUi && voicingCombo.getSelectedItem() instanceof VoicingStyle vs) {
@@ -142,7 +141,6 @@ public final class GridPanel extends JPanel implements ModeView {
         styleCombo.setFont(StudioTheme.FONT_UI_SM);
         styleCombo.setBackground(StudioTheme.CARD);
         styleCombo.setForeground(StudioTheme.FG);
-        styleCombo.setFocusable(false);
         styleCombo.setRenderer(new MatteRenderer());
         styleCombo.addActionListener(e -> {
             if (!updatingUi && styleCombo.getSelectedItem() instanceof String selected) {

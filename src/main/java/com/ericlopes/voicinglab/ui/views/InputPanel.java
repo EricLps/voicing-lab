@@ -159,7 +159,6 @@ public final class InputPanel extends JPanel implements ModeView {
         trailCombo.setFont(StudioTheme.FONT_UI_SM);
         trailCombo.setBackground(StudioTheme.CARD);
         trailCombo.setForeground(StudioTheme.FG);
-        trailCombo.setFocusable(false);
         trailCombo.setPreferredSize(new Dimension(170, 28));
         trailCombo.setRenderer(new MatteRenderer());
         trailCombo.addActionListener(e -> {
@@ -593,12 +592,12 @@ public final class InputPanel extends JPanel implements ModeView {
         postMatchRow.setVisible(matched);
         unmatchedRow.setVisible(!matched);
 
-        // Update PianoDock: keep user's played notes highlighted green on match (never jump keys!)
+        // Update PianoDock: the hint is an outline, played notes are lit (never jump keys!)
         Map<Integer, PianoDockPanel.KeyColor> colorMap = new HashMap<>();
+        Set<Integer> hint = new HashSet<>();
         if (hintOn && !matched) {
-            VoicedChord hintChord = buildTargetVoicing();
-            for (int m : hintChord.midiNotes()) {
-                colorMap.put(m, new PianoDockPanel.KeyColor(StudioTheme.PRIMARY, null));
+            for (int m : buildTargetVoicing().midiNotes()) {
+                hint.add(m);
             }
         }
         for (int m : activeMidis) {
@@ -622,7 +621,7 @@ public final class InputPanel extends JPanel implements ModeView {
                 readout,
                 "input",
                 colorMap,
-                Collections.emptySet(),
+                hint,
                 Collections.emptySet(),
                 controller.isShowPianoQwerty()
         );

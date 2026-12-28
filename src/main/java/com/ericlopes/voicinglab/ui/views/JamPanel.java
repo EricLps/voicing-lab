@@ -21,6 +21,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -110,6 +111,7 @@ public final class JamPanel extends JPanel implements ModeView {
 
         symbolLabel = new JLabel(StudioComponents.formatChordHtml("--", 48));
         symbolLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        symbolLabel.setHorizontalAlignment(SwingConstants.CENTER);
 
         formulaLabel = new JLabel("Aguardando notas no teclado");
         formulaLabel.setFont(StudioTheme.FONT_MONO);
@@ -258,10 +260,9 @@ public final class JamPanel extends JPanel implements ModeView {
             statusBadge.setText(exact ? "Exato" : "Mais próximo");
             Color badgeColor = exact ? StudioTheme.SUCCESS : StudioTheme.WARNING;
             statusBadge.setForeground(badgeColor);
-            statusBadge.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(badgeColor, 1),
-                    BorderFactory.createEmptyBorder(3, 10, 3, 10)
-            ));
+            if (statusBadge instanceof StudioComponents.RoundedBadge rb) {
+                rb.setPillBorderColor(badgeColor);
+            }
             symbolLabel.setText(StudioComponents.formatChordHtml(detected.symbol(), 48));
             formulaLabel.setText(detected.formula());
             vibeLabel.setText(detected.vibe());

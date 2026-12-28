@@ -34,7 +34,6 @@ import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -334,8 +333,6 @@ public final class CifraComposerDialog extends JDialog {
         bpmWrap.setBackground(StudioTheme.CARD);
         bpmSlider = new JSlider(MIN_BPM, MAX_BPM, selectedBpm);
         bpmSlider.setPreferredSize(new Dimension(110, 24));
-        bpmSlider.setBackground(StudioTheme.CARD);
-        bpmSlider.setFocusable(false);
         bpmLabel = new JLabel(selectedBpm + " BPM");
         bpmLabel.setFont(StudioTheme.FONT_MONO_BOLD);
         bpmLabel.setForeground(StudioTheme.FG);

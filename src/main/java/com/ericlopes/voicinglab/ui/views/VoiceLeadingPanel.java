@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -122,7 +123,6 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
         pairCombo.setFont(StudioTheme.FONT_UI_SM);
         pairCombo.setBackground(StudioTheme.CARD);
         pairCombo.setForeground(StudioTheme.FG);
-        pairCombo.setFocusable(false);
         pairCombo.setRenderer(new MatteRenderer());
         pairCombo.setPreferredSize(new Dimension(220, 28));
         pairCombo.addActionListener(e -> {
@@ -167,8 +167,6 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
 
         bpmSlider = new JSlider(MIN_BPM, MAX_BPM, bpm);
         bpmSlider.setPreferredSize(new Dimension(112, 24));
-        bpmSlider.setBackground(StudioTheme.CARD);
-        bpmSlider.setFocusable(false);
         controlsLeft.add(bpmSlider);
 
         bpmLabel = new JLabel(bpm + " BPM");
@@ -199,10 +197,10 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
         legendStrip.setBackground(StudioTheme.SIDEBAR);
         legendStrip.setBorderColor(StudioTheme.BORDER);
         legendStrip.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
-        legendStrip.add(solidLegend(StudioTheme.WARNING, "Mão Esq (move)"));
-        legendStrip.add(solidLegend(StudioTheme.SUCCESS, "Mão Dir (move)"));
-        legendStrip.add(dualLegend(StudioTheme.PRIMARY, StudioTheme.SUCCESS, "Permanece (Mão Dir)"));
-        legendStrip.add(dualLegend(StudioTheme.PRIMARY, StudioTheme.WARNING, "Permanece (Mão Esq)"));
+        legendStrip.add(solidLegend(StudioTheme.LEFT_HAND, "Mão Esq (move)"));
+        legendStrip.add(solidLegend(StudioTheme.RIGHT_HAND, "Mão Dir (move)"));
+        legendStrip.add(dualLegend(StudioTheme.PRIMARY, StudioTheme.RIGHT_HAND, "Permanece (Mão Dir)"));
+        legendStrip.add(dualLegend(StudioTheme.PRIMARY, StudioTheme.LEFT_HAND, "Permanece (Mão Esq)"));
         legendStrip.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         northWrap.add(topBar);
@@ -430,7 +428,7 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
             VoiceLeadingEngine.VoiceLink link = linkMap.get(toneIdx);
             boolean anchor = link != null && link.anchor();
             boolean swap = link != null && link.handSwap();
-            Color handColor = tone.hand() == Hand.LH ? StudioTheme.WARNING : StudioTheme.SUCCESS;
+            Color handColor = StudioTheme.colorForHand(tone.hand());
 
             StudioComponents.RoundedPanel row = new StudioComponents.RoundedPanel(new BorderLayout(10, 0), 14);
             row.setBackground(anchor ? StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.16f) : StudioTheme.BG);
@@ -505,16 +503,15 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
 
         Map<Integer, PianoDockPanel.KeyColor> colorMap = new HashMap<>(active.tones().size() * 2);
         for (ChordTone tone : active.tones()) {
-            Color moveColor = tone.hand() == Hand.LH ? StudioTheme.WARNING : StudioTheme.SUCCESS;
-            if (anchors.contains(tone.midi())) {
-                colorMap.put(tone.midi(), new PianoDockPanel.KeyColor(StudioTheme.PRIMARY, moveColor));
-            } else {
-                colorMap.put(tone.midi(), new PianoDockPanel.KeyColor(moveColor));
-            }
+            colorMap.put(tone.midi(), new PianoDockPanel.KeyColor(StudioTheme.colorForHand(tone.hand())));
         }
         Set<Integer> glow = activeGlowMidi >= 0 ? Set.of(activeGlowMidi) : Collections.emptySet();
         String label = (showingB ? "B: " : "A: ") + active.symbol() + "  ·  " + anchors.size() + " âncora(s)";
-        pianoDock.setState(active, label, "vl", colorMap, Collections.emptySet(), glow, controller.isShowPianoQwerty());
+        Set<Integer> other = new HashSet<>();
+        for (int midi : (showingB ? result.chordA() : result.chordB()).midiNotes()) {
+            other.add(midi);
+        }
+        pianoDock.setState(active, label, "vl", colorMap, other, glow, controller.isShowPianoQwerty());
     }
 
     private CurriculumCatalog.VlPair currentPair() {
@@ -657,7 +654,7 @@ public final class VoiceLeadingPanel extends JPanel implements ModeView {
                         lineColor = StudioTheme.PRIMARY;
                         g2.setStroke(STROKE_ANCHOR);
                     } else {
-                        lineColor = toneA.hand() == Hand.LH ? StudioTheme.WARNING : StudioTheme.SUCCESS;
+                        lineColor = StudioTheme.colorForHand(toneA.hand());
                         g2.setStroke(STROKE_MOVE);
                     }
 

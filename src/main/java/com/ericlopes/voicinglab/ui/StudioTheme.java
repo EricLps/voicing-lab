@@ -68,7 +68,6 @@ public final class StudioTheme {
 
     /** Minimum height of anything clickable. */
     public static final int CONTROL_HEIGHT = 36;
-    public static final int RAIL_WIDTH = 60;
     public static final int TOPBAR_HEIGHT = 60;
 
     // Fonts (minimum 12f everywhere), driven by FontChoice
@@ -418,13 +417,6 @@ public final class StudioTheme {
         int b = Math.round(base.getBlue() * inv + over.getBlue() * t);
         int a = Math.round(base.getAlpha() * inv + over.getAlpha() * t);
         return new Color(clampByte(r), clampByte(g), clampByte(b), clampByte(a));
-    }
-
-    /**
-     * Colour of a chord role; roles no longer carry a colour of their own.
-     */
-    public static Color colorForRole(com.ericlopes.voicinglab.theory.ToneRole role) {
-        return PRIMARY;
     }
 
     /**

@@ -104,7 +104,6 @@ public final class ReharmPanel extends JPanel implements ModeView {
         templateCombo.setFont(StudioTheme.FONT_UI_SM);
         templateCombo.setBackground(StudioTheme.CARD);
         templateCombo.setForeground(StudioTheme.FG);
-        templateCombo.setFocusable(false);
         templateCombo.setRenderer(new MatteRenderer());
         templateCombo.setPreferredSize(new Dimension(200, 28));
         templateCombo.addActionListener(e -> {
@@ -174,9 +173,9 @@ public final class ReharmPanel extends JPanel implements ModeView {
         hearOrigBtn.addActionListener(e -> playOriginalSequence());
         JButton hearReharmBtn = StudioComponents.studioButton("Ouvir Re-harm", StudioIcons.play(StudioTheme.PRIMARY));
         hearReharmBtn.addActionListener(e -> playReharmSequence());
-        JButton arpJumpBtn = StudioComponents.studioButton("Dedilhados", StudioIcons.arrowUR(StudioTheme.FG));
+        JButton arpJumpBtn = StudioComponents.studioButton("Dedilhados", null);
         arpJumpBtn.addActionListener(e -> transferAndNavigate(ModeId.ARPEGGIO));
-        JButton metroJumpBtn = StudioComponents.studioButton("Metrônomo", StudioIcons.arrowUR(StudioTheme.FG));
+        JButton metroJumpBtn = StudioComponents.studioButton("Metrônomo", null);
         metroJumpBtn.addActionListener(e -> transferAndNavigate(ModeId.METRONOME));
 
         bar2Right.add(hearOrigBtn);
@@ -947,7 +946,7 @@ public final class ReharmPanel extends JPanel implements ModeView {
         int activeMidi = midis[fillStep];
         controller.playNote(activeMidi, 0.55);
         Map<Integer, PianoDockPanel.KeyColor> colors = new HashMap<>(midis.length * 2);
-        Color handColor = "LH".equals(fill.hand()) ? StudioTheme.PRIMARY : StudioTheme.CHART3;
+        Color handColor = "LH".equals(fill.hand()) ? StudioTheme.LEFT_HAND : StudioTheme.RIGHT_HAND;
         for (int m : midis) {
             colors.put(m, new PianoDockPanel.KeyColor(handColor));
         }

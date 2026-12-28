@@ -155,7 +155,6 @@ public final class EarPanel extends JPanel implements ModeView {
         contentCombo.setFont(StudioTheme.FONT_UI_SM);
         contentCombo.setBackground(StudioTheme.CARD);
         contentCombo.setForeground(StudioTheme.FG);
-        contentCombo.setFocusable(false);
         contentCombo.setRenderer(new MatteRenderer());
         contentCombo.addActionListener(e -> {
             if (!updatingUi && contentCombo.getSelectedItem() instanceof ContentItem item) {
@@ -802,7 +801,7 @@ public final class EarPanel extends JPanel implements ModeView {
     }
 
     @SuppressWarnings("serial")
-    private static final class CirclePlayButton extends JButton {
+    private static final class CirclePlayButton extends StudioComponents.RoundedButton {
         private static final int SIZE = 56;
         private boolean hovered;
 
@@ -847,6 +846,7 @@ public final class EarPanel extends JPanel implements ModeView {
                 int ix = (w - icon.getIconWidth()) / 2 + 2;
                 int iy = (h - icon.getIconHeight()) / 2;
                 icon.paintIcon(this, g2, ix, iy);
+                StudioComponents.paintFocusRing(g2, this, SIZE);
             } finally {
                 g2.dispose();
             }

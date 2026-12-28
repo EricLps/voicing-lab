@@ -32,7 +32,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
@@ -52,7 +51,6 @@ public final class WorkoutPanel extends JPanel implements ModeView {
     private static final int TOTAL_SECONDS = 300;
     private static final int PHASE2_START_REMAINING = 180;
     private static final int MAX_WORKOUT_BPM = 160;
-    private static final Font FONT_TIMER_HERO = StudioTheme.FONT_MONO_BOLD.deriveFont(46.0f);
 
     private final Color bgCardActive;
     private final Border cardPad = BorderFactory.createEmptyBorder(18, 18, 18, 18);
@@ -123,7 +121,6 @@ public final class WorkoutPanel extends JPanel implements ModeView {
         progCombo.setFont(StudioTheme.FONT_UI_SM);
         progCombo.setBackground(StudioTheme.CARD);
         progCombo.setForeground(StudioTheme.FG);
-        progCombo.setFocusable(false);
         progCombo.setRenderer(new MatteRenderer());
         progCombo.setPreferredSize(new Dimension(210, 28));
         progCombo.addActionListener(e -> {
@@ -150,7 +147,7 @@ public final class WorkoutPanel extends JPanel implements ModeView {
         phaseBadge.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         timerLabel = new JLabel("05:00");
-        timerLabel.setFont(FONT_TIMER_HERO);
+        timerLabel.setFont(StudioTheme.FONT_CHORD_HERO);
         timerLabel.setForeground(StudioTheme.FG);
         timerLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -500,7 +497,7 @@ public final class WorkoutPanel extends JPanel implements ModeView {
             formulaLbl.setForeground(StudioTheme.MUTED);
             formulaLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JLabel trickLbl = new JLabel("<html><body style='width:180px'>" + StudioComponents.escapeHtml(chord.handTrick()) + "</body></html>");
+            JLabel trickLbl = new JLabel("<html><body style='width:140px'>" + StudioComponents.escapeHtml(chord.handTrick()) + "</body></html>");
             trickLbl.setFont(StudioTheme.FONT_UI_SM);
             trickLbl.setForeground(StudioTheme.MUTED);
             trickLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
