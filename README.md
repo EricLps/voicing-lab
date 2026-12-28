@@ -6,12 +6,12 @@ Aplicativo desktop nativo em Java para estudo prático de **voicings sofisticado
 
 ## Principais Recursos
 
-- **Seis áreas no topo:** *Hoje*, *Teoria* (Lições, Exercícios), *Voicings* (Aulas, Trilhas), *Praticar* (Ouvido, Condução, Arpejos, Ritmo), *Compor* (Rearmonizar, Grade, Jam) e *Livre*. Um clique na área abre a última tela usada nela; a barra cinza troca entre as telas irmãs e o botão **i** explica a tela atual. *Hoje*, *Lições* e *Exercícios* ainda mostram uma tela provisória.
+- **Seis áreas no topo:** *Hoje*, *Teoria* (Lições, Exercícios), *Voicings* (Aulas, Trilhas), *Praticar* (Ouvido, Condução, Arpejos, Ritmo), *Compor* (Rearmonizar, Grade, Jam) e *Livre*. Um clique na área abre a última tela usada nela; a barra cinza troca entre as telas irmãs e o botão **i** explica a tela atual. O app abre em *Hoje*, com um plano curto montado a partir do seu progresso real.
 - **Telas de estudo**
   1. **Aulas (10 módulos / 40 acordes):** comparação *Antes → Depois*, blocos didáticos (*Por que soa bonito*, *Como montar nas mãos* com atalho de professor, *Onde usar*), 5 voicings (`Aberto`, `Fechado`, `Drop-2`, `Rootless`, `Inversão`) e progresso salvo.
   2. **Grade:** acordes agrupados por função (*Tônica*, *Subdominante*, *Dominante*), modo *Cego*, construtor de progressão em linha única com sugestões retráteis de dedilhado e acordes de passagem.
   3. **Ritmo:** barra de progresso suave, contorno do próximo acorde nas teclas no último tempo, compassos `4/4`, `3/4` e `2/4`, BPM `50–150` e editor de progressões próprias (2 a 8 compassos).
-  4. **Trilhas:** 12 trilhas (`C` a `B`) cobrindo **todos os 18 acordes** em 3 níveis (*Base*, *Bonitos*, *Avançados*), modo *Aleatório*, `Sustain`, `Dica`, `Auto`, histórico limitado e envio direto para *Arpejos* ou *Minha Progressão*.
+  4. **Trilhas:** mapa dos **18 acordes nos 12 tons**, que enche conforme você avança. Para dominar um acorde: 3 vezes de memória, 2 dentro de uma progressão e 1 nos exercícios, sem dica. Acordes descobertos em versões anteriores valem uma vez de memória.
   5. **Ouvido:** *Notas Básicas*, *Acordes Básicos* e *Acordes Bonitos*; modos *Sem Input* (digitar cifra BR/US/Jazz ou montar no teclado na tela) e *Com Input* (MIDI/QWERTY ao vivo), arpejo lento, nota tônica e meta de sessão.
   6. **Arpejos:** 6 padrões com mão (`LH`/`RH`) e dedo sugerido (`1–5`), modo *Loop (Ouvir)* e *Treinar (Input)* nota a nota.
   7. **Condução:** 8 pares essenciais montados com **2 notas na mão esquerda + 3 notas fechadas na direita**, inversão otimizada para maximizar âncoras, curvas ligando cada voz e **contorno do outro acorde** nas teclas.
@@ -102,7 +102,7 @@ No botão **Som e cifra** do topo, você pode carregar um arquivo `.sf2` ou `.dl
 | `Z..M` / `Q..U` | Tocar piano pelo teclado do PC (`C3` a `B4`), em qualquer tela |
 | `Espaço` | Ouvir o acorde ou iniciar e parar |
 | `↑` / `↓` | Transpor o tom em 1 semitom |
-| `←` / `→` | Acorde anterior ou próximo em Aulas e Trilhas |
+| `←` / `→` | Acorde anterior ou próximo em Aulas; em Trilhas as quatro setas andam pelo mapa |
 | `Shift+V` | Trocar a abertura nas Aulas |
 | `Shift+R` | Esconder ou mostrar as notas nas Aulas |
 | `Tab` | Navegar pelos controles; `Espaço` e as setas passam a agir no controle em foco |
