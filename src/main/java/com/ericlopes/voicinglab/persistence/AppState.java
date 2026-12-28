@@ -32,6 +32,7 @@ public class AppState {
     public static final int MAX_SOLVED_CHALLENGES = 512;
     public static final int MAX_MASTERY_ENTRIES = 216;
     public static final int MAX_LAST_SCREENS = 16;
+    public static final int MAX_VOICING_CHORD = 31;
 
     private static final Set<String> ALLOWED_ACCIDENTALS = Set.of("FLAT", "SHARP");
     private static final Set<String> ALLOWED_NOTATIONS = Set.of("BR", "US", "INTL");
@@ -74,6 +75,9 @@ public class AppState {
     private Map<String, String> lastScreens = new LinkedHashMap<>();
     private String fontId = "";
     private String buttonShape = "SOFT";
+    private boolean discoveriesMigrated = false;
+    private String voicingLesson = "";
+    private int voicingChord = 0;
 
     public AppState() {
     }
@@ -292,6 +296,33 @@ public class AppState {
         this.buttonShape = buttonShape;
     }
 
+    /** True once {@link #getDiscoveredChords()}, kept by earlier versions, was credited to the trail map. */
+    public boolean isDiscoveriesMigrated() {
+        return discoveriesMigrated;
+    }
+
+    public void setDiscoveriesMigrated(boolean discoveriesMigrated) {
+        this.discoveriesMigrated = discoveriesMigrated;
+    }
+
+    /** Id of the voicing lesson last studied; empty before the first one. */
+    public String getVoicingLesson() {
+        return voicingLesson;
+    }
+
+    public void setVoicingLesson(String voicingLesson) {
+        this.voicingLesson = voicingLesson;
+    }
+
+    /** Index of the chord last studied inside {@link #getVoicingLesson()}. */
+    public int getVoicingChord() {
+        return voicingChord;
+    }
+
+    public void setVoicingChord(int voicingChord) {
+        this.voicingChord = voicingChord;
+    }
+
     /**
      * Returns a deep copy of this state object.
      */
@@ -353,6 +384,9 @@ public class AppState {
         copy.setLastScreens(lastScreens);
         copy.fontId = fontId;
         copy.buttonShape = buttonShape;
+        copy.discoveriesMigrated = discoveriesMigrated;
+        copy.voicingLesson = voicingLesson;
+        copy.voicingChord = voicingChord;
         return copy;
     }
 
@@ -385,6 +419,8 @@ public class AppState {
         lastScreens = sanitizeLastScreens(lastScreens);
         fontId = matches(IDENTIFIER, fontId) ? fontId : "";
         buttonShape = sanitizeEnum(buttonShape, ALLOWED_BUTTON_SHAPES, "SOFT");
+        voicingLesson = matches(IDENTIFIER, voicingLesson) ? voicingLesson : "";
+        voicingChord = voicingLesson.isEmpty() ? 0 : clamp(voicingChord, 0, MAX_VOICING_CHORD);
     }
 
     static int clamp(int value, int min, int max) {

@@ -92,6 +92,16 @@ public enum TrailQuality {
         return Optional.empty();
     }
 
+    /** Trail type of a voicing engine quality. */
+    public static Optional<TrailQuality> fromChordQuality(ChordQuality quality) {
+        for (TrailQuality candidate : values()) {
+            if (candidate.chordQuality == quality) {
+                return Optional.of(candidate);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Three chords in which this quality appears on {@code rootPc}; see {@link #contextIndex()}. */
     List<ChordKey> context(int rootPc) {
         return neighbours().stream().map(n -> new ChordKey(Math.floorMod(rootPc + n.offset(), 12), n.quality())).toList();
