@@ -1,0 +1,3472 @@
+{
+ "levels": [
+  "Base",
+  "Harmonia",
+  "Cor",
+  "Movimento"
+ ],
+ "lessons": [
+  {
+   "id": "t1",
+   "level": "Base",
+   "title": "Notas e teclado",
+   "subtitle": "Os nomes das teclas",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "notas",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Sete notas que se repetem",
+     "text": "Toda a música do piano usa sete nomes: C é dó, D é ré, E é mi, F é fá, G é sol, A é lá e B é si. Depois do B tudo recomeça, só que mais agudo.",
+     "examples": [
+      {
+       "label": "De C a C",
+       "degrees": "!1 2 3 4 5 6 7M 8",
+       "caption": "As sete brancas e a volta ao C"
+      },
+      {
+       "label": "Só o C",
+       "degrees": "!1 8",
+       "caption": "A mesma nota, grave e aguda"
+      }
+     ],
+     "tip": "Fale o nome em voz alta enquanto toca. Fixa muito mais rápido do que só olhar.",
+     "challenge": {
+      "prompt": "Toque C, D e E",
+      "degrees": "!1 2 3"
+     }
+    },
+    {
+     "title": "Ache o C pelas teclas pretas",
+     "text": "As pretas vêm em grupos de 2 e de 3. O C é sempre a branca logo à esquerda do grupo de 2. O F é a branca logo à esquerda do grupo de 3.",
+     "examples": [
+      {
+       "label": "Grupo de 2",
+       "degrees": "!1 b2 b3",
+       "caption": "C e as duas pretas ao lado"
+      },
+      {
+       "label": "Grupo de 3",
+       "degrees": "!4 b5 b6 b7",
+       "caption": "F e as três pretas ao lado"
+      }
+     ],
+     "tip": "Use C e F como placas de rua. As outras notas você acha a partir delas.",
+     "challenge": {
+      "prompt": "Toque o C e o F",
+      "degrees": "!1 4"
+     }
+    },
+    {
+     "title": "Oitava: igual, só que mais alta",
+     "text": "De um C até o próximo C há uma oitava. As duas notas soam tão parecidas que recebem o mesmo nome. O número ao lado, como em C4, diz em qual região do piano ela está.",
+     "examples": [
+      {
+       "label": "Oitava de C",
+       "degrees": "!1 8",
+       "caption": "Soam como uma só"
+      },
+      {
+       "label": "Oitava de G",
+       "degrees": "!5 5",
+       "caption": "O mesmo efeito em outra nota"
+      }
+     ],
+     "tip": "O C4 é o dó central, perto do meio do teclado.",
+     "challenge": null
+    },
+    {
+     "title": "Sustenido e bemol",
+     "text": "O # sobe uma tecla e o b desce uma tecla. Por isso a mesma tecla preta tem dois nomes: C# e Db são o mesmo som.",
+     "examples": [
+      {
+       "label": "C e C#",
+       "degrees": "!1 #1",
+       "caption": "Uma tecla acima do C"
+      },
+      {
+       "label": "D e Db",
+       "degrees": "!b2 2",
+       "caption": "A mesma preta, vista do D"
+      },
+      {
+       "label": "F e F#",
+       "degrees": "!4 #4",
+       "caption": "Também chamada de Gb"
+      }
+     ],
+     "tip": "O nome certo depende do tom. Em um tom com bemóis, escreve-se Db e não C#.",
+     "challenge": {
+      "prompt": "Toque o Bb, a preta à esquerda do B",
+      "degrees": "!b7"
+     }
+    },
+    {
+     "title": "Letra não é acorde",
+     "text": "C sozinho em uma cifra quer dizer o acorde de dó maior, com três notas. Quando falamos de uma tecla, C é só a nota dó. O contexto separa os dois.",
+     "examples": [
+      {
+       "label": "Nota C",
+       "degrees": "!1",
+       "caption": "Uma tecla"
+      },
+      {
+       "label": "Acorde C",
+       "degrees": "!1 3 5",
+       "caption": "C, E e G juntas"
+      }
+     ],
+     "tip": "Nos exercícios, \"toque a nota\" pede uma tecla e \"monte\" pede um acorde.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "level": "Base",
+   "title": "Tom e semitom",
+   "subtitle": "A régua da música",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "semitom",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Semitom é a tecla vizinha",
+     "text": "É a menor distância do piano. Vale a vizinha imediata, seja branca ou preta.",
+     "examples": [
+      {
+       "label": "C e Db",
+       "degrees": "!1 b2",
+       "caption": "Branca para preta"
+      },
+      {
+       "label": "E e F",
+       "degrees": "!3 4",
+       "caption": "Branca para branca"
+      },
+      {
+       "label": "B e C",
+       "degrees": "!7M 8",
+       "caption": "Também sem preta no meio"
+      }
+     ],
+     "tip": "Semitom soa apertado, como o tema do filme Tubarão.",
+     "challenge": {
+      "prompt": "Toque E e a tecla vizinha acima",
+      "degrees": "!3 4"
+     }
+    },
+    {
+     "title": "Tom são dois semitons",
+     "text": "Pule uma tecla e você andou um tom. Conte as teclas, não as cores: de E a F# é um tom, mesmo saindo de uma branca para uma preta.",
+     "examples": [
+      {
+       "label": "C e D",
+       "degrees": "!1 2",
+       "caption": "Pula uma preta"
+      },
+      {
+       "label": "E e F#",
+       "degrees": "!3 #4",
+       "caption": "Pula o F"
+      },
+      {
+       "label": "Bb e C",
+       "degrees": "!b7 8",
+       "caption": "Pula o B"
+      }
+     ],
+     "tip": "Conte sempre o movimento, não a tecla de saída. De C a D são dois passos.",
+     "challenge": {
+      "prompt": "Toque F e a nota um tom acima",
+      "degrees": "!4 5"
+     }
+    },
+    {
+     "title": "Onde não há preta no meio",
+     "text": "Entre E e F e entre B e C não existe tecla preta. Essas brancas já estão a meio tom. É por isso que o teclado não é regular.",
+     "examples": [
+      {
+       "label": "E e F",
+       "degrees": "!3 4",
+       "caption": "Meio tom"
+      },
+      {
+       "label": "B e C",
+       "degrees": "!7M 8",
+       "caption": "Meio tom"
+      },
+      {
+       "label": "F e G",
+       "degrees": "!4 5",
+       "caption": "Um tom, há preta no meio"
+      }
+     ],
+     "tip": "Quase todo erro de conta no começo acontece nesses dois pontos.",
+     "challenge": null
+    },
+    {
+     "title": "A escala cromática",
+     "text": "Tocar todas as teclas em ordem, de semitom em semitom, dá doze sons. São todos os sons que o piano tem antes de repetir.",
+     "examples": [
+      {
+       "label": "Os doze sons",
+       "degrees": "!1 b2 2 b3 3 4 b5 5 b6 6 b7 7M 8",
+       "caption": "Um semitom de cada vez"
+      }
+     ],
+     "tip": "Doze sons, doze tons. Por isso o mapa da Trilha tem doze linhas.",
+     "challenge": null
+    },
+    {
+     "title": "Medir em semitons",
+     "text": "Toda distância pode ser contada em semitons. Você vai usar três números o tempo todo: 3, 4 e 7.",
+     "examples": [
+      {
+       "label": "3 semitons",
+       "degrees": "1 b3",
+       "caption": "Terça menor"
+      },
+      {
+       "label": "4 semitons",
+       "degrees": "1 3",
+       "caption": "Terça maior"
+      },
+      {
+       "label": "7 semitons",
+       "degrees": "1 5",
+       "caption": "Quinta justa"
+      }
+     ],
+     "tip": "Com 4 + 3 você monta um acorde maior. Com 3 + 4, um menor.",
+     "challenge": {
+      "prompt": "Suba 7 semitons a partir de {k}: toque as duas",
+      "degrees": "1 5"
+     }
+    }
+   ]
+  },
+  {
+   "id": "t3",
+   "level": "Base",
+   "title": "Escala maior",
+   "subtitle": "A fórmula que gera os tons",
+   "examGoal": 4,
+   "exam": [
+    {
+     "kind": "escalas",
+     "detail": 1
+    }
+   ],
+   "cards": [
+    {
+     "title": "Tom, tom, semitom",
+     "text": "A fórmula completa é tom, tom, semitom, tom, tom, tom, semitom. Comece em qualquer tecla, siga os passos e a escala maior aparece.",
+     "examples": [
+      {
+       "label": "Escala de {k}",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "Sete notas e a volta"
+      },
+      {
+       "label": "Primeira metade",
+       "degrees": "1 2 3 4",
+       "caption": "Tom, tom, semitom"
+      },
+      {
+       "label": "Segunda metade",
+       "degrees": "5 6 7M 8",
+       "caption": "O mesmo desenho de novo"
+      }
+     ],
+     "tip": "As duas metades são iguais, separadas por um tom. Aprenda quatro notas e você já sabe as oito.",
+     "challenge": {
+      "prompt": "Toque a primeira metade de {k}",
+      "degrees": "1 2 3 4"
+     }
+    },
+    {
+     "title": "Cada nota ganha um número",
+     "text": "Esses números são os graus. Em {k} maior, o 1 é {k}, o 3 é {3} e o 5 é {5}. Tudo o que vem depois, acordes, tensões e progressões, usa esses números.",
+     "examples": [
+      {
+       "label": "Grau 1",
+       "degrees": "1",
+       "caption": "{k}, a tônica"
+      },
+      {
+       "label": "Grau 3",
+       "degrees": "3",
+       "caption": "{3}, define maior ou menor"
+      },
+      {
+       "label": "Grau 5",
+       "degrees": "5",
+       "caption": "{5}, dá firmeza"
+      },
+      {
+       "label": "Grau 7M",
+       "degrees": "7M",
+       "caption": "{7M}, puxa de volta para {k}"
+      }
+     ],
+     "tip": "Pense em números, não em letras. Os números servem para os 12 tons.",
+     "challenge": {
+      "prompt": "Toque os graus 1, 3 e 5 de {k}",
+      "degrees": "1 3 5"
+     }
+    },
+    {
+     "title": "Repouso e tensão dentro da escala",
+     "text": "As notas não pesam igual. 1, 3 e 5 descansam. 2, 4, 6 e 7M querem andar. A mais inquieta é a 7M, a um semitom da tônica.",
+     "examples": [
+      {
+       "label": "7M resolve em 8",
+       "degrees": "7M 8",
+       "caption": "{7M} sobe para {k}"
+      },
+      {
+       "label": "4 resolve em 3",
+       "degrees": "4 | 3",
+       "caption": "{4} desce para {3}"
+      },
+      {
+       "label": "Parar na 7M",
+       "degrees": "1 2 3 4 5 6 7M",
+       "caption": "Falta algo no fim"
+      }
+     ],
+     "tip": "Toque a escala e pare na 7M. O incômodo que você sente é a base da harmonia.",
+     "challenge": null
+    },
+    {
+     "title": "A fórmula vale em qualquer nota",
+     "text": "Troque o tom no botão acima: as teclas mudam, as distâncias não. Em {k} maior as notas são {1}, {2}, {3}, {4}, {5}, {6} e {7M}.",
+     "examples": [
+      {
+       "label": "Escala de {k}",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "Troque o tom e ouça de novo"
+      }
+     ],
+     "tip": "Cada letra aparece uma única vez na escala. É por isso que F maior tem Bb e não A#.",
+     "challenge": {
+      "prompt": "Toque a escala inteira de {k}",
+      "degrees": "1 2 3 4 5 6 7M"
+     }
+    },
+    {
+     "title": "Quantos acidentes tem cada tom",
+     "text": "C maior não tem pretas. A cada quinta que você sobe entra um sustenido: G tem 1, D tem 2, A tem 3. A cada quarta entra um bemol: F tem 1, Bb tem 2, Eb tem 3.",
+     "examples": [
+      {
+       "label": "Escala de {k}",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "Conte as pretas"
+      },
+      {
+       "label": "Quinta acima",
+       "degrees": "5 6 7M 1 2 3 #4 5",
+       "caption": "A escala de {5}: só uma nota muda"
+      }
+     ],
+     "tip": "Tons vizinhos dividem seis das sete notas. Por isso soa natural passar de um para o outro.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t4",
+   "level": "Base",
+   "title": "Intervalos",
+   "subtitle": "A distância entre duas notas",
+   "examGoal": 10,
+   "exam": [
+    {
+     "kind": "intervalos",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Um nome para cada distância",
+     "text": "O número vem da contagem de letras, incluindo a primeira: de C a E são três letras, então é uma terça. Maior, menor ou justa diz o tamanho exato.",
+     "examples": [
+      {
+       "label": "Segunda maior",
+       "degrees": "1 2",
+       "caption": "2 semitons"
+      },
+      {
+       "label": "Terça maior",
+       "degrees": "1 3",
+       "caption": "4 semitons"
+      },
+      {
+       "label": "Quarta justa",
+       "degrees": "1 4",
+       "caption": "5 semitons"
+      },
+      {
+       "label": "Quinta justa",
+       "degrees": "1 5",
+       "caption": "7 semitons"
+      }
+     ],
+     "tip": "Cante as duas notas. O ouvido aprende o intervalo antes da conta.",
+     "challenge": null
+    },
+    {
+     "title": "Terças: alegre ou triste",
+     "text": "A terça maior tem 4 semitons e a menor tem 3. Uma única tecla muda o clima inteiro, e é ela que decide se o acorde é maior ou menor.",
+     "examples": [
+      {
+       "label": "Terça maior",
+       "degrees": "1 3",
+       "caption": "Aberta e clara"
+      },
+      {
+       "label": "Terça menor",
+       "degrees": "1 b3",
+       "caption": "Fechada e melancólica"
+      }
+     ],
+     "tip": "Greensleeves começa com uma terça menor. When the Saints começa com uma terça maior.",
+     "challenge": {
+      "prompt": "Toque a terça menor de {k}",
+      "degrees": "1 b3"
+     }
+    },
+    {
+     "title": "Quarta e quinta: as firmes",
+     "text": "São chamadas de justas porque não têm versão maior nem menor. A quinta soa estável e aparece na mão esquerda de quase todo voicing aberto.",
+     "examples": [
+      {
+       "label": "Quarta justa",
+       "degrees": "1 4",
+       "caption": "Como o começo da Marcha Nupcial"
+      },
+      {
+       "label": "Quinta justa",
+       "degrees": "1 5",
+       "caption": "Como o Brilha, Brilha, Estrelinha"
+      },
+      {
+       "label": "Trítono",
+       "degrees": "1 b5",
+       "caption": "No meio das duas, bem instável"
+      }
+     ],
+     "tip": "O trítono tem 6 semitons e divide a oitava ao meio. Guarde esse nome: ele move os dominantes.",
+     "challenge": {
+      "prompt": "Toque a quinta justa de {k}",
+      "degrees": "1 5"
+     }
+    },
+    {
+     "title": "Sextas e sétimas: a cor",
+     "text": "A sexta é doce, a sétima menor é macia e a sétima maior é brilhante. São elas que tiram o acorde do básico.",
+     "examples": [
+      {
+       "label": "Sexta maior",
+       "degrees": "1 6",
+       "caption": "9 semitons"
+      },
+      {
+       "label": "Sétima menor",
+       "degrees": "1 b7",
+       "caption": "10 semitons"
+      },
+      {
+       "label": "Sétima maior",
+       "degrees": "1 7M",
+       "caption": "11 semitons"
+      }
+     ],
+     "tip": "Atalho: a sétima maior fica um semitom abaixo da oitava. A menor fica um tom abaixo.",
+     "challenge": {
+      "prompt": "Toque a sétima menor de {k}",
+      "degrees": "1 b7"
+     }
+    },
+    {
+     "title": "Virar o intervalo",
+     "text": "Passe a nota de baixo para cima e o intervalo vira outro. Terça vira sexta, quarta vira quinta, segunda vira sétima. Os números sempre somam 9.",
+     "examples": [
+      {
+       "label": "Terça maior",
+       "degrees": "1 3",
+       "caption": "4 semitons"
+      },
+      {
+       "label": "Virada",
+       "degrees": "3 1",
+       "caption": "Sexta menor, 8 semitons"
+      },
+      {
+       "label": "Quinta",
+       "degrees": "1 5",
+       "caption": "7 semitons"
+      },
+      {
+       "label": "Virada",
+       "degrees": "5 1",
+       "caption": "Quarta, 5 semitons"
+      }
+     ],
+     "tip": "Maior vira menor e menor vira maior. Justa continua justa.",
+     "challenge": null
+    },
+    {
+     "title": "Consonância e dissonância",
+     "text": "Alguns intervalos descansam e outros raspam. Dissonância não é erro: um 7M(9) é bonito justamente porque a 7M e a tônica raspam de leve.",
+     "examples": [
+      {
+       "label": "Descansa",
+       "degrees": "1 5",
+       "caption": "Quinta"
+      },
+      {
+       "label": "Raspa muito",
+       "degrees": "1 b2",
+       "caption": "Segunda menor"
+      },
+      {
+       "label": "Raspa com elegância",
+       "degrees": "1 5 7M 2 3",
+       "caption": "A mesma distância escondida em um 7M(9)"
+      }
+     ],
+     "tip": "Quando duas notas brigam, afaste uma delas em uma oitava. A briga vira brilho.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t5",
+   "level": "Base",
+   "title": "Escala menor",
+   "subtitle": "O outro lado do tom",
+   "examGoal": 4,
+   "exam": [
+    {
+     "kind": "escalas",
+     "detail": 2
+    },
+    {
+     "kind": "escalas",
+     "detail": 3
+    },
+    {
+     "kind": "escalas",
+     "detail": 8
+    }
+   ],
+   "cards": [
+    {
+     "title": "Três notas descem",
+     "text": "Na menor natural, a terça, a sexta e a sétima ficam meio tom mais baixas. Em {k} elas viram {b3}, {b6} e {b7}.",
+     "examples": [
+      {
+       "label": "Maior",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "{k} maior"
+      },
+      {
+       "label": "Menor natural",
+       "degrees": "1 2 b3 4 5 b6 b7 8",
+       "caption": "{k} menor"
+      }
+     ],
+     "tip": "Compare as duas em seguida. Preste atenção só na terceira nota.",
+     "challenge": {
+      "prompt": "Toque as três notas que mudam: b3, b6 e b7",
+      "degrees": "b3 b6 b7"
+     }
+    },
+    {
+     "title": "A relativa menor",
+     "text": "Toda escala maior tem uma menor com as mesmas notas. Ela começa no 6º grau. A relativa de {k} maior é {6} menor.",
+     "examples": [
+      {
+       "label": "{k} maior",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "Começa em {k}"
+      },
+      {
+       "label": "{6} menor",
+       "degrees": "6 7M 1 2 3 4 5 6",
+       "caption": "Mesmas teclas, outra casa"
+      }
+     ],
+     "tip": "Outro caminho: desça 3 semitons da tônica maior e você cai na relativa menor.",
+     "challenge": {
+      "prompt": "Toque a tríade da relativa: {6}, {1} e {3}",
+      "degrees": "^6 1 3"
+     }
+    },
+    {
+     "title": "Menor harmônica",
+     "text": "A menor natural perde a sensível, a nota que puxa para a tônica. Suba a sétima de volta e o puxão retorna, com um salto exótico entre b6 e 7M.",
+     "examples": [
+      {
+       "label": "Natural",
+       "degrees": "1 2 b3 4 5 b6 b7 8",
+       "caption": "Final suave"
+      },
+      {
+       "label": "Harmônica",
+       "degrees": "1 2 b3 4 5 b6 7M 8",
+       "caption": "Final decidido"
+      },
+      {
+       "label": "O salto",
+       "degrees": "b6 7M",
+       "caption": "3 semitons"
+      }
+     ],
+     "tip": "É ela que permite usar um V7 de verdade em tom menor.",
+     "challenge": null
+    },
+    {
+     "title": "Menor melódica",
+     "text": "Subindo, a sexta também volta a ser maior e o salto desaparece. O jazz usa essa forma nos dois sentidos.",
+     "examples": [
+      {
+       "label": "Harmônica",
+       "degrees": "1 2 b3 4 5 b6 7M 8",
+       "caption": "Com o salto"
+      },
+      {
+       "label": "Melódica",
+       "degrees": "1 2 b3 4 5 6 7M 8",
+       "caption": "Sem o salto"
+      },
+      {
+       "label": "m7M(9)",
+       "degrees": "1 b3 5 7M 2",
+       "caption": "O acorde que nasce dela"
+      }
+     ],
+     "tip": "Parece uma escala maior com a terça menor. É um bom jeito de decorar.",
+     "challenge": null
+    },
+    {
+     "title": "Qual usar",
+     "text": "A natural serve para o clima geral. A harmônica entra quando o acorde é o V7. A melódica dá um som de filme sobre o i menor.",
+     "examples": [
+      {
+       "label": "i menor",
+       "degrees": "1 b3 5",
+       "caption": "Casa"
+      },
+      {
+       "label": "V7 e volta",
+       "degrees": "5 7M 2 4 | 1 b3 5",
+       "caption": "A 7M é {7M}, da harmônica"
+      },
+      {
+       "label": "i com 7M",
+       "degrees": "1 b3 5 7M",
+       "caption": "Cor da melódica"
+      }
+     ],
+     "tip": "Não são três tons diferentes. É o mesmo tom menor com a 6 e a 7 móveis.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t6",
+   "level": "Base",
+   "title": "Círculo das quintas",
+   "subtitle": "O mapa dos doze tons",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "intervalos",
+     "detail": 6
+    },
+    {
+     "kind": "intervalos",
+     "detail": 5
+    }
+   ],
+   "cards": [
+    {
+     "title": "Subir de quinta em quinta",
+     "text": "Saia de C e suba quintas: C, G, D, A, E, B, Gb, Db, Ab, Eb, Bb, F e volta ao C. Você passou pelos doze tons sem repetir nenhum.",
+     "examples": [
+      {
+       "label": "Uma quinta",
+       "degrees": "1 5",
+       "caption": "{k} e {5}"
+      },
+      {
+       "label": "Duas quintas",
+       "degrees": "1 5 2",
+       "caption": "{k}, {5} e {2}"
+      },
+      {
+       "label": "Três acordes",
+       "degrees": "1 3 5 | 5 7M 2 | 2 #4 6",
+       "caption": "{k}, {5} e {2} maior"
+      }
+     ],
+     "tip": "Cada passo acrescenta um sustenido ou tira um bemol.",
+     "challenge": {
+      "prompt": "Toque {k} e a quinta acima",
+      "degrees": "1 5"
+     }
+    },
+    {
+     "title": "Vizinhos no círculo",
+     "text": "Os dois tons ao lado de {k} são {4} e {5}. São os que mais dividem notas com ele, e os acordes deles são os que mais aparecem na sua música.",
+     "examples": [
+      {
+       "label": "À esquerda",
+       "degrees": "4 6 1",
+       "caption": "{4}, o IV"
+      },
+      {
+       "label": "No centro",
+       "degrees": "1 3 5",
+       "caption": "{k}, o I"
+      },
+      {
+       "label": "À direita",
+       "degrees": "5 7M 2",
+       "caption": "{5}, o V"
+      }
+     ],
+     "tip": "I, IV e V são sempre três vizinhos no círculo.",
+     "challenge": null
+    },
+    {
+     "title": "Descer quintas é a força da harmonia",
+     "text": "No sentido contrário, cada acorde empurra o próximo. Muita progressão de jazz, bossa e gospel é só um pedaço desse caminho.",
+     "examples": [
+      {
+       "label": "ii V I",
+       "degrees": "2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "Dois passos"
+      },
+      {
+       "label": "vi ii V I",
+       "degrees": "6 1 3 5 | 2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "Três passos"
+      },
+      {
+       "label": "iii vi ii V I",
+       "degrees": "3 5 7M 2 | 6 1 3 5 | 2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "Quatro passos"
+      }
+     ],
+     "tip": "Repare no baixo: ele sempre desce uma quinta ou sobe uma quarta. É a mesma nota.",
+     "challenge": null
+    },
+    {
+     "title": "Estudar pelos 12 tons",
+     "text": "Praticar em C, C#, D cansa e não ensina a ligação. Pelo círculo, cada tom novo muda uma nota só e já prepara o anterior.",
+     "examples": [
+      {
+       "label": "{k}",
+       "degrees": "1 3 5 7M",
+       "caption": "Comece aqui"
+      },
+      {
+       "label": "Uma quarta acima",
+       "degrees": "4 6 1 3",
+       "caption": "{4}, o próximo"
+      },
+      {
+       "label": "Mais uma",
+       "degrees": "b7 2 4 6",
+       "caption": "{b7}, e segue"
+      }
+     ],
+     "tip": "Nos seletores de acorde use \"Ordenar por quintas\" para ver os tons nessa ordem.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t7",
+   "level": "Harmonia",
+   "title": "Tríades",
+   "subtitle": "Acordes de três notas",
+   "examGoal": 10,
+   "exam": [
+    {
+     "kind": "triades",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Maior: 1, 3 e 5",
+     "text": "Pegue a tônica, pule uma nota da escala, pule outra. Em {k}: {1}, {3} e {5}. São 4 semitons e depois 3.",
+     "examples": [
+      {
+       "label": "{k} maior",
+       "degrees": "1 3 5",
+       "caption": "4 + 3 semitons"
+      },
+      {
+       "label": "Só 1 e 5",
+       "degrees": "1 5",
+       "caption": "Sem a terça não é maior nem menor"
+      },
+      {
+       "label": "Nota por nota",
+       "degrees": "1 | 3 | 5",
+       "caption": "Ouça cada uma entrar"
+      }
+     ],
+     "tip": "A forma da mão é quase sempre a mesma: polegar, dedo médio e mindinho.",
+     "challenge": {
+      "prompt": "Monte {k} maior",
+      "degrees": "1 3 5"
+     }
+    },
+    {
+     "title": "Menor: a terça desce",
+     "text": "Só a terça muda, meio tom para baixo: {3} vira {b3}. A conta inverte para 3 semitons e depois 4.",
+     "examples": [
+      {
+       "label": "{k} maior",
+       "degrees": "1 3 5",
+       "caption": "Aberto"
+      },
+      {
+       "label": "{k} menor",
+       "degrees": "1 b3 5",
+       "caption": "Recolhido"
+      },
+      {
+       "label": "Um para o outro",
+       "degrees": "1 3 5 | 1 b3 5",
+       "caption": "Só o dedo do meio anda"
+      }
+     ],
+     "tip": "Treine alternando os dois sem olhar. Um único dedo se move.",
+     "challenge": {
+      "prompt": "Monte {k} menor",
+      "degrees": "1 b3 5"
+     }
+    },
+    {
+     "title": "Diminuta: tudo aperta",
+     "text": "Terça e quinta descem. São 3 + 3 semitons e o som é instável, de suspense.",
+     "examples": [
+      {
+       "label": "{k} menor",
+       "degrees": "1 b3 5",
+       "caption": "Estável"
+      },
+      {
+       "label": "{k} diminuto",
+       "degrees": "1 b3 b5",
+       "caption": "Quer andar"
+      },
+      {
+       "label": "Resolvendo",
+       "degrees": "7M 2 4 | 1 3 5",
+       "caption": "O diminuto sobe meio tom"
+      }
+     ],
+     "tip": "Ele quase nunca descansa. Serve de ponte entre dois acordes.",
+     "challenge": {
+      "prompt": "Monte {k} diminuto",
+      "degrees": "1 b3 b5"
+     }
+    },
+    {
+     "title": "Aumentada: a quinta sobe",
+     "text": "São 4 + 4 semitons. Soa suspensa, como um sonho que não termina.",
+     "examples": [
+      {
+       "label": "{k} maior",
+       "degrees": "1 3 5",
+       "caption": "Firme"
+      },
+      {
+       "label": "{k} aumentado",
+       "degrees": "1 3 #5",
+       "caption": "Suspenso"
+      },
+      {
+       "label": "Subida clássica",
+       "degrees": "1 3 5 | 1 3 #5 | 1 3 6",
+       "caption": "A quinta caminha até a 6"
+      }
+     ],
+     "tip": "Como as três distâncias são iguais, qualquer nota dela pode ser a tônica.",
+     "challenge": {
+      "prompt": "Monte {k} aumentado",
+      "degrees": "1 3 #5"
+     }
+    },
+    {
+     "title": "As quatro lado a lado",
+     "text": "Maior 4+3, menor 3+4, diminuta 3+3, aumentada 4+4. Com esses quatro moldes você monta 48 acordes.",
+     "examples": [
+      {
+       "label": "Maior",
+       "degrees": "1 3 5",
+       "caption": "4 + 3"
+      },
+      {
+       "label": "Menor",
+       "degrees": "1 b3 5",
+       "caption": "3 + 4"
+      },
+      {
+       "label": "Diminuta",
+       "degrees": "1 b3 b5",
+       "caption": "3 + 3"
+      },
+      {
+       "label": "Aumentada",
+       "degrees": "1 3 #5",
+       "caption": "4 + 4"
+      }
+     ],
+     "tip": "Na dúvida, comece pela maior e pergunte: o que muda, a terça ou a quinta?",
+     "challenge": null
+    },
+    {
+     "title": "Sus: sem terça",
+     "text": "Troque a terça pela 2 ou pela 4 e o acorde deixa de ser maior ou menor. Fica aberto, à espera.",
+     "examples": [
+      {
+       "label": "sus2",
+       "degrees": "1 2 5",
+       "caption": "Arejado"
+      },
+      {
+       "label": "sus4",
+       "degrees": "1 4 5",
+       "caption": "Pede a terça"
+      },
+      {
+       "label": "sus4 resolvendo",
+       "degrees": "1 4 5 | 1 3 5",
+       "caption": "{4} desce para {3}"
+      }
+     ],
+     "tip": "Muito usado em worship e pop para segurar o último acorde antes de resolver.",
+     "challenge": {
+      "prompt": "Monte {k}sus4",
+      "degrees": "1 4 5"
+     }
+    }
+   ]
+  },
+  {
+   "id": "t8",
+   "level": "Harmonia",
+   "title": "Inversões",
+   "subtitle": "As mesmas notas, outro baixo",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "inversoes",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Posição fundamental",
+     "text": "A tônica está no baixo, que é a nota mais grave. É a versão mais estável e a primeira que se aprende.",
+     "examples": [
+      {
+       "label": "Fundamental",
+       "degrees": "1 3 5",
+       "caption": "{1} no baixo"
+      }
+     ],
+     "tip": "O baixo manda na sensação do acorde mais do que qualquer outra nota.",
+     "challenge": null
+    },
+    {
+     "title": "Primeira inversão",
+     "text": "A terça vai para o baixo. O acorde é o mesmo, mas fica mais leve e com vontade de andar. Na cifra: {k}/{3}.",
+     "examples": [
+      {
+       "label": "Fundamental",
+       "degrees": "1 3 5",
+       "caption": "Parado"
+      },
+      {
+       "label": "Primeira inversão",
+       "degrees": "3 5 1",
+       "caption": "{3} no baixo"
+      },
+      {
+       "label": "Baixo andando",
+       "degrees": "1 3 5 | 3 5 1 | 4 6 1",
+       "caption": "{1}, {3}, {4}"
+      }
+     ],
+     "tip": "A barra na cifra separa o acorde do baixo. {k}/{3} se lê {k} com baixo em {3}.",
+     "challenge": {
+      "prompt": "Toque {k}/{3}, com {3} no baixo",
+      "degrees": "^3 5 1"
+     }
+    },
+    {
+     "title": "Segunda inversão",
+     "text": "A quinta vai para o baixo. É a menos estável e costuma aparecer logo antes do V.",
+     "examples": [
+      {
+       "label": "Segunda inversão",
+       "degrees": "5 1 3",
+       "caption": "{5} no baixo"
+      },
+      {
+       "label": "Uso clássico",
+       "degrees": "5 1 3 | 5 7M 2 | 1 3 5",
+       "caption": "Prepara, tensiona, resolve"
+      }
+     ],
+     "tip": "Em finais de música, esse I com baixo em 5 anuncia que o fim está chegando.",
+     "challenge": {
+      "prompt": "Toque {k}/{5}, com {5} no baixo",
+      "degrees": "^5 1 3"
+     }
+    },
+    {
+     "title": "Para que serve: andar pouco",
+     "text": "Sem inversões a mão salta a cada acorde. Com elas, os dedos vão para a tecla mais próxima e a música soa ligada.",
+     "examples": [
+      {
+       "label": "Com saltos",
+       "degrees": "1 3 5 | 4 6 1 | 5 7M 2",
+       "caption": "Tudo na fundamental"
+      },
+      {
+       "label": "Ligado",
+       "degrees": "1 3 5 | 1 4 6 | 7M 2 5",
+       "caption": "As mãos quase não saem"
+      }
+     ],
+     "tip": "Antes de trocar de acorde, procure a nota em comum e deixe o dedo nela.",
+     "challenge": null
+    },
+    {
+     "title": "Reconhecer pelo desenho",
+     "text": "Na fundamental há dois espaços iguais de terça. Quando aparece um espaço maior, de quarta, a nota de cima desse espaço é a tônica.",
+     "examples": [
+      {
+       "label": "Fundamental",
+       "degrees": "1 3 5",
+       "caption": "Terça + terça"
+      },
+      {
+       "label": "Primeira",
+       "degrees": "3 5 1",
+       "caption": "Terça + quarta: tônica no topo"
+      },
+      {
+       "label": "Segunda",
+       "degrees": "5 1 3",
+       "caption": "Quarta + terça: tônica no meio"
+      }
+     ],
+     "tip": "Funciona para maior e menor, em qualquer tom.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t9",
+   "level": "Harmonia",
+   "title": "Graus do tom",
+   "subtitle": "Um acorde em cada nota da escala",
+   "examGoal": 10,
+   "exam": [
+    {
+     "kind": "graus",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Empilhe pulando notas",
+     "text": "Use só notas da escala. Comece em cada grau, pule uma, pule outra. Surgem sete acordes que combinam entre si: o campo harmônico.",
+     "examples": [
+      {
+       "label": "Os sete acordes",
+       "degrees": "1 3 5 | 2 4 6 | 3 5 7M | 4 6 1 | 5 7M 2 | 6 1 3 | 7M 2 4",
+       "caption": "Do I ao vii"
+      },
+      {
+       "label": "Subindo e voltando",
+       "degrees": "1 3 5 | 2 4 6 | 3 5 7M | 2 4 6 | 1 3 5",
+       "caption": "Já parece música"
+      }
+     ],
+     "tip": "Se um acorde fora da lista aparece na música, ele está ali para surpreender.",
+     "challenge": null
+    },
+    {
+     "title": "Maiores: I, IV e V",
+     "text": "Escrevem-se com maiúsculas. Em {k} são {1}, {4} e {5}. Só com os três já dá para acompanhar milhares de músicas.",
+     "examples": [
+      {
+       "label": "I",
+       "degrees": "1 3 5",
+       "caption": "{1} maior"
+      },
+      {
+       "label": "IV",
+       "degrees": "4 6 1",
+       "caption": "{4} maior"
+      },
+      {
+       "label": "V",
+       "degrees": "5 7M 2",
+       "caption": "{5} maior"
+      },
+      {
+       "label": "I IV V I",
+       "degrees": "1 3 5 | 4 6 1 | 5 7M 2 | 1 3 5",
+       "caption": "A base do rock e do sertanejo"
+      }
+     ],
+     "tip": "Juntos, eles contêm as sete notas da escala.",
+     "challenge": {
+      "prompt": "Toque o IV de {k}: {4}, {6} e {1}",
+      "degrees": "4 6 1"
+     }
+    },
+    {
+     "title": "Menores: ii, iii e vi",
+     "text": "Minúsculas indicam menor. Em {k} são {2}m, {3}m e {6}m. Eles dão sombra e movimento.",
+     "examples": [
+      {
+       "label": "ii",
+       "degrees": "2 4 6",
+       "caption": "{2}m"
+      },
+      {
+       "label": "iii",
+       "degrees": "3 5 7M",
+       "caption": "{3}m"
+      },
+      {
+       "label": "vi",
+       "degrees": "6 1 3",
+       "caption": "{6}m"
+      },
+      {
+       "label": "I vi",
+       "degrees": "1 3 5 | 6 1 3",
+       "caption": "Duas notas em comum"
+      }
+     ],
+     "tip": "Cada menor é parente de um maior: vi do I, ii do IV, iii do V.",
+     "challenge": {
+      "prompt": "Toque o vi de {k}: {6}, {1} e {3}",
+      "degrees": "6 1 3"
+     }
+    },
+    {
+     "title": "O sétimo grau",
+     "text": "O vii é diminuto. Contém a sensível {7M} e a nota {4}, as duas que mais querem resolver.",
+     "examples": [
+      {
+       "label": "vii°",
+       "degrees": "7M 2 4",
+       "caption": "{7M} diminuto"
+      },
+      {
+       "label": "vii° e I",
+       "degrees": "7M 2 4 | 1 3 5",
+       "caption": "Resolve subindo meio tom"
+      },
+      {
+       "label": "V7 é quase igual",
+       "degrees": "5 7M 2 4",
+       "caption": "O mesmo vii° com {5} no baixo"
+      }
+     ],
+     "tip": "Na prática ele costuma ser trocado pelo V7.",
+     "challenge": null
+    },
+    {
+     "title": "Transpor sem sofrer",
+     "text": "Uma música em I vi IV V é a mesma em qualquer tom. Decore os números e leia as letras só na hora de tocar.",
+     "examples": [
+      {
+       "label": "I vi IV V em {k}",
+       "degrees": "1 3 5 | 6 1 3 | 4 6 1 | 5 7M 2",
+       "caption": "Troque o tom e toque de novo"
+      }
+     ],
+     "tip": "O padrão nunca muda: maior, menor, menor, maior, maior, menor, diminuto.",
+     "challenge": null
+    },
+    {
+     "title": "Em tom menor",
+     "text": "No campo menor os acordes são i, ii°, bIII, iv, v, bVI e bVII. O v costuma virar V7 emprestando a 7M da harmônica.",
+     "examples": [
+      {
+       "label": "i",
+       "degrees": "1 b3 5",
+       "caption": "Casa"
+      },
+      {
+       "label": "iv",
+       "degrees": "4 b6 1",
+       "caption": "Passeio"
+      },
+      {
+       "label": "bVI bVII i",
+       "degrees": "b6 1 b3 | b7 2 4 | 1 b3 5",
+       "caption": "Final épico"
+      },
+      {
+       "label": "iv V7 i",
+       "degrees": "4 b6 1 | 5 7M 2 4 | 1 b3 5",
+       "caption": "Final clássico"
+      }
+     ],
+     "tip": "São os mesmos acordes da relativa maior, contados a partir de outra casa.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t10",
+   "level": "Harmonia",
+   "title": "Acordes com sétima",
+   "subtitle": "Quatro notas, mais cor",
+   "examGoal": 10,
+   "exam": [
+    {
+     "kind": "setimas",
+     "detail": 0
+    },
+    {
+     "kind": "graus",
+     "detail": 1
+    }
+   ],
+   "cards": [
+    {
+     "title": "Sétima maior, 7M",
+     "text": "Tríade maior com a sétima maior, {7M}. Soa calmo e brilhante. É o acorde de casa da bossa e do neo-soul.",
+     "examples": [
+      {
+       "label": "{k}",
+       "degrees": "1 3 5",
+       "caption": "Só a tríade"
+      },
+      {
+       "label": "{k}7M",
+       "degrees": "1 3 5 7M",
+       "caption": "Entra {7M}"
+      },
+      {
+       "label": "Ao contrário",
+       "degrees": "7M 1 3 5",
+       "caption": "A 7M embaixo raspa mais"
+      }
+     ],
+     "tip": "A 7M está um semitom abaixo da tônica. Ache a tônica e desça uma tecla.",
+     "challenge": {
+      "prompt": "Monte {k}7M",
+      "degrees": "1 3 5 7M"
+     }
+    },
+    {
+     "title": "Dominante, 7",
+     "text": "Tríade maior com a sétima menor, {b7}. A distância entre {3} e {b7} é um trítono, e é ele que pede para resolver.",
+     "examples": [
+      {
+       "label": "{k}7",
+       "degrees": "1 3 5 b7",
+       "caption": "Tenso"
+      },
+      {
+       "label": "Só o trítono",
+       "degrees": "3 b7",
+       "caption": "O coração do acorde"
+      },
+      {
+       "label": "Resolvendo",
+       "degrees": "1 3 5 b7 | 4 6 1",
+       "caption": "Cai em {4}"
+      }
+     ],
+     "tip": "Quando a cifra traz só o 7, a sétima é menor. A maior vem escrita 7M ou maj7.",
+     "challenge": {
+      "prompt": "Monte {k}7",
+      "degrees": "1 3 5 b7"
+     }
+    },
+    {
+     "title": "Menor com sétima, m7",
+     "text": "Tríade menor com a sétima menor. Macio e estável, quase não tem pressa.",
+     "examples": [
+      {
+       "label": "{k}m",
+       "degrees": "1 b3 5",
+       "caption": "Seco"
+      },
+      {
+       "label": "{k}m7",
+       "degrees": "1 b3 5 b7",
+       "caption": "Macio"
+      },
+      {
+       "label": "Olhe por dentro",
+       "degrees": "b3 5 b7",
+       "caption": "Um {b3} maior dentro do {k}m7"
+      }
+     ],
+     "tip": "Truque: toque a tônica na esquerda e a tríade maior da b3 na direita.",
+     "challenge": {
+      "prompt": "Monte {k}m7",
+      "degrees": "1 b3 5 b7"
+     }
+    },
+    {
+     "title": "Meio diminuto, m7(b5)",
+     "text": "Um m7 com a quinta abaixada. É o ii dos tons menores, com ar de mistério.",
+     "examples": [
+      {
+       "label": "{k}m7",
+       "degrees": "1 b3 5 b7",
+       "caption": "Macio"
+      },
+      {
+       "label": "{k}m7(b5)",
+       "degrees": "1 b3 b5 b7",
+       "caption": "Sombrio"
+      },
+      {
+       "label": "ii V i menor",
+       "degrees": "2 4 b6 1 | 5 7M 2 4 | 1 b3 5 b7",
+       "caption": "Onde ele vive"
+      }
+     ],
+     "tip": "Também se escreve ø. É o mesmo acorde.",
+     "challenge": {
+      "prompt": "Monte {k}m7(b5)",
+      "degrees": "1 b3 b5 b7"
+     }
+    },
+    {
+     "title": "O campo com sétimas",
+     "text": "Empilhe mais uma terça em cada grau e o padrão fica: I7M, ii7, iii7, IV7M, V7, vi7 e vii m7(b5).",
+     "examples": [
+      {
+       "label": "Todos",
+       "degrees": "1 3 5 7M | 2 4 6 1 | 3 5 7M 2 | 4 6 1 3 | 5 7M 2 4 | 6 1 3 5 | 7M 2 4 6",
+       "caption": "Do I ao vii"
+      },
+      {
+       "label": "Os 7M",
+       "degrees": "1 3 5 7M | 4 6 1 3",
+       "caption": "Só o I e o IV"
+      },
+      {
+       "label": "O dominante",
+       "degrees": "5 7M 2 4",
+       "caption": "Só o V"
+      }
+     ],
+     "tip": "Viu um 7 simples na cifra? É provável que seja o V de alguém.",
+     "challenge": null
+    },
+    {
+     "title": "Terça e sétima mandam",
+     "text": "A tônica costuma estar no baixo e a quinta quase não muda o som. O que define o tipo do acorde é a dupla 3 e 7. Isso se chama shell.",
+     "examples": [
+      {
+       "label": "{k}7M",
+       "degrees": "1 3 7M",
+       "caption": "Sem quinta, ainda é 7M"
+      },
+      {
+       "label": "{k}7",
+       "degrees": "1 3 b7",
+       "caption": "Muda a sétima"
+      },
+      {
+       "label": "{k}m7",
+       "degrees": "1 b3 b7",
+       "caption": "Muda a terça"
+      }
+     ],
+     "tip": "Três notas bem escolhidas soam melhor do que cinco apertadas.",
+     "challenge": {
+      "prompt": "Toque o shell de {k}7: 1, 3 e b7",
+      "degrees": "1 3 b7"
+     }
+    }
+   ]
+  },
+  {
+   "id": "t11",
+   "level": "Harmonia",
+   "title": "Funções",
+   "subtitle": "Casa, passeio e tensão",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "funcoes",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Tônica: casa",
+     "text": "O I é o repouso. O iii e o vi dividem duas notas com ele e também soam como casa, só que com outra luz.",
+     "examples": [
+      {
+       "label": "I7M",
+       "degrees": "1 3 5 7M",
+       "caption": "A casa"
+      },
+      {
+       "label": "vi7",
+       "degrees": "6 1 3 5",
+       "caption": "Casa mais escura"
+      },
+      {
+       "label": "iii7",
+       "degrees": "3 5 7M 2",
+       "caption": "Casa sem o chão"
+      }
+     ],
+     "tip": "Quer adiar o final? Troque o I pelo vi. O ouvido esperava a porta e encontrou a janela.",
+     "challenge": null
+    },
+    {
+     "title": "Subdominante: passeio",
+     "text": "O IV e o ii afastam da casa sem criar pressa. A nota que faz isso é o 4, {4}.",
+     "examples": [
+      {
+       "label": "IV7M",
+       "degrees": "4 6 1 3",
+       "caption": "Abre o horizonte"
+      },
+      {
+       "label": "ii7",
+       "degrees": "2 4 6 1",
+       "caption": "Mais macio"
+      },
+      {
+       "label": "Casa e passeio",
+       "degrees": "1 3 5 7M | 4 6 1 3",
+       "caption": "Vai e volta sem fim"
+      }
+     ],
+     "tip": "ii e IV podem ser trocados na maior parte dos casos.",
+     "challenge": null
+    },
+    {
+     "title": "Dominante: tensão",
+     "text": "O V7 e o vii° têm o trítono {7M} e {4}. As duas notas querem fechar: {7M} sobe para {1} e {4} desce para {3}.",
+     "examples": [
+      {
+       "label": "V7",
+       "degrees": "5 7M 2 4",
+       "caption": "Tenso"
+      },
+      {
+       "label": "Só o trítono resolvendo",
+       "degrees": "7M 4 | 1 3",
+       "caption": "Cada nota anda meio tom ou um tom"
+      },
+      {
+       "label": "V7 I",
+       "degrees": "5 7M 2 4 | 1 3 5 7M",
+       "caption": "O caminho de casa"
+      }
+     ],
+     "tip": "Toda cadência forte é esse trítono fechando.",
+     "challenge": {
+      "prompt": "Toque o V7 de {k}: {5}, {7M}, {2} e {4}",
+      "degrees": "5 7M 2 4"
+     }
+    },
+    {
+     "title": "Cadências: as pontuações",
+     "text": "Harmonia tem ponto final, vírgula e reticências. O que muda é por onde você chega.",
+     "examples": [
+      {
+       "label": "Perfeita",
+       "degrees": "5 7M 2 4 | 1 3 5",
+       "caption": "Ponto final"
+      },
+      {
+       "label": "Plagal",
+       "degrees": "4 6 1 | 1 3 5",
+       "caption": "O amém das igrejas"
+      },
+      {
+       "label": "Meia cadência",
+       "degrees": "1 3 5 | 5 7M 2",
+       "caption": "Vírgula, fica no ar"
+      },
+      {
+       "label": "De engano",
+       "degrees": "5 7M 2 4 | 6 1 3",
+       "caption": "Reticências"
+      }
+     ],
+     "tip": "Ouça só o último par de acordes de uma música e tente dizer qual é.",
+     "challenge": null
+    },
+    {
+     "title": "Trocar sem mudar o sentido",
+     "text": "Se dois acordes têm a mesma função, um pode entrar no lugar do outro. É assim que se rearmoniza uma música simples.",
+     "examples": [
+      {
+       "label": "Simples",
+       "degrees": "1 3 5 | 4 6 1 | 5 7M 2 | 1 3 5",
+       "caption": "I IV V I"
+      },
+      {
+       "label": "Trocando",
+       "degrees": "1 3 5 7M | 2 4 6 1 | 5 7M 2 4 | 6 1 3 5",
+       "caption": "I ii V vi"
+      },
+      {
+       "label": "Trocando mais",
+       "degrees": "3 5 7M 2 | 6 1 3 5 | 2 4 6 1 | 5 7M 2 4",
+       "caption": "iii vi ii V"
+      }
+     ],
+     "tip": "Na tela Compor você faz isso com um clique em cada acorde.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t12",
+   "level": "Harmonia",
+   "title": "Progressões",
+   "subtitle": "Acordes que caminham",
+   "examGoal": 5,
+   "exam": [
+    {
+     "kind": "progressoes",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "ii, V, I",
+     "text": "Passeio, tensão, casa. É a cadência mais usada no jazz e na bossa. O baixo desce em quintas e as vozes quase não se mexem.",
+     "examples": [
+      {
+       "label": "Em {k} maior",
+       "degrees": "2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "{2}m7, {5}7, {k}7M"
+      },
+      {
+       "label": "Em {k} menor",
+       "degrees": "2 4 b6 1 | 5 7M 2 4 | 1 b3 5 b7",
+       "caption": "Com meio diminuto"
+      },
+      {
+       "label": "Vozes ligadas",
+       "degrees": "2 4 6 1 | 2 4 5 7M | 1 3 5 7M",
+       "caption": "Repare como a mão fica parada"
+      }
+     ],
+     "tip": "Autumn Leaves é uma sequência de ii V I, primeiro maior, depois menor.",
+     "challenge": {
+      "prompt": "Toque o ii de {k}: {2}, {4}, {6} e {1}",
+      "degrees": "2 4 6 1"
+     }
+    },
+    {
+     "title": "I, V, vi, IV",
+     "text": "Quatro acordes por trás de muita música pop. Let It Be começa assim, em C.",
+     "examples": [
+      {
+       "label": "I V vi IV",
+       "degrees": "1 3 5 | 5 7M 2 | 6 1 3 | 4 6 1",
+       "caption": "Otimista"
+      },
+      {
+       "label": "vi IV I V",
+       "degrees": "6 1 3 | 4 6 1 | 1 3 5 | 5 7M 2",
+       "caption": "Os mesmos, começando na sombra"
+      }
+     ],
+     "tip": "Mude o ponto de partida e a mesma volta conta outra história.",
+     "challenge": null
+    },
+    {
+     "title": "I, vi, IV, V",
+     "text": "A volta dos anos 50, de Stand by Me. Troque o IV pelo ii e ela vira a volta do jazz.",
+     "examples": [
+      {
+       "label": "Anos 50",
+       "degrees": "1 3 5 | 6 1 3 | 4 6 1 | 5 7M 2",
+       "caption": "I vi IV V"
+      },
+      {
+       "label": "Turnaround",
+       "degrees": "1 3 5 7M | 6 1 3 5 | 2 4 6 1 | 5 7M 2 4",
+       "caption": "I vi ii V"
+      }
+     ],
+     "tip": "Turnaround é a volta que recoloca você no começo da música.",
+     "challenge": null
+    },
+    {
+     "title": "Baixo em linha",
+     "text": "Com inversões, o baixo pode andar de grau em grau enquanto os acordes mudam por cima. É a cara das baladas.",
+     "examples": [
+      {
+       "label": "Descendo",
+       "degrees": "1 3 5 | 7M 2 5 | 6 1 3 | 5 1 3 | 4 6 1",
+       "caption": "{1}, {7M}, {6}, {5}, {4}"
+      },
+      {
+       "label": "Subindo",
+       "degrees": "1 3 5 | 2 5 7M | 3 5 1 | 4 6 1",
+       "caption": "{1}, {2}, {3}, {4}"
+      }
+     ],
+     "tip": "Cante só o baixo. Se ele for uma melodia boa, a progressão funciona.",
+     "challenge": null
+    },
+    {
+     "title": "Pense em números",
+     "text": "Escreva a progressão em graus e toque em três tons. Quem decora letras aprende uma música. Quem decora números aprende doze.",
+     "examples": [
+      {
+       "label": "vi IV I V",
+       "degrees": "6 1 3 | 4 6 1 | 1 3 5 | 5 7M 2",
+       "caption": "Troque o tom no botão acima"
+      },
+      {
+       "label": "iii vi ii V I",
+       "degrees": "3 5 7M 2 | 6 1 3 5 | 2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "A mais longa"
+      }
+     ],
+     "tip": "Fixe uma tônica nos exercícios quando quiser estudar um tom só.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t13",
+   "level": "Cor",
+   "title": "2 ou 9, 4 ou 11, 6 ou 13",
+   "subtitle": "Mesma nota, outro papel",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "compostos",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "A mesma tecla com dois números",
+     "text": "Em {k}, a 2 e a 9 são {2}. A 4 e a 11 são {4}. A 6 e a 13 são {6}. O nome da nota não muda. O que muda é a altura em que ela aparece e, principalmente, o papel dela no acorde.",
+     "examples": [
+      {
+       "label": "A 2 de {k}",
+       "degrees": "1 2",
+       "caption": "{2} ao lado da tônica"
+      },
+      {
+       "label": "A 9 de {k}",
+       "degrees": "1 8 9",
+       "caption": "{2} depois da oitava"
+      },
+      {
+       "label": "A 4 e a 11",
+       "degrees": "1 4 8 11",
+       "caption": "{4} nas duas alturas"
+      },
+      {
+       "label": "A 6 e a 13",
+       "degrees": "1 6 8 13",
+       "caption": "{6} nas duas alturas"
+      }
+     ],
+     "tip": "Para converter, some ou tire 7: 2 + 7 = 9, 4 + 7 = 11, 6 + 7 = 13.",
+     "challenge": null
+    },
+    {
+     "title": "De onde vem o 9",
+     "text": "Conte as notas da escala sem voltar ao 1 depois da oitava. O 8 é a tônica de novo, e a próxima é a 9. É só a 2 na segunda volta da contagem.",
+     "examples": [
+      {
+       "label": "Primeira volta",
+       "degrees": "1 2 3 4 5 6 7M",
+       "caption": "Do 1 ao 7"
+      },
+      {
+       "label": "Segunda volta",
+       "degrees": "8 9",
+       "caption": "8 é {k}, 9 é {2}"
+      }
+     ],
+     "tip": "Acordes se montam pulando notas: 1, 3, 5, 7, e a próxima da fila é a 9, depois a 11 e a 13.",
+     "challenge": {
+      "prompt": "Toque {k} e a nota que é 2 ou 9",
+      "degrees": "1 2"
+     }
+    },
+    {
+     "title": "Por que não existe acorde com 10 ou 12",
+     "text": "Os números pares da segunda volta repetem o que o acorde já tem: 8 é a tônica, 10 é a terça, 12 é a quinta, 14 é a sétima. Só 9, 11 e 13 trazem nota nova. Por isso só elas ganham o nome de tensão.",
+     "examples": [
+      {
+       "label": "O acorde",
+       "degrees": "1 3 5 7M",
+       "caption": "1, 3, 5 e 7"
+      },
+      {
+       "label": "O que sobra",
+       "degrees": "9 11 13",
+       "caption": "9, 11 e 13"
+      },
+      {
+       "label": "Empilhado",
+       "degrees": "1 3 5 7M 9",
+       "caption": "Terça sobre terça"
+      }
+     ],
+     "tip": "Quatro notas do acorde mais três tensões dão sete: a escala inteira.",
+     "challenge": null
+    },
+    {
+     "title": "2 substitui, 9 acrescenta",
+     "text": "Esta é a diferença que importa. No sus2 a {2} toma o lugar da terça. No add9 e no 7M(9) a terça continua lá e a {2} entra a mais.",
+     "examples": [
+      {
+       "label": "{k}sus2",
+       "degrees": "1 2 5",
+       "caption": "Sem {3}: nem maior nem menor"
+      },
+      {
+       "label": "{k}(add9)",
+       "degrees": "1 3 5 9",
+       "caption": "Com {3} e com {2}"
+      },
+      {
+       "label": "{k}7M(9)",
+       "degrees": "1 3 5 7M 9",
+       "caption": "Com terça e sétima"
+      }
+     ],
+     "tip": "Pergunte: a terça está no acorde? Se está, chame de 9. Se saiu, chame de 2.",
+     "challenge": {
+      "prompt": "Monte {k}(add9): 1, 3, 5 e 9",
+      "degrees": "1 3 5 9"
+     }
+    },
+    {
+     "title": "4 ou 11",
+     "text": "Vale a mesma lógica. No sus4 a {4} ocupa o lugar da terça e pede para descer até ela. No m11 a terça menor fica e a {4} vira uma cor em cima.",
+     "examples": [
+      {
+       "label": "{k}sus4",
+       "degrees": "1 4 5",
+       "caption": "A 4 no lugar da terça"
+      },
+      {
+       "label": "Resolvendo",
+       "degrees": "1 4 5 | 1 3 5",
+       "caption": "{4} desce para {3}"
+      },
+      {
+       "label": "{k}m11",
+       "degrees": "1 b3 b7 9 11",
+       "caption": "A 11 convive com {b3}"
+      },
+      {
+       "label": "11 com terça maior",
+       "degrees": "1 3 5 11",
+       "caption": "{3} e {4} se chocam"
+      }
+     ],
+     "tip": "Por causa desse choque, em acorde maior a 11 costuma subir meio tom e virar #11.",
+     "challenge": {
+      "prompt": "Monte {k}sus4: 1, 4 e 5",
+      "degrees": "1 4 5"
+     }
+    },
+    {
+     "title": "6 ou 13",
+     "text": "Aqui quem decide é a sétima. Sem sétima, a {6} é uma sexta: {k}6. Com sétima no acorde, ela é a 13: {k}7(13).",
+     "examples": [
+      {
+       "label": "{k}6",
+       "degrees": "1 3 5 6",
+       "caption": "Sem sétima: 6"
+      },
+      {
+       "label": "{k}7(13)",
+       "degrees": "1 3 b7 13",
+       "caption": "Com {b7}: 13"
+      },
+      {
+       "label": "{k}7M(13)",
+       "degrees": "1 3 7M 13",
+       "caption": "Com {7M}: 13"
+      }
+     ],
+     "tip": "Regra curta: tem sétima, é 13. Não tem, é 6.",
+     "challenge": {
+      "prompt": "Monte {k}7(13): 1, 3, b7 e 13",
+      "degrees": "1 3 b7 13"
+     }
+    },
+    {
+     "title": "A oitava é flexível",
+     "text": "No papel a 9 fica acima da oitava. Na mão, o pianista muitas vezes toca a {2} colada na {3}, no meio do teclado, e continua chamando de 9. O nome vem do papel no acorde, não da tecla exata.",
+     "examples": [
+      {
+       "label": "9 no topo",
+       "degrees": "1 3 5 7M 9",
+       "caption": "Como manda a conta"
+      },
+      {
+       "label": "9 no meio",
+       "degrees": "1 5 7M 9 3",
+       "caption": "Mais brilho, mesma cifra"
+      },
+      {
+       "label": "Também é 9",
+       "degrees": "1 7M 2 3 5",
+       "caption": "Tudo junto, na direita"
+      }
+     ],
+     "tip": "Só evite a tensão muito grave: abaixo do C3 ela embola em vez de colorir.",
+     "challenge": null
+    },
+    {
+     "title": "Como ler na cifra",
+     "text": "{k}9 costuma indicar um dominante com nona: 1, 3, 5, b7 e 9. Em muitas cifras brasileiras, porém, {k}9 quer dizer só a tríade com a nona, sem sétima. Compare os dois e deixe o ouvido decidir.",
+     "examples": [
+      {
+       "label": "Com sétima",
+       "degrees": "1 3 5 b7 9",
+       "caption": "{k}7(9)"
+      },
+      {
+       "label": "Sem sétima",
+       "degrees": "1 3 5 9",
+       "caption": "{k}(add9)"
+      },
+      {
+       "label": "Sem terça",
+       "degrees": "1 2 5",
+       "caption": "{k}sus2"
+      }
+     ],
+     "tip": "Se a música é pop ou worship, provavelmente é add9. Se é jazz ou blues, provavelmente tem b7.",
+     "challenge": null
+    },
+    {
+     "title": "Nomes que confundem",
+     "text": "Com acidentes, a mesma tecla também troca de nome conforme o papel: b2 e b9, b3 e #9, b5 e #11, #5 e b13.",
+     "examples": [
+      {
+       "label": "{k}m: b3",
+       "degrees": "1 b3 5",
+       "caption": "{b3} é a terça"
+      },
+      {
+       "label": "{k}7(#9): #9",
+       "degrees": "1 3 b7 #9",
+       "caption": "A terça maior já existe, então a tecla vira #9"
+      },
+      {
+       "label": "Diminuto: b5",
+       "degrees": "1 b3 b5",
+       "caption": "A quinta desceu"
+      },
+      {
+       "label": "{k}7M(#11)",
+       "degrees": "1 3 5 7M #11",
+       "caption": "A quinta existe, então é #11"
+      }
+     ],
+     "tip": "Se a nota natural está presente, a vizinha alterada é tensão. Se não está, ela é a própria nota alterada.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t14",
+   "level": "Cor",
+   "title": "Acordes add, 6 e sus",
+   "subtitle": "Cor sem sétima",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "voicings",
+     "detail": 6
+    },
+    {
+     "kind": "voicings",
+     "detail": 7
+    },
+    {
+     "kind": "voicings",
+     "detail": 11
+    },
+    {
+     "kind": "voicings",
+     "detail": 15
+    }
+   ],
+   "cards": [
+    {
+     "title": "add9: a tríade com brilho",
+     "text": "É a tríade maior com a 9 e sem a sétima. Fica mais simples do que o 7M(9) e muito pop.",
+     "examples": [
+      {
+       "label": "{k}",
+       "degrees": "1 3 5",
+       "caption": "Tríade"
+      },
+      {
+       "label": "{k}(add9)",
+       "degrees": "1 3 5 9",
+       "caption": "Com {9}"
+      },
+      {
+       "label": "{k}7M(9)",
+       "degrees": "1 3 5 7M 9",
+       "caption": "Com a sétima, mais jazz"
+      }
+     ],
+     "tip": "O add avisa que a sétima não entra.",
+     "challenge": {
+      "prompt": "Monte {k}(add9)",
+      "degrees": "1 3 5 9"
+     }
+    },
+    {
+     "title": "6 e 6(9): repouso solar",
+     "text": "No lugar da sétima entra a sexta. Quando a melodia está na tônica, o 6 evita que a 7M raspe nela.",
+     "examples": [
+      {
+       "label": "{k}6",
+       "degrees": "1 3 5 6",
+       "caption": "Vintage"
+      },
+      {
+       "label": "{k}6(9)",
+       "degrees": "1 3 5 6 9",
+       "caption": "Bossa"
+      },
+      {
+       "label": "Troca final",
+       "degrees": "1 3 5 7M | 1 3 5 6",
+       "caption": "A 7M desce para a 6"
+      }
+     ],
+     "tip": "{k}6 tem as mesmas notas de {6}m7. O baixo decide qual dos dois você ouve.",
+     "challenge": {
+      "prompt": "Monte {k}6",
+      "degrees": "1 3 5 6"
+     }
+    },
+    {
+     "title": "sus2 e sus4",
+     "text": "A terça sai e dá lugar à 2 ou à 4. Sem terça, não há alegria nem tristeza, só espaço.",
+     "examples": [
+      {
+       "label": "sus2",
+       "degrees": "1 2 5",
+       "caption": "Cristalino"
+      },
+      {
+       "label": "sus4",
+       "degrees": "1 4 5",
+       "caption": "Pede para descer"
+      },
+      {
+       "label": "Vai e volta",
+       "degrees": "1 3 5 | 1 4 5 | 1 3 5 | 1 2 5 | 1 3 5",
+       "caption": "Um dedo só se move"
+      }
+     ],
+     "tip": "{k}sus2 e {5}sus4 têm as mesmas notas.",
+     "challenge": null
+    },
+    {
+     "title": "7(4/9): o dominante suspenso",
+     "text": "É o V7 com a 4 no lugar da terça e a 9 em cima. Tem o puxão do dominante sem a aspereza do trítono.",
+     "examples": [
+      {
+       "label": "{k}7",
+       "degrees": "1 3 5 b7",
+       "caption": "Direto"
+      },
+      {
+       "label": "{k}7(4/9)",
+       "degrees": "1 4 5 b7 9",
+       "caption": "Gospel e moderno"
+      },
+      {
+       "label": "Soltando",
+       "degrees": "1 4 5 b7 9 | 1 3 5 b7 9",
+       "caption": "A 4 desce para a 3"
+      }
+     ],
+     "tip": "Atalho: baixo na tônica e tríade maior um tom abaixo dela, aqui {b7}.",
+     "challenge": {
+      "prompt": "Toque {b7} maior sobre {k}: {k}, {b7}, {9} e {11}",
+      "degrees": "1 b7 9 11"
+     }
+    }
+   ]
+  },
+  {
+   "id": "t15",
+   "level": "Cor",
+   "title": "Tensões",
+   "subtitle": "9, 11 e 13",
+   "examGoal": 10,
+   "exam": [
+    {
+     "kind": "tensoes",
+     "detail": 1
+    },
+    {
+     "kind": "tensoes",
+     "detail": 4
+    },
+    {
+     "kind": "tensoes",
+     "detail": 5
+    },
+    {
+     "kind": "tensoes",
+     "detail": 6
+    }
+   ],
+   "cards": [
+    {
+     "title": "São notas uma oitava acima",
+     "text": "Continue contando depois do 8: a 9 é a 2, a 11 é a 4 e a 13 é a 6. Em {k}: {9}, {11} e {13}.",
+     "examples": [
+      {
+       "label": "{k}7M",
+       "degrees": "1 3 5 7M",
+       "caption": "Sem tensão"
+      },
+      {
+       "label": "{k}7M(9)",
+       "degrees": "1 3 5 7M 9",
+       "caption": "Entra {9}"
+      },
+      {
+       "label": "Só as tensões",
+       "degrees": "9 #11 13",
+       "caption": "Uma tríade maior de {2}"
+      }
+     ],
+     "tip": "Para achar a 9, suba um tom da tônica. Para a 13, suba um tom da quinta.",
+     "challenge": {
+      "prompt": "Monte {k}7M(9): 1, 3, 7M e 9",
+      "degrees": "1 3 7M 9"
+     }
+    },
+    {
+     "title": "No 7M: 9, #11 e 13",
+     "text": "A 11 natural bate de frente com a terça. Suba meio tom e ela vira #11, o som lídio.",
+     "examples": [
+      {
+       "label": "7M(9)",
+       "degrees": "1 3 7M 9",
+       "caption": "Sofisticado"
+      },
+      {
+       "label": "7M(#11)",
+       "degrees": "1 3 7M #11",
+       "caption": "Aberto, de cinema"
+      },
+      {
+       "label": "11 natural",
+       "degrees": "1 3 7M 11",
+       "caption": "Ouça a briga com a terça"
+      },
+      {
+       "label": "7M(13)",
+       "degrees": "1 3 7M 13",
+       "caption": "Quente"
+      }
+     ],
+     "tip": "O IV do tom aceita o #11 sem sair da escala.",
+     "challenge": null
+    },
+    {
+     "title": "No m7: 9, 11 e 13",
+     "text": "Aqui a 11 natural funciona, porque a terça é menor. O m11 é um dos sons mais usados do neo-soul.",
+     "examples": [
+      {
+       "label": "m7(9)",
+       "degrees": "1 b3 b7 9",
+       "caption": "Aveludado"
+      },
+      {
+       "label": "m11",
+       "degrees": "1 b3 b7 9 11",
+       "caption": "Flutuante"
+      },
+      {
+       "label": "m7(13)",
+       "degrees": "1 b3 b7 13",
+       "caption": "Mais atrevido"
+      }
+     ],
+     "tip": "Atalho do m11: esquerda com 1 e b3, direita com a tríade maior um tom abaixo da tônica.",
+     "challenge": {
+      "prompt": "Monte {k}m7(9): 1, b3, b7 e 9",
+      "degrees": "1 b3 b7 9"
+     }
+    },
+    {
+     "title": "No dominante: quase tudo",
+     "text": "Como ele já é tenso, aceita 9, #11 e 13 e também as alteradas b9, #9 e b13. Quanto mais alterado, mais forte a resolução.",
+     "examples": [
+      {
+       "label": "7(9)",
+       "degrees": "1 3 b7 9",
+       "caption": "Suave"
+      },
+      {
+       "label": "7(13)",
+       "degrees": "1 3 b7 9 13",
+       "caption": "Groove"
+      },
+      {
+       "label": "7(b9)",
+       "degrees": "1 3 b7 b9",
+       "caption": "Dramático"
+      },
+      {
+       "label": "7(#9)",
+       "degrees": "1 3 b7 #9",
+       "caption": "Blues e rock"
+      },
+      {
+       "label": "7(b13)",
+       "degrees": "1 3 b7 b13",
+       "caption": "Escuro"
+      }
+     ],
+     "tip": "Regra prática: 9 e 13 naturais para resolver em maior, b9 e b13 para resolver em menor.",
+     "challenge": {
+      "prompt": "Monte {k}7(b9): 1, 3, b7 e b9",
+      "degrees": "1 3 b7 b9"
+     }
+    },
+    {
+     "title": "A quinta pode sair",
+     "text": "Com cinco ou seis notas possíveis e poucos dedos, alguém precisa sair. Guarde a terça, a sétima e a tensão. A quinta é a primeira a cair e a tônica pode ficar só no baixo.",
+     "examples": [
+      {
+       "label": "Completo",
+       "degrees": "1 3 5 b7 9 13",
+       "caption": "Cheio"
+      },
+      {
+       "label": "Sem a quinta",
+       "degrees": "1 3 b7 9 13",
+       "caption": "Mais limpo"
+      },
+      {
+       "label": "Sem a tônica",
+       "degrees": "3 b7 9 13",
+       "caption": "Rootless, o baixista cuida dela"
+      }
+     ],
+     "tip": "É por isso que nos exercícios de tensão a quinta aparece como opcional.",
+     "challenge": null
+    },
+    {
+     "title": "Onde pôr na mão",
+     "text": "Tensão embaixo embola, tensão em cima brilha. Deixe 1 e 5 ou 1 e 7 na esquerda e o resto na direita.",
+     "examples": [
+      {
+       "label": "Embolado",
+       "degrees": "1 2 3 5 7M",
+       "caption": "9 grudada na tônica"
+      },
+      {
+       "label": "Aberto",
+       "degrees": "1 5 7M 9 3",
+       "caption": "Esquerda 1 e 5, direita 7M, 9 e 3"
+      }
+     ],
+     "tip": "É o desenho dos voicings que você encontra na área Voicings.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t16",
+   "level": "Cor",
+   "title": "Tensões alteradas",
+   "subtitle": "b9, #9, #11 e b13",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "tensoes",
+     "detail": 2
+    },
+    {
+     "kind": "tensoes",
+     "detail": 3
+    },
+    {
+     "kind": "tensoes",
+     "detail": 5
+    },
+    {
+     "kind": "tensoes",
+     "detail": 7
+    },
+    {
+     "kind": "voicings",
+     "detail": 17
+    }
+   ],
+   "cards": [
+    {
+     "title": "Alterar é aumentar o puxão",
+     "text": "No dominante, desça ou suba a 9 e a 13 meio tom. Cada alteração cria mais uma nota que resolve por semitom no próximo acorde.",
+     "examples": [
+      {
+       "label": "{k}7",
+       "degrees": "1 3 5 b7",
+       "caption": "Tenso"
+      },
+      {
+       "label": "{k}7(9)",
+       "degrees": "1 3 b7 9",
+       "caption": "Suave"
+      },
+      {
+       "label": "{k}7(b9)",
+       "degrees": "1 3 b7 b9",
+       "caption": "Bem mais tenso"
+      },
+      {
+       "label": "{k}7(#9/b13)",
+       "degrees": "1 3 b7 #9 b13",
+       "caption": "No limite"
+      }
+     ],
+     "tip": "Só o dominante aceita tudo isso sem soar errado, porque ele já é instável.",
+     "challenge": null
+    },
+    {
+     "title": "b9: o drama",
+     "text": "A {b9} fica meio tom acima da tônica. Tire a tônica e sobra um acorde diminuto escondido.",
+     "examples": [
+      {
+       "label": "{k}7(b9)",
+       "degrees": "1 3 b7 b9",
+       "caption": "Drama"
+      },
+      {
+       "label": "O diminuto dentro",
+       "degrees": "3 5 b7 b9",
+       "caption": "{3} diminuto"
+      },
+      {
+       "label": "Resolvendo em menor",
+       "degrees": "1 3 5 b7 b9 | 4 b6 1",
+       "caption": "Cai em {4}m"
+      }
+     ],
+     "tip": "Muito comum em samba-canção, choro e tango.",
+     "challenge": {
+      "prompt": "Monte {k}7(b9): 1, 3, b7 e b9",
+      "degrees": "1 3 b7 b9"
+     }
+    },
+    {
+     "title": "#9: a briga boa",
+     "text": "A {#9} é a mesma tecla da terça menor, tocada junto da maior. As duas brigam e o resultado é blues puro.",
+     "examples": [
+      {
+       "label": "{k}7(#9)",
+       "degrees": "1 3 b7 #9",
+       "caption": "Áspero"
+      },
+      {
+       "label": "Só o atrito",
+       "degrees": "3 #9",
+       "caption": "Terça maior embaixo, menor em cima"
+      }
+     ],
+     "tip": "Conhecido como o acorde de Purple Haze, do Jimi Hendrix. A maior embaixo e a #9 em cima.",
+     "challenge": {
+      "prompt": "Monte {k}7(#9): 1, 3, b7 e #9",
+      "degrees": "1 3 b7 #9"
+     }
+    },
+    {
+     "title": "#11: o mistério",
+     "text": "A {#11} soa menos agressiva. Ela pede para ficar flutuando e combina com dominantes que não resolvem do jeito esperado.",
+     "examples": [
+      {
+       "label": "{k}7(#11)",
+       "degrees": "1 3 b7 9 #11",
+       "caption": "Misterioso"
+      },
+      {
+       "label": "Descendo meio tom",
+       "degrees": "1 3 b7 9 #11 | 7M #2 #4 b7",
+       "caption": "Uso típico: cai em {7M}"
+      }
+     ],
+     "tip": "O substituto do trítono quase sempre vem com #11.",
+     "challenge": {
+      "prompt": "Monte {k}7(#11): 1, 3, b7 e #11",
+      "degrees": "1 3 b7 #11"
+     }
+    },
+    {
+     "title": "b13: a sombra",
+     "text": "A {b13} é a terça menor do acorde de chegada quando ele é menor. Ela já conta para onde você vai.",
+     "examples": [
+      {
+       "label": "{k}7(b13)",
+       "degrees": "1 3 b7 b13",
+       "caption": "Escuro"
+      },
+      {
+       "label": "Resolvendo",
+       "degrees": "1 3 b7 b13 | 4 b6 1",
+       "caption": "{b13} já é a terça de {4}m"
+      }
+     ],
+     "tip": "Vai resolver em menor? Use b9 e b13. Vai resolver em maior? Comece por 9 e 13.",
+     "challenge": {
+      "prompt": "Monte {k}7(b13): 1, 3, b7 e b13",
+      "degrees": "1 3 b7 b13"
+     }
+    },
+    {
+     "title": "O acorde alterado",
+     "text": "Juntando #9 e b13 você tem o 7alt, o tempero mais forte do jazz e do neo-soul.",
+     "examples": [
+      {
+       "label": "7alt",
+       "degrees": "1 3 b7 #9 b13",
+       "caption": "Ácido"
+      },
+      {
+       "label": "ii V i",
+       "degrees": "5 b7 b2 4 | 1 3 b7 #9 b13 | 4 b6 1 b3",
+       "caption": "{5}m7(b5), {k}7alt, {4}m7"
+      }
+     ],
+     "tip": "A mão direita toca #9, b13 e b7, que juntos formam um desenho fácil de decorar.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t17",
+   "level": "Cor",
+   "title": "Tríades sobrepostas",
+   "subtitle": "Acordes grandes com formas simples",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "sobrepostas",
+     "detail": 0
+    },
+    {
+     "kind": "voicings",
+     "detail": 10
+    },
+    {
+     "kind": "voicings",
+     "detail": 13
+    }
+   ],
+   "cards": [
+    {
+     "title": "Duas mãos, dois acordes simples",
+     "text": "Em vez de decorar cinco ou seis notas, toque um shell na esquerda e uma tríade comum na direita. O ouvido junta tudo em um acorde grande.",
+     "examples": [
+      {
+       "label": "Esquerda",
+       "degrees": "1 3 b7",
+       "caption": "Shell de {k}7"
+      },
+      {
+       "label": "Direita",
+       "degrees": "9 #11 13",
+       "caption": "{2} maior"
+      },
+      {
+       "label": "Juntas",
+       "degrees": "1 3 b7 9 #11 13",
+       "caption": "{k}7(9/#11/13)"
+      }
+     ],
+     "tip": "Você já sabe tríades nos 12 tons. Agora elas viram tensões de graça.",
+     "challenge": null
+    },
+    {
+     "title": "Um tom acima: brilho",
+     "text": "Sobre {k}7, a tríade maior de {2} dá 9, #11 e 13. É a cor mais luminosa do dominante.",
+     "examples": [
+      {
+       "label": "{2} sobre {k}7",
+       "degrees": "1 3 b7 9 #11 13",
+       "caption": "Aberto"
+      },
+      {
+       "label": "Também no 7M",
+       "degrees": "1 3 7M 9 #11 13",
+       "caption": "Sobre {k}7M, lídio"
+      }
+     ],
+     "tip": "A mesma tríade serve para {k}7 e para {k}7M. Só muda a sétima.",
+     "challenge": {
+      "prompt": "Toque {2} maior: 9, #11 e 13 de {k}",
+      "degrees": "9 #11 13"
+     }
+    },
+    {
+     "title": "Sexta menor acima: alterado",
+     "text": "Sobre {k}7, a tríade maior de {b6} dá b13, tônica e #9.",
+     "examples": [
+      {
+       "label": "A tríade",
+       "degrees": "b6 1 b3",
+       "caption": "{b6} maior"
+      },
+      {
+       "label": "Sobre {k}7",
+       "degrees": "1 3 b7 #9 b13",
+       "caption": "7(#9/b13)"
+      }
+     ],
+     "tip": "Serve para resolver em menor com força total.",
+     "challenge": {
+      "prompt": "Toque {b6} maior",
+      "degrees": "b6 1 b3"
+     }
+    },
+    {
+     "title": "Sexta maior acima: b9 com 13",
+     "text": "A tríade maior de {6} dá 13, b9 e terça. Mistura claro e escuro no mesmo acorde.",
+     "examples": [
+      {
+       "label": "A tríade",
+       "degrees": "6 #1 3",
+       "caption": "{6} maior"
+      },
+      {
+       "label": "Sobre {k}7",
+       "degrees": "1 3 b7 b9 13",
+       "caption": "7(b9/13)"
+      }
+     ],
+     "tip": "Muito usado no gospel logo antes de voltar ao I.",
+     "challenge": {
+      "prompt": "Toque {6} maior: {6}, {#1} e {3}",
+      "degrees": "6 #1 3"
+     }
+    },
+    {
+     "title": "No menor: um tom abaixo",
+     "text": "Sobre {k}m7, a tríade maior de {b7} dá b7, 9 e 11. É o m11 dos voicings do app.",
+     "examples": [
+      {
+       "label": "Esquerda",
+       "degrees": "1 b3",
+       "caption": "{k} e {b3}"
+      },
+      {
+       "label": "Direita",
+       "degrees": "b7 9 11",
+       "caption": "{b7} maior"
+      },
+      {
+       "label": "Juntas",
+       "degrees": "1 b3 b7 9 11",
+       "caption": "{k}m11"
+      }
+     ],
+     "tip": "Uma única forma e você tem o som mais característico do neo-soul.",
+     "challenge": {
+      "prompt": "Toque {k}m11: 1, b3, b7, 9 e 11",
+      "degrees": "1 b3 b7 9 11"
+     }
+    },
+    {
+     "title": "No 7M: a terça e a quinta",
+     "text": "Sobre o baixo {k}, a tríade menor de {3} dá um 7M. A tríade maior de {5} dá 7M(9) sem terça, bem arejado.",
+     "examples": [
+      {
+       "label": "{3}m sobre {k}",
+       "degrees": "1 3 5 7M",
+       "caption": "7M"
+      },
+      {
+       "label": "{5} sobre {k}",
+       "degrees": "1 5 7M 9",
+       "caption": "7M(9) aberto"
+      },
+      {
+       "label": "{7M}m sobre {k}",
+       "degrees": "1 7M 9 #11",
+       "caption": "Lídio puro"
+      }
+     ],
+     "tip": "Troque a tríade de cima com o baixo parado e você tem uma introdução pronta.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t18",
+   "level": "Cor",
+   "title": "Condução de vozes",
+   "subtitle": "Ligar acordes sem saltos",
+   "examGoal": 6,
+   "exam": [
+    {
+     "kind": "progressoes",
+     "detail": 0
+    },
+    {
+     "kind": "inversoes",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Cada nota é um cantor",
+     "text": "Imagine que cada dedo é uma pessoa de um coral. Ninguém quer pular uma oitava a cada acorde: o bom é ficar ou ir para a nota vizinha.",
+     "examples": [
+      {
+       "label": "Aos saltos",
+       "degrees": "1 3 5 | 4 6 1 | 5 7M 2 | 1 3 5",
+       "caption": "Fundamentais"
+      },
+      {
+       "label": "Conduzido",
+       "degrees": "1 3 5 | 1 4 6 | 7M 2 5 | 1 3 5",
+       "caption": "Vizinhas"
+      }
+     ],
+     "tip": "É isso que diferencia um acompanhamento amador de um profissional.",
+     "challenge": null
+    },
+    {
+     "title": "Primeiro, a nota em comum",
+     "text": "Antes de mover a mão, descubra o que os dois acordes dividem. Essa nota não sai do lugar.",
+     "examples": [
+      {
+       "label": "I e vi",
+       "degrees": "1 3 5 | 1 3 6",
+       "caption": "{1} e {3} ficam"
+      },
+      {
+       "label": "I e IV",
+       "degrees": "1 3 5 | 1 4 6",
+       "caption": "{1} fica"
+      },
+      {
+       "label": "ii e V7",
+       "degrees": "2 4 6 1 | 2 4 5 7M",
+       "caption": "{2} e {4} ficam"
+      }
+     ],
+     "tip": "Na tela Condução, a linha grossa mostra exatamente essas notas.",
+     "challenge": null
+    },
+    {
+     "title": "Depois, o menor passo",
+     "text": "As outras vozes vão para a nota mais próxima do acorde seguinte. Meio tom ou um tom quase sempre basta.",
+     "examples": [
+      {
+       "label": "3 e 7 no ii V I",
+       "degrees": "4 1 | 4 7M | 3 7M",
+       "caption": "A sétima desce, a terça fica"
+      },
+      {
+       "label": "Com o baixo",
+       "degrees": "2 4 1 | 5 7M 4 | 1 3 7M",
+       "caption": "Três notas e já é jazz"
+      }
+     ],
+     "tip": "A sétima de um acorde desce para a terça do próximo. Essa é a regra de ouro do ii V I.",
+     "challenge": {
+      "prompt": "Toque a terça e a sétima do V7: {7M} e {4}",
+      "degrees": "7M 4"
+     }
+    },
+    {
+     "title": "Abrir o acorde",
+     "text": "Notas graves muito juntas embolam. Deixe intervalos largos embaixo e estreitos em cima.",
+     "examples": [
+      {
+       "label": "Fechado",
+       "degrees": "1 3 5 7M",
+       "caption": "Tudo junto"
+      },
+      {
+       "label": "Aberto",
+       "degrees": "1 5 3 7M",
+       "caption": "Quinta embaixo, décima e 7M em cima"
+      },
+      {
+       "label": "Com 9",
+       "degrees": "1 5 7M 9 3",
+       "caption": "O aberto dos voicings"
+      }
+     ],
+     "tip": "Abaixo do C3, prefira oitava, quinta ou sétima. Terça ali vira lama.",
+     "challenge": null
+    },
+    {
+     "title": "A voz de cima é a melodia",
+     "text": "O ouvido segue a nota mais aguda. Escolha a inversão que deixa essa linha bonita e o resto se encaixa.",
+     "examples": [
+      {
+       "label": "Topo parado",
+       "degrees": "3 5 1 | 4 6 1 | 5 7M 1",
+       "caption": "{1} segura em cima"
+      },
+      {
+       "label": "Topo descendo",
+       "degrees": "1 3 5 | 6 1 4 | 5 7M 3",
+       "caption": "{5}, {4}, {3}"
+      }
+     ],
+     "tip": "Toque só a nota de cima de cada acorde. Se você consegue cantar, está bom.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t19",
+   "level": "Movimento",
+   "title": "Dominantes secundários",
+   "subtitle": "Um V7 para cada acorde",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "secundarias",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Emprestar a tensão",
+     "text": "O V7 leva ao I. Mas qualquer acorde maior ou menor do tom pode ganhar o próprio V7, por um instante, como se fosse casa.",
+     "examples": [
+      {
+       "label": "Sem",
+       "degrees": "1 3 5 | 2 4 6",
+       "caption": "I e ii"
+      },
+      {
+       "label": "Com",
+       "degrees": "1 3 5 | 6 #1 3 5 | 2 4 6",
+       "caption": "{6}7 empurra para {2}m"
+      }
+     ],
+     "tip": "Escreve-se V7/ii e se lê: cinco do dois.",
+     "challenge": null
+    },
+    {
+     "title": "Como achar",
+     "text": "Pegue o acorde de destino e suba uma quinta. Ali monte um acorde de sétima dominante. Destino {5}: a quinta acima é {2}, então o acorde é {2}7.",
+     "examples": [
+      {
+       "label": "V7/V",
+       "degrees": "2 #4 6 1 | 5 7M 2",
+       "caption": "{2}7 para {5}"
+      },
+      {
+       "label": "V7/vi",
+       "degrees": "3 #5 7M 2 | 6 1 3",
+       "caption": "{3}7 para {6}m"
+      },
+      {
+       "label": "V7/IV",
+       "degrees": "1 3 5 b7 | 4 6 1",
+       "caption": "{k}7 para {4}"
+      }
+     ],
+     "tip": "A pista na cifra é um acorde que deveria ser menor aparecer como 7.",
+     "challenge": {
+      "prompt": "Toque o V7/V de {k}: {2}, {#4}, {6} e {1}",
+      "degrees": "2 #4 6 1"
+     }
+    },
+    {
+     "title": "A nota de fora",
+     "text": "Cada dominante secundário traz uma nota que não é da escala. Ela é a sensível do destino e está meio tom abaixo dele.",
+     "examples": [
+      {
+       "label": "{#1} para {2}",
+       "degrees": "#1 | 2",
+       "caption": "No V7/ii"
+      },
+      {
+       "label": "{#4} para {5}",
+       "degrees": "#4 | 5",
+       "caption": "No V7/V"
+      },
+      {
+       "label": "{#5} para {6}",
+       "degrees": "#5 | 6",
+       "caption": "No V7/vi"
+      }
+     ],
+     "tip": "Cante a nota de fora subindo meio tom. É ela que faz o arrepio.",
+     "challenge": null
+    },
+    {
+     "title": "Em cadeia",
+     "text": "Um dominante pode resolver em outro dominante. Cada um adia a chegada mais um pouco.",
+     "examples": [
+      {
+       "label": "Diatônico",
+       "degrees": "3 5 7M 2 | 6 1 3 5 | 2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "iii vi ii V I"
+      },
+      {
+       "label": "Em dominantes",
+       "degrees": "3 #5 7M 2 | 6 #1 3 5 | 2 #4 6 1 | 5 7M 2 4 | 1 3 5",
+       "caption": "III7 VI7 II7 V7 I"
+      }
+     ],
+     "tip": "Som típico de choro, ragtime e samba antigo.",
+     "challenge": null
+    },
+    {
+     "title": "Substituto do trítono",
+     "text": "Dois dominantes a um trítono de distância têm a mesma terça e sétima, trocadas de lugar. Por isso {b2}7 pode entrar no lugar de {5}7.",
+     "examples": [
+      {
+       "label": "Comum",
+       "degrees": "2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "Baixo salta"
+      },
+      {
+       "label": "Substituto",
+       "degrees": "2 4 6 1 | b2 4 b6 7M | 1 3 5 7M",
+       "caption": "Baixo desce de meio em meio tom"
+      }
+     ],
+     "tip": "O módulo 8 das Aulas é todo sobre isso.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t20",
+   "level": "Movimento",
+   "title": "Diminuto de passagem",
+   "subtitle": "A cola entre dois acordes",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "diminutos",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "O diminuto de quatro notas",
+     "text": "Empilhe terças menores: 1, b3, b5 e mais uma, na tecla da sexta. São 3 semitons entre todas as notas.",
+     "examples": [
+      {
+       "label": "{k}°",
+       "degrees": "1 b3 b5",
+       "caption": "Tríade"
+      },
+      {
+       "label": "{k}°7",
+       "degrees": "1 b3 b5 6",
+       "caption": "Quatro notas"
+      }
+     ],
+     "tip": "Na cifra: °, dim ou °7.",
+     "challenge": {
+      "prompt": "Monte {k}°7: 1, b3, b5 e 6",
+      "degrees": "1 b3 b5 6"
+     }
+    },
+    {
+     "title": "Só existem três",
+     "text": "Como tudo é igual, cada inversão é outro diminuto com as mesmas teclas. Aprenda três e você sabe os doze.",
+     "examples": [
+      {
+       "label": "{k}°7",
+       "degrees": "1 b3 b5 6",
+       "caption": "A forma"
+      },
+      {
+       "label": "Começando em {b3}",
+       "degrees": "b3 b5 6 1",
+       "caption": "As mesmas quatro teclas"
+      },
+      {
+       "label": "Começando em {b5}",
+       "degrees": "b5 6 1 b3",
+       "caption": "De novo"
+      }
+     ],
+     "tip": "Qualquer nota dele pode ser a tônica.",
+     "challenge": null
+    },
+    {
+     "title": "Subindo meio tom",
+     "text": "Entre I e ii existe uma tecla vazia. Ponha um diminuto nela e o baixo sobe de meio em meio tom.",
+     "examples": [
+      {
+       "label": "Sem",
+       "degrees": "1 3 5 | 2 4 6 1",
+       "caption": "I e ii"
+      },
+      {
+       "label": "Com",
+       "degrees": "1 3 5 | #1 3 5 b7 | 2 4 6 1",
+       "caption": "I, #I°, ii7"
+      },
+      {
+       "label": "Entre IV e V",
+       "degrees": "4 6 1 | #4 6 1 b3 | 5 7M 2",
+       "caption": "IV, #IV°, V"
+      }
+     ],
+     "tip": "É a assinatura do samba e do choro.",
+     "challenge": {
+      "prompt": "Toque {#1}°7: {#1}, {3}, {5} e {b7}",
+      "degrees": "#1 3 5 b7"
+     }
+    },
+    {
+     "title": "Descendo",
+     "text": "Também funciona de cima para baixo, entre iii e ii.",
+     "examples": [
+      {
+       "label": "iii bIII° ii",
+       "degrees": "3 5 7M 2 | b3 b5 6 1 | 2 4 6 1",
+       "caption": "{3}m7, {b3}°7, {2}m7"
+      },
+      {
+       "label": "Até a casa",
+       "degrees": "3 5 7M 2 | b3 b5 6 1 | 2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "Linha completa"
+      }
+     ],
+     "tip": "Aqui ele é pura cor. O baixo cromático é que conduz.",
+     "challenge": null
+    },
+    {
+     "title": "O segredo: é um 7(b9)",
+     "text": "{#1}°7 tem as mesmas notas de {6}7(b9) sem a tônica. Por isso ele empurra para {2}m: no fundo é um dominante secundário disfarçado.",
+     "examples": [
+      {
+       "label": "{6}7(b9)",
+       "degrees": "6 #1 3 5 b7",
+       "caption": "V7(b9) do ii"
+      },
+      {
+       "label": "Sem o baixo",
+       "degrees": "#1 3 5 b7",
+       "caption": "{#1}°7"
+      },
+      {
+       "label": "Resolvendo",
+       "degrees": "#1 3 5 b7 | 2 4 6",
+       "caption": "Em {2}m"
+      }
+     ],
+     "tip": "Quer trocar um pelo outro? Basta mudar o baixo.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t21",
+   "level": "Movimento",
+   "title": "Empréstimo modal",
+   "subtitle": "Cores do tom menor no maior",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "emprestimo",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Mesma tônica, outra escala",
+     "text": "{k} maior e {k} menor têm a mesma casa. Você pode pegar um acorde do menor, usar no maior e voltar. O ouvido sente uma nuvem passando.",
+     "examples": [
+      {
+       "label": "Do maior",
+       "degrees": "4 6 1",
+       "caption": "IV, {4}"
+      },
+      {
+       "label": "Emprestado",
+       "degrees": "4 b6 1",
+       "caption": "iv, {4}m"
+      },
+      {
+       "label": "A nuvem",
+       "degrees": "4 6 1 | 4 b6 1 | 1 3 5",
+       "caption": "IV iv I"
+      }
+     ],
+     "tip": "Só uma nota mudou: {6} desceu para {b6}.",
+     "challenge": {
+      "prompt": "Toque o iv de {k}: {4}, {b6} e {1}",
+      "degrees": "4 b6 1"
+     }
+    },
+    {
+     "title": "O iv menor",
+     "text": "É o empréstimo mais emotivo. Creep, do Radiohead, passa do IV para o iv exatamente assim.",
+     "examples": [
+      {
+       "label": "I IV iv I",
+       "degrees": "1 3 5 | 4 6 1 | 4 b6 1 | 1 3 5",
+       "caption": "Nostalgia"
+      },
+      {
+       "label": "Com cor",
+       "degrees": "4 6 1 3 | 4 b6 1 b3 5 | 1 3 5 7M 9",
+       "caption": "IV7M, iv7(9), I7M(9)"
+      }
+     ],
+     "tip": "Siga a linha {6}, {b6}, {5}. Ela é a melodia escondida.",
+     "challenge": null
+    },
+    {
+     "title": "bVII e bVI",
+     "text": "São maiores e soam grandes. bVI, bVII, I é o final heroico de trilhas e jogos.",
+     "examples": [
+      {
+       "label": "bVII",
+       "degrees": "b7 2 4",
+       "caption": "{b7} maior"
+      },
+      {
+       "label": "bVI",
+       "degrees": "b6 1 b3",
+       "caption": "{b6} maior"
+      },
+      {
+       "label": "Final heroico",
+       "degrees": "b6 1 b3 | b7 2 4 | 1 3 5",
+       "caption": "Sobe em blocos"
+      }
+     ],
+     "tip": "O bVII também funciona como um V mais relaxado, muito usado no rock.",
+     "challenge": {
+      "prompt": "Toque o bVI de {k}: {b6}, {1} e {b3}",
+      "degrees": "b6 1 b3"
+     }
+    },
+    {
+     "title": "bIII e a mistura",
+     "text": "O bIII completa a paleta. Blues, rock e soul misturam os dois lados o tempo todo.",
+     "examples": [
+      {
+       "label": "bIII",
+       "degrees": "b3 5 b7",
+       "caption": "{b3} maior"
+      },
+      {
+       "label": "Rock",
+       "degrees": "1 3 5 | b3 5 b7 | 4 6 1 | 1 3 5",
+       "caption": "I bIII IV I"
+      },
+      {
+       "label": "Backdoor",
+       "degrees": "4 b6 1 b3 | b7 2 4 b6 | 1 3 5 7M",
+       "caption": "iv7, bVII7, I: chega em casa pelos fundos"
+      }
+     ],
+     "tip": "Um empréstimo por frase já faz efeito. Dois ou três seguidos mudam o tom.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t22",
+   "level": "Movimento",
+   "title": "Modos",
+   "subtitle": "Sete climas da mesma escala",
+   "examGoal": 4,
+   "exam": [
+    {
+     "kind": "escalas",
+     "detail": 4
+    },
+    {
+     "kind": "escalas",
+     "detail": 5
+    },
+    {
+     "kind": "escalas",
+     "detail": 6
+    },
+    {
+     "kind": "escalas",
+     "detail": 7
+    }
+   ],
+   "cards": [
+    {
+     "title": "O que é um modo",
+     "text": "Toque as notas da escala maior, mas faça outra nota ser a casa. As teclas são as mesmas e o clima muda. Aqui comparamos todos a partir da mesma tônica, {k}.",
+     "examples": [
+      {
+       "label": "Jônio",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "A escala maior"
+      },
+      {
+       "label": "Eólio",
+       "degrees": "1 2 b3 4 5 b6 b7 8",
+       "caption": "A menor natural"
+      }
+     ],
+     "tip": "O jeito rápido de aprender é saber qual nota muda em relação ao maior ou ao menor.",
+     "challenge": null
+    },
+    {
+     "title": "Dórico: menor com luz",
+     "text": "É a menor natural com a 6 maior. Aparece em So What, do Miles Davis, e em muito neo-soul.",
+     "examples": [
+      {
+       "label": "Eólio",
+       "degrees": "1 2 b3 4 5 b6 b7 8",
+       "caption": "Escuro"
+      },
+      {
+       "label": "Dórico",
+       "degrees": "1 2 b3 4 5 6 b7 8",
+       "caption": "A {6} clareia"
+      },
+      {
+       "label": "Vamp dórico",
+       "degrees": "1 b3 5 b7 | 4 6 1 b3",
+       "caption": "i7 e IV7"
+      }
+     ],
+     "tip": "Sobre um m7 que fica parado, o dórico quase sempre soa melhor.",
+     "challenge": {
+      "prompt": "Toque as notas que definem o dórico: b3, 6 e b7",
+      "degrees": "b3 6 b7"
+     }
+    },
+    {
+     "title": "Mixolídio: maior com blues",
+     "text": "É a maior com a b7. Combina com o acorde 7 que não quer resolver.",
+     "examples": [
+      {
+       "label": "Jônio",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "Polido"
+      },
+      {
+       "label": "Mixolídio",
+       "degrees": "1 2 3 4 5 6 b7 8",
+       "caption": "Com sotaque"
+      },
+      {
+       "label": "Vamp",
+       "degrees": "1 3 5 b7 | b7 2 4 | 4 6 1",
+       "caption": "I7 bVII IV"
+      }
+     ],
+     "tip": "Baião e rock usam muito esse som. No baião, junte a #4.",
+     "challenge": null
+    },
+    {
+     "title": "Lídio: o céu aberto",
+     "text": "É a maior com a #4. Parece flutuar, e por isso trilhas de aventura gostam tanto dele.",
+     "examples": [
+      {
+       "label": "Jônio",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "Com {4}"
+      },
+      {
+       "label": "Lídio",
+       "degrees": "1 2 3 #4 5 6 7M 8",
+       "caption": "Com {#4}"
+      },
+      {
+       "label": "O acorde",
+       "degrees": "1 3 7M 9 #11",
+       "caption": "7M(#11)"
+      }
+     ],
+     "tip": "É o som natural do IV grau.",
+     "challenge": {
+      "prompt": "Toque a nota que define o lídio com a tônica: 1 e #4",
+      "degrees": "1 #4"
+     }
+    },
+    {
+     "title": "Frígio e lócrio",
+     "text": "O frígio é menor com b2, som espanhol. O lócrio ainda abaixa a quinta e quase não descansa.",
+     "examples": [
+      {
+       "label": "Frígio",
+       "degrees": "1 b2 b3 4 5 b6 b7 8",
+       "caption": "A {b2} encosta na tônica"
+      },
+      {
+       "label": "Vamp frígio",
+       "degrees": "1 b3 5 | b2 4 b6",
+       "caption": "i bII"
+      },
+      {
+       "label": "Lócrio",
+       "degrees": "1 b2 b3 4 b5 b6 b7 8",
+       "caption": "Para o m7(b5)"
+      }
+     ],
+     "tip": "Use o frígio em doses curtas. A b2 é forte e cansa rápido.",
+     "challenge": null
+    },
+    {
+     "title": "Qual modo em cada acorde",
+     "text": "No ii V I a escala é uma só, mas cada acorde a enxerga de um lugar: dórico no ii, mixolídio no V, jônio no I.",
+     "examples": [
+      {
+       "label": "ii dórico",
+       "degrees": "2 3 4 5 6 7M 1 2",
+       "caption": "Sobre {2}m7"
+      },
+      {
+       "label": "V mixolídio",
+       "degrees": "5 6 7M 1 2 3 4 5",
+       "caption": "Sobre {5}7"
+      },
+      {
+       "label": "I jônio",
+       "degrees": "1 2 3 4 5 6 7M 8",
+       "caption": "Sobre {k}7M"
+      }
+     ],
+     "tip": "Improvisando, mire na terça de cada acorde. O modo se resolve sozinho.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t23",
+   "level": "Movimento",
+   "title": "Blues",
+   "subtitle": "Doze compassos e uma nota azul",
+   "examGoal": 8,
+   "exam": [
+    {
+     "kind": "setimas",
+     "detail": 3
+    },
+    {
+     "kind": "setimas",
+     "detail": 3
+    },
+    {
+     "kind": "escalas",
+     "detail": 9
+    }
+   ],
+   "cards": [
+    {
+     "title": "Tudo é dominante",
+     "text": "No blues, I, IV e V levam sétima menor. Nenhum deles tem pressa de resolver: aqui o 7 é cor, não tensão.",
+     "examples": [
+      {
+       "label": "I7",
+       "degrees": "1 3 5 b7",
+       "caption": "{k}7"
+      },
+      {
+       "label": "IV7",
+       "degrees": "4 6 1 b3",
+       "caption": "{4}7"
+      },
+      {
+       "label": "V7",
+       "degrees": "5 7M 2 4",
+       "caption": "{5}7"
+      }
+     ],
+     "tip": "É a exceção à regra do dominante. O blues tem a própria lógica.",
+     "challenge": {
+      "prompt": "Toque o IV7: {4}, {6}, {1} e {b3}",
+      "degrees": "4 6 1 b3"
+     }
+    },
+    {
+     "title": "Os doze compassos",
+     "text": "Quatro de I7, dois de IV7, dois de I7, depois V7, IV7, I7 e V7 para recomeçar.",
+     "examples": [
+      {
+       "label": "Linha 1",
+       "degrees": "1 3 5 b7 | 1 3 5 b7 | 1 3 5 b7 | 1 3 5 b7",
+       "caption": "I7 por quatro compassos"
+      },
+      {
+       "label": "Linha 2",
+       "degrees": "4 6 1 b3 | 4 6 1 b3 | 1 3 5 b7 | 1 3 5 b7",
+       "caption": "IV7, IV7, I7, I7"
+      },
+      {
+       "label": "Linha 3",
+       "degrees": "5 7M 2 4 | 4 6 1 b3 | 1 3 5 b7 | 5 7M 2 4",
+       "caption": "V7, IV7, I7, V7"
+      }
+     ],
+     "tip": "Conte em voz alta: cada acorde do exemplo vale um compasso de quatro tempos.",
+     "challenge": null
+    },
+    {
+     "title": "A escala de blues",
+     "text": "1, b3, 4, b5, 5 e b7. A b5 é a nota azul: passe por ela, não pare nela.",
+     "examples": [
+      {
+       "label": "Escala",
+       "degrees": "1 b3 4 b5 5 b7 8",
+       "caption": "Seis notas"
+      },
+      {
+       "label": "A nota azul",
+       "degrees": "4 | b5 | 5",
+       "caption": "{4}, {b5}, {5}"
+      },
+      {
+       "label": "Frase",
+       "degrees": "1 | b3 | 4 | b5 | 4 | b3 | 1",
+       "caption": "Suba e volte"
+      }
+     ],
+     "tip": "A mesma escala serve sobre os três acordes.",
+     "challenge": {
+      "prompt": "Toque a escala de blues de {k}",
+      "degrees": "1 b3 4 b5 5 b7"
+     }
+    },
+    {
+     "title": "Terça maior contra menor",
+     "text": "O acorde tem {3} e a escala tem {b3}. O choque é proposital. Escorregue da menor para a maior.",
+     "examples": [
+      {
+       "label": "O choque",
+       "degrees": "1 3 5 b7 #9",
+       "caption": "7(#9)"
+      },
+      {
+       "label": "Escorregando",
+       "degrees": "b3 | 3",
+       "caption": "{b3} cai em {3}"
+      }
+     ],
+     "tip": "No piano, deslize o dedo da preta para a branca quando o tom permitir.",
+     "challenge": null
+    },
+    {
+     "title": "Blues com jazz",
+     "text": "Troque a linha 3 por um ii V e ponha 9 e 13. O esqueleto continua o mesmo.",
+     "examples": [
+      {
+       "label": "Linha 3 jazz",
+       "degrees": "2 4 6 1 | 5 7M 2 4 | 1 3 5 b7 | 5 7M 2 4",
+       "caption": "ii7, V7, I7, V7"
+      },
+      {
+       "label": "Com cor",
+       "degrees": "1 3 b7 9 13 | 4 6 b3 5 2",
+       "caption": "I7(13) e IV7(13)"
+      }
+     ],
+     "tip": "Shell na esquerda, 9 e 13 na direita: já soa como trio de jazz.",
+     "challenge": null
+    }
+   ]
+  },
+  {
+   "id": "t24",
+   "level": "Movimento",
+   "title": "Rearmonizar",
+   "subtitle": "Vestir uma música simples",
+   "examGoal": 10,
+   "exam": [
+    {
+     "kind": "secundarias",
+     "detail": 0
+    },
+    {
+     "kind": "emprestimo",
+     "detail": 0
+    },
+    {
+     "kind": "diminutos",
+     "detail": 0
+    },
+    {
+     "kind": "voicings",
+     "detail": 0
+    },
+    {
+     "kind": "funcoes",
+     "detail": 0
+    }
+   ],
+   "cards": [
+    {
+     "title": "Comece pelo esqueleto",
+     "text": "Pegue uma progressão simples e descubra a função de cada acorde. Só depois mexa.",
+     "examples": [
+      {
+       "label": "Original",
+       "degrees": "1 3 5 | 4 6 1 | 5 7M 2 | 1 3 5",
+       "caption": "Casa, passeio, tensão, casa"
+      }
+     ],
+     "tip": "A melodia manda. Se o acorde novo briga com a nota cantada, volte um passo.",
+     "challenge": null
+    },
+    {
+     "title": "Passo 1: ponha sétimas",
+     "text": "Só completar os acordes já muda a época da música.",
+     "examples": [
+      {
+       "label": "Tríades",
+       "degrees": "1 3 5 | 4 6 1 | 5 7M 2 | 1 3 5",
+       "caption": "Simples"
+      },
+      {
+       "label": "Sétimas",
+       "degrees": "1 3 5 7M | 4 6 1 3 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "Bossa"
+      }
+     ],
+     "tip": "I e IV recebem 7M. V recebe 7.",
+     "challenge": {
+      "prompt": "Toque o IV7M: {4}, {6}, {1} e {3}",
+      "degrees": "4 6 1 3"
+     }
+    },
+    {
+     "title": "Passo 2: troque por parentes",
+     "text": "ii no lugar do IV, vi ou iii no lugar do I.",
+     "examples": [
+      {
+       "label": "Antes",
+       "degrees": "1 3 5 7M | 4 6 1 3 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "I IV V I"
+      },
+      {
+       "label": "Depois",
+       "degrees": "3 5 7M 2 | 6 1 3 5 | 2 4 6 1 | 5 7M 2 4 | 1 3 5 7M",
+       "caption": "iii vi ii V I"
+      }
+     ],
+     "tip": "Dois acordes por compasso dão a sensação de mais movimento sem acelerar.",
+     "challenge": null
+    },
+    {
+     "title": "Passo 3: crie caminhos",
+     "text": "Ponha antes de cada acorde o dominante dele, um diminuto ou o substituto do trítono.",
+     "examples": [
+      {
+       "label": "Dominante",
+       "degrees": "1 3 5 7M | 6 #1 3 5 | 2 4 6 1",
+       "caption": "V7/ii"
+      },
+      {
+       "label": "Diminuto",
+       "degrees": "1 3 5 7M | #1 3 5 b7 | 2 4 6 1",
+       "caption": "#I°"
+      },
+      {
+       "label": "Substituto",
+       "degrees": "2 4 6 1 | b2 4 b6 7M | 1 3 5 7M",
+       "caption": "bII7"
+      }
+     ],
+     "tip": "Três portas para a mesma sala. Escolha pela melodia do baixo.",
+     "challenge": {
+      "prompt": "Toque o V7/ii: {6}, {#1}, {3} e {5}",
+      "degrees": "6 #1 3 5"
+     }
+    },
+    {
+     "title": "Passo 4: uma nuvem",
+     "text": "Um empréstimo do menor perto do final emociona sem esforço.",
+     "examples": [
+      {
+       "label": "IV iv I",
+       "degrees": "4 6 1 3 | 4 b6 1 b3 | 1 3 5 7M",
+       "caption": "Nostalgia"
+      },
+      {
+       "label": "bVI bVII I",
+       "degrees": "b6 1 b3 | b7 2 4 | 1 3 5",
+       "caption": "Heroico"
+      }
+     ],
+     "tip": "Use uma vez por seção. Repetido, perde o efeito.",
+     "challenge": null
+    },
+    {
+     "title": "Passo 5: cor e condução",
+     "text": "Acrescente 9, 11 e 13 e escolha aberturas em que cada voz ande pouco.",
+     "examples": [
+      {
+       "label": "Pronto",
+       "degrees": "1 5 7M 9 3 | 6 #1 5 b7 | 2 1 3 4 | 5 4 6 7M | 1 5 7M 9 3",
+       "caption": "O mesmo esqueleto, outra roupa"
+      },
+      {
+       "label": "O original",
+       "degrees": "1 3 5 | 4 6 1 | 5 7M 2 | 1 3 5",
+       "caption": "Compare"
+      }
+     ],
+     "tip": "Agora vá para a tela Compor e faça com uma música sua.",
+     "challenge": null
+    }
+   ]
+  }
+ ]
+}
