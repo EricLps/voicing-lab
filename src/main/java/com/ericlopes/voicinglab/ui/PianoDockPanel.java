@@ -2,39 +2,41 @@ package com.ericlopes.voicinglab.ui;
 
 import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.ChordTone;
+import com.ericlopes.voicinglab.theory.Hand;
 import com.ericlopes.voicinglab.theory.NoteName;
-import com.ericlopes.voicinglab.theory.ToneRole;
 import com.ericlopes.voicinglab.theory.VoicedChord;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Rectangle;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.TreeMap;
 import java.util.function.IntConsumer;
 
 /**
- * Permanent bottom Light Guide piano dock (F2=41 .. E5=76) with dual-color split key support,
- * cached geometry arrays, mode-aware legends, and click/drag glissando interaction.
+ * Permanent keyboard (F2=41 .. E5=76) at the bottom of the window. Lit keys are coloured by hand and
+ * carry their degree and note name above the felt, joined to the key by a stem.
  */
 @SuppressWarnings("serial")
 public final class PianoDockPanel extends JPanel {
@@ -44,10 +46,8 @@ public final class PianoDockPanel extends JPanel {
     public static final int KEY_COUNT = MAX_MIDI - MIN_MIDI + 1; // 36
     public static final int WHITE_KEY_COUNT = 21;
 
-    private static final int HEADER_HEIGHT = 40;
-    private static final int KEYBOARD_HEIGHT = 134;
-    private static final int LED_BAR_HEIGHT = 6;
-    private static final int TOP_PAD = 6;
+    /** Notes below this one belong to the left hand when nothing says otherwise. */
+    public static final int HAND_SPLIT = 60;
 
     private static final boolean[] IS_BLACK = new boolean[KEY_COUNT];
     private static final int[] WHITE_MIDIS = new int[WHITE_KEY_COUNT];
@@ -69,8 +69,8 @@ public final class PianoDockPanel extends JPanel {
     }
 
     /**
-     * Color assignment for a single piano key. When {@code secondary} is non-null,
-     * both the top Light Guide LED bar and the key body are painted with a crisp 50/50 vertical split.
+     * Colour request for a key, as produced by the mode views. Chord tones always end up coloured by
+     * hand, whatever colour is asked for; {@code secondary} is only drawn by {@link MiniPianoPanel}.
      */
     public record KeyColor(Color primary, Color secondary) {
         public KeyColor(Color solid) {
@@ -78,137 +78,59 @@ public final class PianoDockPanel extends JPanel {
         }
     }
 
-    private final JButton collapseBtn;
-    private final JLabel readoutLabel;
-    private final JPanel legendPanel;
-    private final JButton notesToggleBtn;
-    private final JButton qwertyToggleBtn;
-    private final KeyboardCanvas canvas;
-
-    private boolean collapsed;
-    private boolean showNotes = true;
-    private boolean showQwerty = true;
-    private AccidentalMode accidentalMode = AccidentalMode.FLAT;
-    private String legendMode = "roles";
-
-    private Consumer<Boolean> onNotesToggle;
-    private Consumer<Boolean> onQwertyToggle;
-    private IntConsumer onKeyPressed;
-    private IntConsumer onKeyReleased;
-
-    public PianoDockPanel() {
-        super(new BorderLayout());
-        setBackground(StudioTheme.SIDEBAR);
-        setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, StudioTheme.BORDER));
-
-        JPanel header = new JPanel(new BorderLayout(10, 0));
-        header.setBackground(StudioTheme.SIDEBAR);
-        header.setPreferredSize(new Dimension(0, HEADER_HEIGHT));
-        header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, StudioTheme.BORDER),
-                BorderFactory.createEmptyBorder(0, 10, 0, 10)
-        ));
-
-        // Left: Collapse + readout + range pill
-        JPanel leftGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        leftGroup.setBackground(StudioTheme.SIDEBAR);
-
-        collapseBtn = StudioComponents.studioButton("Teclado", StudioIcons.chevD(StudioTheme.MUTED));
-        collapseBtn.setFont(StudioTheme.FONT_UI_SM);
-        collapseBtn.setBorder(BorderFactory.createEmptyBorder(3, 9, 3, 9));
-        collapseBtn.addActionListener(e -> setCollapsed(!collapsed));
-        leftGroup.add(collapseBtn);
-
-        JLabel rangeBadge = StudioComponents.pillBadge("F2–E5", StudioTheme.BG, StudioTheme.MUTED);
-        rangeBadge.setFont(StudioTheme.FONT_MONO);
-        rangeBadge.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-        leftGroup.add(rangeBadge);
-
-        readoutLabel = new JLabel("Pronto para tocar");
-        readoutLabel.setFont(StudioTheme.FONT_UI_SM);
-        readoutLabel.setForeground(StudioTheme.FG);
-        leftGroup.add(readoutLabel);
-
-        header.add(leftGroup, BorderLayout.WEST);
-
-        // Center: Mode-aware legend
-        legendPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 7));
-        legendPanel.setBackground(StudioTheme.SIDEBAR);
-        header.add(legendPanel, BorderLayout.CENTER);
-
-        // Right: Notas + Teclas PC toggles
-        JPanel rightGroup = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
-        rightGroup.setBackground(StudioTheme.SIDEBAR);
-
-        notesToggleBtn = StudioComponents.studioButton("Notas", StudioIcons.eye(StudioTheme.FG));
-        notesToggleBtn.setFont(StudioTheme.FONT_UI_SM);
-        StudioComponents.setToggleOn(notesToggleBtn, showNotes);
-        compactToggleBorder(notesToggleBtn);
-        notesToggleBtn.addActionListener(e -> {
-            setShowNotes(!showNotes);
-            if (onNotesToggle != null) {
-                onNotesToggle.accept(showNotes);
-            }
-        });
-
-        qwertyToggleBtn = StudioComponents.studioButton("Teclas PC", null);
-        qwertyToggleBtn.setFont(StudioTheme.FONT_UI_SM);
-        StudioComponents.setToggleOn(qwertyToggleBtn, showQwerty);
-        compactToggleBorder(qwertyToggleBtn);
-        qwertyToggleBtn.addActionListener(e -> {
-            setShowQwerty(!showQwerty);
-            if (onQwertyToggle != null) {
-                onQwertyToggle.accept(showQwerty);
-            }
-        });
-
-        rightGroup.add(notesToggleBtn);
-        rightGroup.add(qwertyToggleBtn);
-        header.add(rightGroup, BorderLayout.EAST);
-
-        add(header, BorderLayout.NORTH);
-
-        canvas = new KeyboardCanvas();
-        canvas.setPreferredSize(new Dimension(0, KEYBOARD_HEIGHT));
-        add(canvas, BorderLayout.CENTER);
-
-        rebuildLegend("roles");
+    /** How a tone looks on the keyboard. */
+    public enum MarkState {
+        LEFT, RIGHT, NEUTRAL, WRONG
     }
 
-    public void setCallbacks(
-            IntConsumer onKeyPressed,
-            IntConsumer onKeyReleased,
-            Consumer<Boolean> onNotesToggle,
-            Consumer<Boolean> onQwertyToggle
-    ) {
-        this.onKeyPressed = onKeyPressed;
-        this.onKeyReleased = onKeyReleased;
-        this.onNotesToggle = onNotesToggle;
-        this.onQwertyToggle = onQwertyToggle;
-        canvas.setListeners(onKeyPressed, onKeyReleased);
-    }
+    /**
+     * One lit key. {@code degree} is the large text ("b7", "9") and {@code note} the small one; either
+     * may be {@code null}. A {@link MarkState#WRONG} tone shows a cross when it has no degree.
+     */
+    public record Mark(int midi, String degree, String note, MarkState state) {
+        public Mark {
+            if (state == null) {
+                state = MarkState.NEUTRAL;
+            }
+        }
 
-    public void setAccidentalMode(AccidentalMode mode) {
-        AccidentalMode safe = mode == null ? AccidentalMode.FLAT : mode;
-        if (this.accidentalMode != safe) {
-            this.accidentalMode = safe;
-            canvas.setAccidentalMode(safe);
+        public static Mark of(ChordTone tone) {
+            return new Mark(tone.midi(), tone.label(), tone.name(), tone.hand() == Hand.LH ? MarkState.LEFT : MarkState.RIGHT);
         }
     }
 
+    private final KeyboardCanvas canvas;
+
+    private boolean collapsed;
+    private String readout = "";
+    private AccidentalMode accidentalMode = AccidentalMode.FLAT;
+
+    public PianoDockPanel() {
+        super(new BorderLayout());
+        setBackground(StudioTheme.BG);
+        canvas = new KeyboardCanvas();
+        add(canvas, BorderLayout.CENTER);
+    }
+
+    public void setCallbacks(IntConsumer onKeyPressed, IntConsumer onKeyReleased) {
+        canvas.onKeyPressed = onKeyPressed;
+        canvas.onKeyReleased = onKeyReleased;
+    }
+
+    public void setAccidentalMode(AccidentalMode mode) {
+        accidentalMode = mode == null ? AccidentalMode.FLAT : mode;
+        canvas.repaint();
+    }
+
+    /** {@code true} names every key; {@code false} names only the lit ones and each C. */
     public void setShowNotes(boolean show) {
-        this.showNotes = show;
-        notesToggleBtn.setIcon(show ? StudioIcons.eye(StudioTheme.FG) : StudioIcons.eyeOff(StudioTheme.MUTED));
-        StudioComponents.setToggleOn(notesToggleBtn, show);
-        compactToggleBorder(notesToggleBtn);
-        canvas.setShowNotes(show);
+        canvas.showNotes = show;
+        canvas.repaint();
     }
 
     public void setShowQwerty(boolean show) {
-        this.showQwerty = show;
-        StudioComponents.setToggleOn(qwertyToggleBtn, show);
-        compactToggleBorder(qwertyToggleBtn);
-        canvas.setShowQwerty(show);
+        canvas.showQwerty = show;
+        canvas.repaint();
     }
 
     public void setCollapsed(boolean collapsed) {
@@ -217,7 +139,6 @@ public final class PianoDockPanel extends JPanel {
         }
         this.collapsed = collapsed;
         canvas.setVisible(!collapsed);
-        collapseBtn.setIcon(collapsed ? StudioIcons.chevU(StudioTheme.MUTED) : StudioIcons.chevD(StudioTheme.MUTED));
         revalidate();
         repaint();
     }
@@ -226,19 +147,83 @@ public final class PianoDockPanel extends JPanel {
         return collapsed;
     }
 
+    /** Uses the low version of the dock, for short windows. */
+    public void setCompact(boolean compact) {
+        if (canvas.compact != compact) {
+            canvas.compact = compact;
+            revalidate();
+            repaint();
+        }
+    }
+
+    /** X of the middle of a key in this panel, for drawings that line up with the keyboard. */
+    public int keyCenterX(int midi) {
+        canvas.ensureGeometry();
+        int idx = Math.max(0, Math.min(KEY_COUNT - 1, midi - MIN_MIDI));
+        return (int) Math.round(canvas.keyRects[idx].getCenterX());
+    }
+
     public void setPressedKey(int midi, boolean pressed) {
-        canvas.setExternalPressed(midi, pressed);
+        if (midi < MIN_MIDI || midi > MAX_MIDI) {
+            return;
+        }
+        if (pressed ? canvas.pressed.add(midi) : canvas.pressed.remove(midi)) {
+            canvas.repaint();
+        }
+    }
+
+    public boolean isPressed(int midi) {
+        return canvas.pressed.contains(midi);
     }
 
     public void clearPressedKeys() {
-        canvas.clearExternalPressed();
+        canvas.pressed.clear();
+        canvas.repaint();
+    }
+
+    /** Short description of what the keyboard shows; also read by assistive technology. */
+    public String getReadout() {
+        return readout;
+    }
+
+    // --- What is lit ---
+
+    /**
+     * Shows arbitrary tones with their labels, plus the outline of {@code ghosts} (for instance the
+     * next chord). Replaces whatever was shown before.
+     */
+    public void showMarks(Collection<Mark> marks, Set<Integer> ghosts) {
+        canvas.update(marks, ghosts, Set.of());
+        describe(null, marks);
+    }
+
+    public void clearMarks() {
+        showMarks(List.of(), Set.of());
+    }
+
+    /** Marks currently on the keyboard, from low to high. */
+    public List<Mark> getMarks() {
+        return List.copyOf(canvas.marks.values());
+    }
+
+    public Set<Integer> getGhosts() {
+        return Set.copyOf(canvas.ghosts);
     }
 
     public void setActiveChord(VoicedChord chord, String readout) {
-        Map<Integer, KeyColor> map = chord == null ? Collections.emptyMap() : buildRoleColorMap(chord);
-        setState(chord, readout, "roles", map, Collections.emptySet(), Collections.emptySet(), showQwerty);
+        List<Mark> marks = chord == null ? List.of() : chord.tones().stream().map(Mark::of).toList();
+        canvas.update(marks, Set.of(), Set.of());
+        describe(readout, marks);
     }
 
+    /**
+     * Entry point of the existing mode views. Tones of {@code chord} are coloured and labelled by
+     * hand and degree; other keys of {@code colorMap} show their note name and take the hand of
+     * their side of the keyboard, unless they ask for a hand colour or for the error colour.
+     *
+     * @param previewSet keys outlined as "coming next"
+     * @param glowSet    lit keys emphasised as the current step
+     */
     public void setState(
             VoicedChord chord,
             String readout,
@@ -248,33 +233,20 @@ public final class PianoDockPanel extends JPanel {
             Set<Integer> glowSet,
             boolean showQwerty
     ) {
-        if (readout != null) {
-            readoutLabel.setText(readout);
-        } else if (chord != null) {
-            readoutLabel.setText(chord.symbol() + "  ·  " + chord.formula());
-        } else {
-            readoutLabel.setText("Pronto para tocar");
+        Map<Integer, Mark> marks = new TreeMap<>();
+        if (colorMap != null) {
+            colorMap.forEach((midi, color) -> marks.put(midi, markFor(midi, color)));
         }
-
-        String safeLegend = (legendMode == null || legendMode.isBlank()) ? "roles" : legendMode;
-        if (!safeLegend.equals(this.legendMode)) {
-            this.legendMode = safeLegend;
-            rebuildLegend(safeLegend);
+        if (chord != null) {
+            for (ChordTone tone : chord.tones()) {
+                if (colorMap == null || colorMap.containsKey(tone.midi())) {
+                    marks.put(tone.midi(), Mark.of(tone));
+                }
+            }
         }
-
-        if (this.showQwerty != showQwerty) {
-            setShowQwerty(showQwerty);
-        }
-
-        Map<Integer, KeyColor> effectiveColors = colorMap != null
-                ? colorMap
-                : (chord != null ? buildRoleColorMap(chord) : Collections.emptyMap());
-
-        canvas.updateState(
-                effectiveColors,
-                previewSet != null ? previewSet : Collections.emptySet(),
-                glowSet != null ? glowSet : Collections.emptySet()
-        );
+        setShowQwerty(showQwerty);
+        canvas.update(marks.values(), previewSet, glowSet);
+        describe(readout, marks.values());
     }
 
     public static Map<Integer, KeyColor> buildRoleColorMap(VoicedChord chord) {
@@ -283,371 +255,172 @@ public final class PianoDockPanel extends JPanel {
         }
         Map<Integer, KeyColor> map = new HashMap<>(chord.tones().size() * 2);
         for (ChordTone tone : chord.tones()) {
-            map.put(tone.midi(), new KeyColor(StudioTheme.colorForRole(tone.role()), null));
+            map.put(tone.midi(), new KeyColor(StudioTheme.colorForHand(tone.hand())));
         }
         return map;
     }
 
-    private void rebuildLegend(String mode) {
-        legendPanel.removeAll();
-        switch (mode) {
-            case "vl" -> {
-                legendPanel.add(legendItem(StudioTheme.WARNING, "Âncora"));
-                legendPanel.add(legendItem(StudioTheme.PRIMARY, "Esq"));
-                legendPanel.add(legendItem(StudioTheme.CHART3, "Dir"));
-                legendPanel.add(dualLegendItem(StudioTheme.WARNING, StudioTheme.PRIMARY, "Misto"));
-            }
-            case "arp" -> {
-                legendPanel.add(legendItem(StudioTheme.PRIMARY, "Mão Esq"));
-                legendPanel.add(legendItem(StudioTheme.CHART3, "Mão Dir"));
-                legendPanel.add(outlineLegendItem("Passo atual"));
-            }
-            case "ear" -> {
-                legendPanel.add(legendItem(StudioTheme.PRIMARY, "Notas do desafio"));
-                legendPanel.add(legendItem(StudioTheme.SUCCESS, "Acerto"));
-                legendPanel.add(legendItem(StudioTheme.ERROR, "Erro"));
-            }
-            case "input" -> {
-                legendPanel.add(legendItem(StudioTheme.PRIMARY, "Tecla ativa"));
-                legendPanel.add(legendItem(StudioTheme.SUCCESS, "Acorde detectado"));
-            }
-            default -> {
-                legendPanel.add(legendItem(StudioTheme.colorForRole(ToneRole.ROOT), "Tônica"));
-                legendPanel.add(legendItem(StudioTheme.colorForRole(ToneRole.GUIDE), "3ª/7ª"));
-                legendPanel.add(legendItem(StudioTheme.colorForRole(ToneRole.FIFTH), "5ª"));
-                legendPanel.add(legendItem(StudioTheme.colorForRole(ToneRole.EXTENSION), "Cor"));
-                legendPanel.add(dotLegendItem(StudioTheme.WARNING, "Próx"));
-            }
-        }
-        legendPanel.revalidate();
-        legendPanel.repaint();
-    }
-
-    private static JPanel legendItem(Color color, String label) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        p.setBackground(StudioTheme.SIDEBAR);
-        JPanel sw = new JPanel();
-        sw.setBackground(color);
-        sw.setPreferredSize(new Dimension(10, 10));
-        sw.setBorder(BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1));
-        JLabel l = new JLabel(label);
-        l.setFont(StudioTheme.FONT_UI_SM);
-        l.setForeground(StudioTheme.MUTED);
-        p.add(sw);
-        p.add(l);
-        return p;
-    }
-
-    private static JPanel dualLegendItem(Color c1, Color c2, String label) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        p.setBackground(StudioTheme.SIDEBAR);
-        p.add(StudioComponents.buildDualSwatch(c1, c2));
-        JLabel l = new JLabel(label);
-        l.setFont(StudioTheme.FONT_UI_SM);
-        l.setForeground(StudioTheme.MUTED);
-        p.add(l);
-        return p;
-    }
-
-    private static JPanel outlineLegendItem(String label) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        p.setBackground(StudioTheme.SIDEBAR);
-        JPanel sw = new JPanel();
-        sw.setBackground(StudioTheme.BG);
-        sw.setPreferredSize(new Dimension(10, 10));
-        sw.setBorder(BorderFactory.createLineBorder(StudioTheme.FG, 2));
-        JLabel l = new JLabel(label);
-        l.setFont(StudioTheme.FONT_UI_SM);
-        l.setForeground(StudioTheme.MUTED);
-        p.add(sw);
-        p.add(l);
-        return p;
-    }
-
-    private static JPanel dotLegendItem(Color color, String label) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        p.setBackground(StudioTheme.SIDEBAR);
-        JPanel dot = new JPanel() {
-            @Override
-            public Dimension getPreferredSize() {
-                return new Dimension(10, 10);
-            }
-
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    StudioTheme.applyHints(g2);
-                    g2.setColor(color);
-                    g2.fillOval(1, 1, 8, 8);
-                } finally {
-                    g2.dispose();
-                }
-            }
-        };
-        dot.setOpaque(false);
-        JLabel l = new JLabel(label);
-        l.setFont(StudioTheme.FONT_UI_SM);
-        l.setForeground(StudioTheme.MUTED);
-        p.add(dot);
-        p.add(l);
-        return p;
-    }
-
-    private static void compactToggleBorder(JButton btn) {
-        if (btn instanceof StudioComponents.RoundedButton rb) {
-            Color borderColor = Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))
-                    ? StudioTheme.PRIMARY
-                    : StudioTheme.BORDER;
-            rb.setOutlineColor(borderColor);
-            rb.setBorder(BorderFactory.createEmptyBorder(3, 9, 3, 9));
+    private Mark markFor(int midi, KeyColor color) {
+        Color c = color == null ? null : color.primary();
+        MarkState state;
+        if (StudioTheme.LEFT_HAND.equals(c)) {
+            state = MarkState.LEFT;
+        } else if (StudioTheme.RIGHT_HAND.equals(c)) {
+            state = MarkState.RIGHT;
+        } else if (StudioTheme.ERROR.equals(c)) {
+            state = MarkState.WRONG;
         } else {
-            Color borderColor = Boolean.TRUE.equals(btn.getClientProperty("voicinglab.toggleOn"))
-                    ? StudioTheme.PRIMARY
-                    : StudioTheme.BORDER;
-            btn.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(borderColor, 1),
-                    BorderFactory.createEmptyBorder(3, 8, 3, 8)
-            ));
+            state = sideOf(midi);
         }
+        return new Mark(midi, null, NoteName.format(midi, accidentalMode), state);
     }
 
-    // --- Interactive High-DPI Keyboard Canvas ---
+    private static MarkState sideOf(int midi) {
+        return midi < HAND_SPLIT ? MarkState.LEFT : MarkState.RIGHT;
+    }
 
-    @SuppressWarnings("serial")
+    private void describe(String text, Collection<Mark> marks) {
+        if (text != null) {
+            readout = text;
+        } else {
+            StringBuilder sb = new StringBuilder();
+            for (Mark m : marks) {
+                sb.append(sb.isEmpty() ? "" : " ").append(NoteName.format(m.midi(), accidentalMode));
+            }
+            readout = sb.toString();
+        }
+        canvas.getAccessibleContext().setAccessibleDescription(readout);
+    }
+
+    // --- Keyboard and marker stage ---
+
     private static final class KeyboardCanvas extends JPanel {
-        private static final Color PILL_LIGHT_TEXT = new Color(0xF4F6FA);
-        private static final Color PILL_LIGHT_MUTED = new Color(0xCBD5E1);
-        private static final Color WHITE_KEY_TEXT = new Color(0x1E2430);
-        private static final Color WHITE_KEY_CAP = new Color(0x64748B);
-        private static final Color BLACK_KEY_TEXT = new Color(0xCBD5E1);
-        private static final Color BLACK_KEY_CAP = new Color(0x94A3B8);
-
-        private final KeyColor pressedDefault = new KeyColor(StudioTheme.PRIMARY, null);
+        private static final Color WHITE_KEY_TEXT = new Color(0x3C4745);
+        private static final Color BLACK_KEY_TEXT = new Color(0xDDE3E1);
+        private static final Color GHOST_ON_WHITE = new Color(0x12181A);
+        private static final Color GHOST_ON_BLACK = new Color(0xC7D0CD);
+        private static final Color WRONG_KEY = new Color(0xB9C2BF);
+        private static final BasicStroke GHOST_STROKE = new BasicStroke(3f);
+        private static final int FELT_HEIGHT = 5;
+        private static final int MIN_STEM = 6;
+        private static final String LEFT_TEXT = "Mão esquerda";
+        private static final String RIGHT_TEXT = "Mão direita";
 
         private final Rectangle2D.Double[] keyRects = new Rectangle2D.Double[KEY_COUNT];
-        private final int[] keyX = new int[KEY_COUNT];
-        private final int[] keyY = new int[KEY_COUNT];
-        private final int[] keyW = new int[KEY_COUNT];
-        private final int[] keyH = new int[KEY_COUNT];
-        private final int[] ledX = new int[KEY_COUNT];
-        private final int[] ledY = new int[KEY_COUNT];
-        private final int[] ledW = new int[KEY_COUNT];
-        private final int[] ledH = new int[KEY_COUNT];
-        private final String[] flatLabels = new String[KEY_COUNT];
-        private final String[] sharpLabels = new String[KEY_COUNT];
-        private final String[] qwertyLabels = new String[KEY_COUNT];
+        private final Map<Integer, Mark> marks = new TreeMap<>();
+        private final Set<Integer> ghosts = new HashSet<>();
+        private final Set<Integer> glow = new HashSet<>();
+        private final Set<Integer> pressed = new HashSet<>();
 
-        private final Map<Integer, KeyColor> colorMap = new HashMap<>();
-        private final Set<Integer> previewSet = new HashSet<>();
-        private final Set<Integer> glowSet = new HashSet<>();
-        private final Set<Integer> externalPressed = new HashSet<>();
-
-        private AccidentalMode accidentalMode = AccidentalMode.FLAT;
+        private boolean compact;
         private boolean showNotes = true;
         private boolean showQwerty = true;
         private int lastWidth = -1;
         private int lastHeight = -1;
         private int draggingMidi = -1;
-
         private IntConsumer onKeyPressed;
         private IntConsumer onKeyReleased;
 
         private KeyboardCanvas() {
             setBackground(StudioTheme.BG);
-            setOpaque(true);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
+            getAccessibleContext().setAccessibleName("Piano");
             for (int i = 0; i < KEY_COUNT; i++) {
-                int midi = MIN_MIDI + i;
                 keyRects[i] = new Rectangle2D.Double();
-                flatLabels[i] = NoteName.format(midi, AccidentalMode.FLAT);
-                sharpLabels[i] = NoteName.format(midi, AccidentalMode.SHARP);
-                qwertyLabels[i] = AppController.MIDI_TO_QWERTY_LABEL.get(midi);
             }
-
-            addComponentListener(new ComponentAdapter() {
-                @Override
-                public void componentResized(ComponentEvent e) {
-                    recomputeGeometry();
-                }
-            });
-
             MouseAdapter mouse = new MouseAdapter() {
                 @Override
                 public void mousePressed(MouseEvent e) {
-                    int midi = hitTest(e.getX(), e.getY());
-                    if (midi >= MIN_MIDI) {
-                        draggingMidi = midi;
-                        externalPressed.add(midi);
-                        if (onKeyPressed != null) {
-                            onKeyPressed.accept(midi);
-                        }
-                        repaintKey(midi);
-                    }
+                    drag(hitTest(e.getX(), e.getY()));
                 }
 
                 @Override
                 public void mouseDragged(MouseEvent e) {
-                    int midi = hitTest(e.getX(), e.getY());
-                    if (midi != draggingMidi) {
-                        int prev = draggingMidi;
-                        if (prev >= MIN_MIDI) {
-                            externalPressed.remove(prev);
-                            if (onKeyReleased != null) {
-                                onKeyReleased.accept(prev);
-                            }
-                            repaintKey(prev);
-                        }
-                        draggingMidi = midi;
-                        if (midi >= MIN_MIDI) {
-                            externalPressed.add(midi);
-                            if (onKeyPressed != null) {
-                                onKeyPressed.accept(midi);
-                            }
-                            repaintKey(midi);
-                        }
-                    }
+                    drag(hitTest(e.getX(), e.getY()));
                 }
 
                 @Override
                 public void mouseReleased(MouseEvent e) {
-                    if (draggingMidi >= MIN_MIDI) {
-                        int released = draggingMidi;
-                        draggingMidi = -1;
-                        externalPressed.remove(released);
-                        if (onKeyReleased != null) {
-                            onKeyReleased.accept(released);
-                        }
-                        repaintKey(released);
-                    }
+                    drag(-1);
                 }
             };
             addMouseListener(mouse);
             addMouseMotionListener(mouse);
         }
 
-        private void setListeners(IntConsumer press, IntConsumer release) {
-            this.onKeyPressed = press;
-            this.onKeyReleased = release;
-        }
-
-        private void setAccidentalMode(AccidentalMode mode) {
-            this.accidentalMode = mode;
-            repaint();
-        }
-
-        private void setShowNotes(boolean show) {
-            this.showNotes = show;
-            repaint();
-        }
-
-        private void setShowQwerty(boolean show) {
-            this.showQwerty = show;
-            repaint();
-        }
-
-        private void setExternalPressed(int midi, boolean pressed) {
-            if (midi < MIN_MIDI || midi > MAX_MIDI) {
+        /** Glissando: releases the previous key and presses the new one. */
+        private void drag(int midi) {
+            if (midi == draggingMidi) {
                 return;
             }
-            boolean changed = pressed ? externalPressed.add(midi) : externalPressed.remove(midi);
-            if (changed) {
-                repaintKey(midi);
+            int previous = draggingMidi;
+            draggingMidi = midi;
+            if (previous >= MIN_MIDI) {
+                pressed.remove(previous);
+                if (onKeyReleased != null) {
+                    onKeyReleased.accept(previous);
+                }
             }
-        }
-
-        private void repaintKey(int midi) {
-            if (midi < MIN_MIDI || midi > MAX_MIDI) {
-                return;
+            if (midi >= MIN_MIDI) {
+                pressed.add(midi);
+                if (onKeyPressed != null) {
+                    onKeyPressed.accept(midi);
+                }
             }
-            if (getWidth() != lastWidth || getHeight() != lastHeight) {
-                repaint();
-                return;
-            }
-            int idx = midi - MIN_MIDI;
-            int x = keyX[idx] - 2;
-            int y = ledY[idx] - 2;
-            int w = keyW[idx] + 4;
-            int h = (keyY[idx] + keyH[idx]) - ledY[idx] + 4;
-            repaint(x, y, w, h);
-        }
-
-        private void clearExternalPressed() {
-            if (!externalPressed.isEmpty()) {
-                externalPressed.clear();
-                repaint();
-            }
-        }
-
-        private void updateState(Map<Integer, KeyColor> colors, Set<Integer> previews, Set<Integer> glows) {
-            colorMap.clear();
-            colorMap.putAll(colors);
-            previewSet.clear();
-            previewSet.addAll(previews);
-            glowSet.clear();
-            glowSet.addAll(glows);
             repaint();
         }
 
-        private void recomputeGeometry() {
+        private void update(Collection<Mark> newMarks, Set<Integer> newGhosts, Set<Integer> newGlow) {
+            marks.clear();
+            for (Mark m : newMarks) {
+                if (m.midi() >= MIN_MIDI && m.midi() <= MAX_MIDI) {
+                    marks.put(m.midi(), m);
+                }
+            }
+            ghosts.clear();
+            if (newGhosts != null) {
+                ghosts.addAll(newGhosts);
+            }
+            glow.clear();
+            if (newGlow != null) {
+                glow.addAll(newGlow);
+            }
+            repaint();
+        }
+
+        private int stageHeight() {
+            return compact ? 80 : 98;
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(0, stageHeight() + FELT_HEIGHT + (compact ? 96 : 122));
+        }
+
+        private void ensureGeometry() {
             int w = getWidth();
             int h = getHeight();
-            if (w <= 0 || h <= 0) {
+            if (w == lastWidth && h == lastHeight) {
                 return;
             }
             lastWidth = w;
             lastHeight = h;
-
             double whiteW = (double) w / WHITE_KEY_COUNT;
-            double keyTop = TOP_PAD + LED_BAR_HEIGHT;
-            double whiteH = Math.max(20.0, h - keyTop - 2.0);
+            double top = stageHeight() + FELT_HEIGHT;
+            double whiteH = Math.max(20.0, h - top);
             double blackW = whiteW * 0.62;
-            double blackH = whiteH * 0.61;
-
-            int whiteIndex = 0;
-            for (int m = MIN_MIDI; m <= MAX_MIDI; m++) {
-                int idx = m - MIN_MIDI;
-                if (!IS_BLACK[idx]) {
-                    double x = whiteIndex * whiteW;
-                    double lx = x + 1.0;
-                    double lw = Math.max(1.0, whiteW - 2.0);
-                    double lh = LED_BAR_HEIGHT - 1.0;
-                    keyRects[idx].setRect(x, keyTop, whiteW, whiteH);
-                    keyX[idx] = (int) Math.round(x);
-                    keyY[idx] = (int) Math.round(keyTop);
-                    keyW[idx] = Math.max(1, (int) Math.round(whiteW));
-                    keyH[idx] = Math.max(1, (int) Math.round(whiteH));
-                    ledX[idx] = (int) Math.round(lx);
-                    ledY[idx] = TOP_PAD;
-                    ledW[idx] = Math.max(1, (int) Math.round(lw));
-                    ledH[idx] = Math.max(1, (int) Math.round(lh));
-                    whiteIndex++;
-                }
+            for (int i = 0; i < WHITE_KEY_COUNT; i++) {
+                keyRects[WHITE_MIDIS[i] - MIN_MIDI].setRect(i * whiteW, top, whiteW, whiteH);
             }
-            for (int m = MIN_MIDI; m <= MAX_MIDI; m++) {
-                int idx = m - MIN_MIDI;
-                if (IS_BLACK[idx]) {
-                    Rectangle2D.Double prevWhite = keyRects[idx - 1];
-                    double x = prevWhite.x + prevWhite.width - blackW * 0.5;
-                    double lx = x + 1.0;
-                    double lw = Math.max(1.0, blackW - 2.0);
-                    double lh = LED_BAR_HEIGHT - 1.0;
-                    keyRects[idx].setRect(x, keyTop, blackW, blackH);
-                    keyX[idx] = (int) Math.round(x);
-                    keyY[idx] = (int) Math.round(keyTop);
-                    keyW[idx] = Math.max(1, (int) Math.round(blackW));
-                    keyH[idx] = Math.max(1, (int) Math.round(blackH));
-                    ledX[idx] = (int) Math.round(lx);
-                    ledY[idx] = TOP_PAD;
-                    ledW[idx] = Math.max(1, (int) Math.round(lw));
-                    ledH[idx] = Math.max(1, (int) Math.round(lh));
-                }
+            for (int m : BLACK_MIDIS) {
+                Rectangle2D.Double left = keyRects[m - 1 - MIN_MIDI];
+                keyRects[m - MIN_MIDI].setRect(left.x + whiteW - blackW / 2, top, blackW, whiteH * 0.61);
             }
         }
 
         private int hitTest(int x, int y) {
-            // Check black keys first since they overlap white keys visually.
+            ensureGeometry();
+            // Black keys first: they lie on top of the white ones.
             for (int m : BLACK_MIDIS) {
                 if (keyRects[m - MIN_MIDI].contains(x, y)) {
                     return m;
@@ -664,162 +437,261 @@ public final class PianoDockPanel extends JPanel {
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
-            if (getWidth() != lastWidth || getHeight() != lastHeight) {
-                recomputeGeometry();
-            }
-            Graphics2D g2 = (Graphics2D) g;
-            StudioTheme.applyHints(g2);
-
-            Rectangle clip = g2.getClipBounds();
-            String[] labels = accidentalMode == AccidentalMode.SHARP ? sharpLabels : flatLabels;
-            FontMetrics capFm = showQwerty ? g2.getFontMetrics(StudioTheme.FONT_KEY_CAP) : null;
-            FontMetrics noteFm = showNotes ? g2.getFontMetrics(StudioTheme.FONT_KEY_LABEL) : null;
-
-            // Top LED strip gutter
-            g2.setColor(StudioTheme.BG);
-            g2.fillRect(0, 0, getWidth(), TOP_PAD + LED_BAR_HEIGHT);
-
-            // White keys pass
-            for (int m : WHITE_MIDIS) {
-                int idx = m - MIN_MIDI;
-                if (clip == null || clip.intersects(keyX[idx] - 2, ledY[idx] - 2, keyW[idx] + 4, (keyY[idx] + keyH[idx]) - ledY[idx] + 4)) {
-                    paintKey(g2, m, false, labels[idx], capFm, noteFm);
+            ensureGeometry();
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                StudioTheme.applyHints(g2);
+                g2.setColor(StudioTheme.BORDER);
+                g2.fillRect(0, 0, getWidth(), 1);
+                paintStage(g2);
+                int stage = stageHeight();
+                g2.setColor(StudioTheme.FELT);
+                g2.fillRect(0, stage, getWidth(), FELT_HEIGHT);
+                g2.setColor(StudioTheme.KEY_BLACK_BORDER);
+                g2.fillRect(0, stage + FELT_HEIGHT, getWidth(), getHeight());
+                for (int m : WHITE_MIDIS) {
+                    paintKey(g2, m, false);
                 }
-            }
-            // Black keys pass
-            for (int m : BLACK_MIDIS) {
-                int idx = m - MIN_MIDI;
-                if (clip == null || clip.intersects(keyX[idx] - 2, ledY[idx] - 2, keyW[idx] + 4, (keyY[idx] + keyH[idx]) - ledY[idx] + 4)) {
-                    paintKey(g2, m, true, labels[idx], capFm, noteFm);
+                for (int m : BLACK_MIDIS) {
+                    paintKey(g2, m, true);
                 }
+            } finally {
+                g2.dispose();
             }
         }
 
-        private void paintKey(Graphics2D g2, int midi, boolean black, String noteLabel, FontMetrics capFm, FontMetrics noteFm) {
-            int idx = midi - MIN_MIDI;
-            int kx = keyX[idx];
-            int ky = keyY[idx];
-            int kw = keyW[idx];
-            int kh = keyH[idx];
-            int lx = ledX[idx];
-            int ly = ledY[idx];
-            int lw = ledW[idx];
-            int lh = ledH[idx];
+        // --- Markers ---
 
-            KeyColor kc = colorMap.get(midi);
-            boolean pressed = externalPressed.contains(midi);
-            boolean glow = glowSet.contains(midi);
-            boolean preview = previewSet.contains(midi);
+        /** Text sizes tried in turn until every marker fits. A note size of 0 hides the note name. */
+        private int[][] textSizes() {
+            return compact
+                    ? new int[][]{{18, 13}, {15, 12}, {14, 0}, {12, 0}}
+                    : new int[][]{{21, 13}, {17, 12}, {14, 0}, {12, 0}};
+        }
 
-            Color baseFill = black ? StudioTheme.KEY_BLACK : StudioTheme.KEY_WHITE;
-            if (pressed && kc == null) {
-                kc = pressedDefault;
+        private void paintStage(Graphics2D g2) {
+            int stage = stageHeight();
+            int n = marks.size();
+            List<Mark> list = new ArrayList<>(marks.values());
+            list.sort(Comparator.comparingInt(Mark::midi));
+            int[] centers = new int[n];
+            for (int i = 0; i < n; i++) {
+                centers[i] = (int) Math.round(keyRects[list.get(i).midi() - MIN_MIDI].getCenterX());
             }
 
-            // Light Guide LED bar (crisp rounded pill, 50/50 split if secondary != null)
-            int ledInsetX = lx + 1;
-            int ledDrawW = Math.max(2, lw - 2);
-            if (kc != null && kc.primary() != null) {
-                if (kc.secondary() != null) {
-                    int halfW = ledDrawW / 2;
-                    g2.setColor(kc.primary());
-                    g2.fillRoundRect(ledInsetX, ly, halfW + 1, lh, 4, 4);
-                    g2.setColor(kc.secondary());
-                    g2.fillRoundRect(ledInsetX + halfW, ly, ledDrawW - halfW, lh, 4, 4);
-                } else {
-                    g2.setColor(kc.primary());
-                    g2.fillRoundRect(ledInsetX, ly, ledDrawW, lh, 4, 4);
-                }
-            } else {
-                g2.setColor(black ? StudioTheme.ACCENT : StudioTheme.BORDER);
-                g2.fillRoundRect(ledInsetX, ly, ledDrawW, lh, 4, 4);
-            }
+            boolean leftFree = true;
+            boolean rightFree = true;
+            FontMetrics label = g2.getFontMetrics(StudioTheme.FONT_UI_SM);
+            int leftEdge = 16 + label.stringWidth(LEFT_TEXT) + 8;
+            int rightEdge = getWidth() - 16 - label.stringWidth(RIGHT_TEXT) - 8;
 
-            // Key body fill (square top, smooth rounded bottom)
-            int keyArc = black ? 6 : 9;
-            boolean isDual = kc != null && kc.primary() != null && kc.secondary() != null;
-            if (kc != null && kc.primary() != null) {
-                if (isDual) {
-                    int halfW = kw / 2;
-                    g2.setColor(kc.primary());
-                    g2.fillRect(kx, ky, halfW, kh - keyArc);
-                    g2.fillRoundRect(kx, ky + kh - keyArc * 2, halfW + 1, keyArc * 2, keyArc, keyArc);
-                    g2.setColor(kc.secondary());
-                    g2.fillRect(kx + halfW, ky, kw - halfW, kh - keyArc);
-                    g2.fillRoundRect(kx + halfW - 1, ky + kh - keyArc * 2, kw - halfW + 1, keyArc * 2, keyArc, keyArc);
-                } else {
-                    float mix = black ? 0.88f : 0.82f;
-                    g2.setColor(StudioTheme.blend(baseFill, kc.primary(), mix));
-                    g2.fillRect(kx, ky, kw, Math.max(1, kh - keyArc));
-                    g2.fillRoundRect(kx, ky, kw, kh, keyArc, keyArc);
-                }
-            } else {
-                g2.setColor(baseFill);
-                g2.fillRect(kx, ky, kw, Math.max(1, kh - keyArc));
-                g2.fillRoundRect(kx, ky, kw, kh, keyArc, keyArc);
-            }
-
-            // Crisp hairline border (or 2px active outline for glowSet — zero blur)
-            if (glow) {
-                g2.setColor(StudioTheme.isLight() ? StudioTheme.PRIMARY : StudioTheme.FG);
-                g2.setStroke(StudioTheme.STROKE_2);
-                g2.drawRoundRect(kx + 1, ky + 1, Math.max(1, kw - 2), Math.max(1, kh - 2), keyArc, keyArc);
-            } else {
-                g2.setColor(black ? StudioTheme.KEY_BLACK_BORDER : StudioTheme.KEY_WHITE_BORDER);
-                g2.setStroke(StudioTheme.STROKE_1);
-                g2.drawRoundRect(kx, ky, kw, kh, keyArc, keyArc);
-            }
-
-            // Preview amber dot (Metronome PROX)
-            if (preview) {
-                int dotSize = black ? 7 : 8;
-                int dx = kx + (kw - dotSize) / 2;
-                int dy = ky + (black ? 8 : kh - (showNotes ? 38 : 20));
-                g2.setColor(StudioTheme.BG);
-                g2.fillOval(dx - 1, dy - 1, dotSize + 2, dotSize + 2);
-                g2.setColor(StudioTheme.WARNING);
-                g2.fillOval(dx, dy, dotSize, dotSize);
-            }
-
-            // Labels
-            if (showQwerty && capFm != null && qwertyLabels[idx] != null && (!black || kw >= 19)) {
-                g2.setFont(StudioTheme.FONT_KEY_CAP);
-                String cap = qwertyLabels[idx];
-                int capW = capFm.stringWidth(cap);
-                int capX = kx + (kw - capW) / 2;
-                int capY = black ? (ky + kh - (showNotes ? 26 : 10)) : (ky + kh - (showNotes ? 28 : 10));
-                if (capY > ky + 12) {
-                    if (kc != null) {
-                        g2.setColor(StudioTheme.KEY_PILL_BG);
-                        g2.fillRoundRect(capX - 3, capY - capFm.getAscent() + 1, capW + 6, capFm.getAscent() + 3, 4, 4);
-                        g2.setColor(PILL_LIGHT_MUTED);
-                    } else if (black) {
-                        g2.setColor(StudioTheme.KEY_PILL_BG);
-                        g2.fillRoundRect(capX - 3, capY - capFm.getAscent() + 1, capW + 6, capFm.getAscent() + 3, 4, 4);
-                        g2.setColor(BLACK_KEY_CAP);
-                    } else {
-                        g2.setColor(WHITE_KEY_CAP);
+            int[] widths = new int[n];
+            int[][] sizes = textSizes();
+            for (int attempt = 0; attempt < sizes.length && n > 0; attempt++) {
+                Font big = StudioTheme.FONT_UI_BOLD.deriveFont((float) sizes[attempt][0]);
+                Font small = sizes[attempt][1] == 0 ? null : StudioTheme.FONT_UI_SM.deriveFont((float) sizes[attempt][1]);
+                FontMetrics bigFm = g2.getFontMetrics(big);
+                FontMetrics smallFm = small == null ? null : g2.getFontMetrics(small);
+                for (int i = 0; i < n; i++) {
+                    widths[i] = bigFm.stringWidth(bigText(list.get(i)));
+                    String second = smallText(list.get(i));
+                    if (smallFm != null && second != null) {
+                        widths[i] = Math.max(widths[i], smallFm.stringWidth(second));
                     }
-                    g2.drawString(cap, capX, capY);
                 }
+                int block = sizes[attempt][0] + (small == null ? 2 : sizes[attempt][1] + 3);
+                int levels = Math.max(1, (stage - MIN_STEM - 6) / block);
+                int[] assigned = MarkerLayout.assign(centers, widths, levels);
+                List<Integer> visible = null;
+                if (assigned == null) {
+                    if (attempt < sizes.length - 1) {
+                        continue;
+                    }
+                    assigned = new int[n];
+                    visible = MarkerLayout.keepOnOneLevel(centers, widths);
+                }
+                int used = 0;
+                for (int level : assigned) {
+                    used = Math.max(used, level + 1);
+                }
+                int top = compact ? 6 : 9;
+                for (int i = 0; i < n; i++) {
+                    if (visible != null && !visible.contains(i)) {
+                        continue;
+                    }
+                    int y = top + (used - 1 - assigned[i]) * block;
+                    int half = widths[i] / 2;
+                    // The first and last keys sit at the window edge: keep the text inside it.
+                    int textX = Math.max(half + 2, Math.min(getWidth() - half - 2, centers[i]));
+                    paintMark(g2, list.get(i), centers[i], textX, y, block, big, small);
+                    leftFree &= centers[i] - half > leftEdge;
+                    rightFree &= centers[i] + half < rightEdge;
+                }
+                break;
             }
 
-            if (showNotes && noteFm != null && (!black || kw >= 22 || kc != null)) {
-                g2.setFont(StudioTheme.FONT_KEY_LABEL);
-                int nw = noteFm.stringWidth(noteLabel);
-                int nx = kx + (kw - nw) / 2;
-                int ny = ky + kh - 8;
-
-                if (kc != null) {
-                    g2.setColor(StudioTheme.KEY_PILL_BG);
-                    g2.fillRoundRect(nx - 4, ny - noteFm.getAscent() + 1, nw + 8, noteFm.getAscent() + 3, 4, 4);
-                    g2.setColor(PILL_LIGHT_TEXT);
-                    g2.drawString(noteLabel, nx, ny);
-                } else {
-                    g2.setColor(black ? BLACK_KEY_TEXT : WHITE_KEY_TEXT);
-                    g2.drawString(noteLabel, nx, ny);
-                }
+            g2.setFont(StudioTheme.FONT_UI_SM.deriveFont(Font.BOLD));
+            int baseline = stage - 9;
+            if (leftFree) {
+                g2.setColor(StudioTheme.LEFT_HAND);
+                g2.drawString(LEFT_TEXT, 16, baseline);
             }
+            if (rightFree) {
+                g2.setColor(StudioTheme.RIGHT_HAND);
+                g2.drawString(RIGHT_TEXT, getWidth() - 16 - g2.getFontMetrics().stringWidth(RIGHT_TEXT), baseline);
+            }
+        }
+
+        private void paintMark(Graphics2D g2, Mark mark, int x, int textX, int y, int block, Font big, Font small) {
+            g2.setColor(markColor(mark.state()));
+            g2.setFont(big);
+            String text = bigText(mark);
+            int baseline = y + Math.round(big.getSize() * 0.86f);
+            g2.drawString(text, textX - g2.getFontMetrics().stringWidth(text) / 2, baseline);
+            int stemTop = baseline + 5;
+            String second = smallText(mark);
+            if (small != null && second != null) {
+                g2.setFont(small);
+                baseline += small.getSize() + 1;
+                g2.drawString(second, textX - g2.getFontMetrics().stringWidth(second) / 2, baseline);
+                stemTop = baseline + 4;
+            }
+            g2.fillRect(x - 1, stemTop, 2, Math.max(0, stageHeight() - stemTop));
+        }
+
+        private static String bigText(Mark m) {
+            if (m.degree() != null && !m.degree().isBlank()) {
+                return m.degree();
+            }
+            if (m.state() == MarkState.WRONG) {
+                return "\u00D7";
+            }
+            return m.note() == null ? "" : m.note();
+        }
+
+        /** Note name below the big text, unless the big text already is the note name. */
+        private static String smallText(Mark m) {
+            String note = m.note();
+            return note == null || note.isBlank() || note.equals(bigText(m)) ? null : note;
+        }
+
+        private static Color markColor(MarkState state) {
+            return switch (state) {
+                case LEFT -> StudioTheme.LEFT_HAND;
+                case RIGHT -> StudioTheme.RIGHT_HAND;
+                case NEUTRAL -> StudioTheme.FG;
+                case WRONG -> StudioTheme.MUTED;
+            };
+        }
+
+        // --- Keys ---
+
+        private static Color keyFill(MarkState state) {
+            return switch (state) {
+                case LEFT -> StudioTheme.KEY_LEFT;
+                case RIGHT -> StudioTheme.KEY_RIGHT;
+                case NEUTRAL -> StudioTheme.KEY_NEUTRAL;
+                case WRONG -> WRONG_KEY;
+            };
+        }
+
+        /** Theme colour translated to the fixed key palette. */
+        private static Color keyFill(Color c) {
+            if (StudioTheme.LEFT_HAND.equals(c)) {
+                return StudioTheme.KEY_LEFT;
+            }
+            return StudioTheme.RIGHT_HAND.equals(c) ? StudioTheme.KEY_RIGHT : StudioTheme.KEY_NEUTRAL;
+        }
+
+        private void paintKey(Graphics2D g2, int midi, boolean black) {
+            Rectangle2D.Double r = keyRects[midi - MIN_MIDI];
+            int x = (int) Math.round(r.x) + (black ? 0 : 1);
+            int right = (int) Math.round(r.x + r.width) - (black ? 0 : 1);
+            int y = (int) Math.round(r.y);
+            int w = right - x;
+            int h = (int) Math.round(r.height);
+            int arc = black ? 8 : 12;
+            Mark mark = marks.get(midi);
+            boolean down = pressed.contains(midi);
+
+            Color fill = black ? StudioTheme.KEY_BLACK : StudioTheme.KEY_WHITE;
+            Color ink = black ? BLACK_KEY_TEXT : WHITE_KEY_TEXT;
+            if (mark != null) {
+                fill = keyFill(mark.state());
+                ink = mark.state() == MarkState.WRONG ? GHOST_ON_WHITE : Color.WHITE;
+            } else if (down) {
+                fill = keyFill(sideOf(midi));
+                ink = Color.WHITE;
+            }
+            if (mark != null && down) {
+                fill = StudioTheme.blend(fill, Color.BLACK, 0.28f);
+                ink = mark.state() == MarkState.WRONG ? GHOST_ON_WHITE : Color.WHITE;
+            }
+
+            if (black) {
+                // Dark edge that keeps neighbouring lit keys apart.
+                g2.setColor(StudioTheme.KEY_BLACK_BORDER);
+                g2.fill(keyShape(x - 1, y, w + 2, h + 1, arc));
+            }
+            g2.setColor(fill);
+            g2.fill(keyShape(x, y, w, h, arc));
+
+            if (mark == null && !down && ghosts.contains(midi)) {
+                g2.setColor(black ? GHOST_ON_BLACK : GHOST_ON_WHITE);
+                g2.setStroke(GHOST_STROKE);
+                g2.draw(keyShape(x + 2, y + 2, w - 4, h - 4, arc - 3));
+            }
+            if (glow.contains(midi)) {
+                g2.setColor(Color.WHITE);
+                g2.setStroke(GHOST_STROKE);
+                g2.draw(keyShape(x + 4, y + 4, w - 8, h - 8, arc - 4));
+            }
+            paintKeyText(g2, midi, black, x, y, w, h, ink, mark != null || down);
+        }
+
+        private void paintKeyText(Graphics2D g2, int midi, boolean black, int x, int y, int w, int h, Color ink, boolean lit) {
+            String name = null;
+            Mark mark = marks.get(midi);
+            if (showNotes || lit) {
+                name = mark != null && mark.note() != null && mark.state() != MarkState.WRONG ? mark.note() : NoteName.format(midi, dock().accidentalMode);
+            }
+            if (NoteName.wrapPc(midi) == 0 && !lit) {
+                name = "C" + (midi / 12 - 1);
+            }
+            g2.setColor(ink);
+            int baseline = y + h - (black ? 7 : 10);
+            if (name != null) {
+                Font font = StudioTheme.FONT_KEY_LABEL;
+                if (black && g2.getFontMetrics(font).stringWidth(name) > w - 2) {
+                    font = font.deriveFont(11f);
+                }
+                g2.setFont(font);
+                g2.drawString(name, x + (w - g2.getFontMetrics().stringWidth(name)) / 2, baseline);
+                baseline -= 17;
+            }
+            String cap = showQwerty ? AppController.MIDI_TO_QWERTY_LABEL.get(midi) : null;
+            if (cap != null) {
+                g2.setFont(StudioTheme.FONT_KEY_CAP);
+                g2.drawString(cap, x + (w - g2.getFontMetrics().stringWidth(cap)) / 2, baseline);
+            }
+        }
+
+        private PianoDockPanel dock() {
+            return (PianoDockPanel) getParent();
+        }
+
+        /** Square at the top, rounded at the bottom. */
+        private static Path2D.Double keyShape(double x, double y, double w, double h, double arc) {
+            double r = Math.max(0, Math.min(arc / 2, Math.min(w, h) / 2));
+            Path2D.Double p = new Path2D.Double();
+            p.moveTo(x, y);
+            p.lineTo(x + w, y);
+            p.lineTo(x + w, y + h - r);
+            p.quadTo(x + w, y + h, x + w - r, y + h);
+            p.lineTo(x + r, y + h);
+            p.quadTo(x, y + h, x, y + h - r);
+            p.closePath();
+            return p;
         }
     }
 
@@ -856,7 +728,7 @@ public final class PianoDockPanel extends JPanel {
             colorMap.clear();
             if (chord != null) {
                 for (ChordTone t : chord.tones()) {
-                    colorMap.put(t.midi(), new KeyColor(StudioTheme.colorForRole(t.role()), null));
+                    colorMap.put(t.midi(), new KeyColor(StudioTheme.colorForHand(t.hand())));
                 }
             }
             repaint();
@@ -925,19 +797,19 @@ public final class PianoDockPanel extends JPanel {
             if (kc != null && kc.primary() != null) {
                 if (kc.secondary() != null) {
                     int half = w / 2;
-                    g2.setColor(kc.primary());
+                    g2.setColor(KeyboardCanvas.keyFill(kc.primary()));
                     g2.fillRect(x, y, half, h);
-                    g2.setColor(kc.secondary());
+                    g2.setColor(KeyboardCanvas.keyFill(kc.secondary()));
                     g2.fillRect(x + half, y, w - half, h);
                 } else {
-                    g2.setColor(kc.primary());
+                    g2.setColor(KeyboardCanvas.keyFill(kc.primary()));
                     g2.fillRect(x, y, w, h);
                 }
             } else {
-                g2.setColor(black ? StudioTheme.KEY_BLACK : StudioTheme.ACCENT);
+                g2.setColor(black ? StudioTheme.KEY_BLACK : StudioTheme.KEY_WHITE);
                 g2.fillRect(x, y, w, h);
             }
-            g2.setColor(StudioTheme.BG);
+            g2.setColor(StudioTheme.BORDER_STRONG);
             g2.drawRect(x, y, w, h);
         }
     }

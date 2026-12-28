@@ -266,9 +266,7 @@ public final class MainFrame extends JFrame {
                     if (active != null) {
                         active.onMidiNoteOff(midi);
                     }
-                },
-                controller::setShowPianoNotes,
-                controller::setShowPianoQwerty
+                }
         );
         shell.add(pianoDock, BorderLayout.SOUTH);
 
