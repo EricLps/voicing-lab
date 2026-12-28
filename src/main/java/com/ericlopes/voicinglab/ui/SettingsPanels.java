@@ -251,6 +251,7 @@ final class SettingsPanels {
         for (FontChoice choice : fonts) {
             fontList.add(new FontRow(choice, choice == StudioTheme.fontChoice(), () -> {
                 StudioTheme.setFontChoice(choice);
+                controller.setFontId(choice.name());
                 controller.refreshAppearance();
             }));
         }
@@ -262,6 +263,7 @@ final class SettingsPanels {
         choice(body, "Botões", shapes.stream().map(ButtonShape::label).toList(),
                 shapes.indexOf(StudioTheme.buttonShape()), idx -> {
                     StudioTheme.setButtonShape(shapes.get(idx));
+                    controller.setButtonShape(shapes.get(idx).id());
                     controller.refreshAppearance();
                 });
         choice(body, "Modo Zen, sem cabeçalho (Esc para sair)", List.of("Desligado", "Ligado"),

@@ -59,6 +59,10 @@ public final class StudioIcons {
     private static final String P_DROP = "M10 3c0 0 5 5 5 8.5a5 5 0 0 1-10 0C5 8 10 3 10 3z";
     private static final String P_INFO = "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M10 9.5v4 M10 6.4v.1";
 
+    private static final String P_LOCK = "M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 6 0V9";
+    private static final String P_BULB = "M7.5 14h5 M8.2 17h3.6 M10 3a5 5 0 0 0-3 9c.4.4.5 1 .5 2h5c0-1 .1-1.6.5-2a5 5 0 0 0-3-9";
+    private static final String P_SKIP = "M5 4l7 6-7 6z M15 4v12";
+
     private StudioIcons() {
     }
 
@@ -141,6 +145,18 @@ public final class StudioIcons {
 
     public static Icon info(Color color) {
         return new PathIcon(shape(P_INFO), HEADER_SIZE, color);
+    }
+
+    public static Icon lock(Color color) {
+        return new PathIcon(shape(P_LOCK), HEADER_SIZE, color);
+    }
+
+    public static Icon bulb(Color color) {
+        return new PathIcon(shape(P_BULB), HEADER_SIZE, color);
+    }
+
+    public static Icon skip(Color color) {
+        return new PathIcon(shape(P_SKIP), HEADER_SIZE, color);
     }
 
     public static Icon play(Color color) {

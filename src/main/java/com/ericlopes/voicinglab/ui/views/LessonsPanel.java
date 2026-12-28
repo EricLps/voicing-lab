@@ -128,8 +128,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
             if (!updatingUi) {
                 int idx = moduleCombo.getSelectedIndex();
                 if (idx >= 0 && idx < modules.size()) {
-                    moduleIndex = idx;
-                    chordIndex = 0;
+                    moveTo(idx, 0);
                     revealed = true;
                     showAfter = true;
                     refresh();
@@ -456,6 +455,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
     @Override
     public void onModeShown() {
         refresh();
+        moveTo(moduleIndex, chordIndex);
     }
 
     @Override
@@ -501,6 +501,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
 
     @Override
     public void refresh() {
+        restorePosition();
         updatingUi = true;
         try {
             if (moduleCombo.getSelectedIndex() != moduleIndex) {
@@ -559,7 +560,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
                 pill.add(symLbl, BorderLayout.CENTER);
 
                 pill.addActionListener(e -> {
-                    chordIndex = idx;
+                    moveTo(moduleIndex, idx);
                     showAfter = true;
                     refresh();
                     playCurrentChord();
@@ -721,11 +722,27 @@ public final class LessonsPanel extends JPanel implements ModeView {
         ladderList.repaint();
     }
 
+    private void moveTo(int module, int chord) {
+        moduleIndex = module;
+        chordIndex = chord;
+        controller.setVoicingPosition(modules.get(module).id(), chord);
+    }
+
+    /** Follows the saved position, which the home screen also changes. */
+    private void restorePosition() {
+        for (int i = 0; i < modules.size(); i++) {
+            if (modules.get(i).id().equals(controller.getVoicingLesson())) {
+                moduleIndex = i;
+                chordIndex = Math.min(controller.getVoicingChord(), modules.get(i).chords().size() - 1);
+            }
+        }
+    }
+
     private void stepChord(int delta) {
         LessonModule mod = currentModule();
         int next = chordIndex + delta;
         if (next >= 0 && next < mod.chords().size()) {
-            chordIndex = next;
+            moveTo(moduleIndex, next);
             showAfter = true;
             refresh();
             playCurrentChord();

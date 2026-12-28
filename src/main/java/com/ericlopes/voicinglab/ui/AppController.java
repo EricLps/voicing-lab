@@ -125,7 +125,7 @@ public final class AppController implements AutoCloseable {
     private volatile Timer sequenceTimer;
 
     // Runtime UI state
-    private volatile ModeId currentMode = ModeId.LESSONS;
+    private volatile ModeId currentMode = ModeId.HOME;
     private volatile boolean zenMode;
     private volatile Consumer<ModeId> modeNavigator;
     private volatile Consumer<String> toastHandler;
@@ -338,6 +338,13 @@ public final class AppController implements AutoCloseable {
             ThemePreset preset = getThemePreset();
             runOnEdt(() -> applier.accept(preset));
         }
+    }
+
+    /** Puts the saved theme, font and button shape in {@link StudioTheme}, before the first window is built. */
+    public void restoreAppearance() {
+        StudioTheme.setFontChoice(FontChoice.fromName(getFontId()));
+        StudioTheme.setButtonShape(ButtonShape.fromId(getButtonShape()));
+        StudioTheme.apply(getThemePreset());
     }
 
     public ModeId getCurrentMode() {

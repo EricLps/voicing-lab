@@ -13,6 +13,14 @@ public interface ModeView {
     JComponent getHeaderSubComponent();
 
     /**
+     * Whether the page bar offers the "Tom de C" button. Views that place it next to their own content, or that
+     * do not depend on the key, answer {@code false}.
+     */
+    default boolean showsKeyInPageBar() {
+        return true;
+    }
+
+    /**
      * Re-renders view content whenever key, notation, accidental, style, or mode state changes.
      */
     void refresh();
