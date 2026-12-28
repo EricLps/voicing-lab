@@ -1,31 +1,31 @@
 package com.ericlopes.voicinglab.ui.views;
 
-import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.ChordParser;
+import com.ericlopes.voicinglab.theory.ChordQuality;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog.EarChallenge;
-import com.ericlopes.voicinglab.theory.NotationStyle;
 import com.ericlopes.voicinglab.theory.NoteName;
+import com.ericlopes.voicinglab.theory.VoicedChord;
+import com.ericlopes.voicinglab.theory.VoicingEngine;
+import com.ericlopes.voicinglab.theory.VoicingStyle;
 import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.ModeView;
 import com.ericlopes.voicinglab.ui.PianoDockPanel;
+import com.ericlopes.voicinglab.ui.PianoDockPanel.Mark;
+import com.ericlopes.voicinglab.ui.PianoDockPanel.MarkState;
 import com.ericlopes.voicinglab.ui.StudioComponents;
+import com.ericlopes.voicinglab.ui.StudioComponents.RoundedButton;
 import com.ericlopes.voicinglab.ui.StudioIcons;
+import com.ericlopes.voicinglab.ui.StudioPopover;
 import com.ericlopes.voicinglab.ui.StudioTheme;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
@@ -33,433 +33,225 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Mode 5: Ear training supporting single notes, basic chords, and lush chords
- * with two interaction modes: Sem Input (text / piano click assembly) and Com Input (MIDI / QWERTY).
+ * Ouvido: one sound at a time. It is answered by choosing an option, writing the name or building it on
+ * the keyboard; afterwards every option can be heard for comparison.
  */
 @SuppressWarnings("serial")
 public final class EarPanel extends JPanel implements ModeView {
 
     private static final int SESSION_GOAL = 8;
-    private static final int SLOW_ARP_STEP_MS = 380;
+    private static final int NOTE_STEP_MS = 420;
     private static final int MAX_ANSWER_LENGTH = 32;
+    private static final int OPTIONS = 4;
 
-    private static final String MODE_NOTES = "notes";
-    private static final String MODE_BASIC = "basic";
-    private static final String MODE_LUSH = "lush";
+    enum Level {
+        NOTES("notes", "Notas do tom"),
+        BASIC("basic", "Acordes básicos"),
+        RICH("lush", "Acordes bonitos");
 
-    private static final String CARD_NO_INPUT = "NO_INPUT";
-    private static final String CARD_WITH_INPUT = "WITH_INPUT";
+        private final String id;
+        private final String label;
+
+        Level(String id, String label) {
+            this.id = id;
+            this.label = label;
+        }
+    }
+
+    enum AnswerMode {
+        CHOOSE("Escolher"),
+        WRITE("Escrever"),
+        BUILD("Tocar");
+
+        private final String label;
+
+        AnswerMode(String label) {
+            this.label = label;
+        }
+    }
+
+    /** One possible answer. {@code quality} is {@code null} for a single note. */
+    private record Option(int rootPc, ChordQuality quality) {
+    }
 
     private final AppController controller;
     private final PianoDockPanel pianoDock;
-    private final Random rng = new Random();
+    private final Random rng;
 
-    private final JPanel headerSub;
-    private final JComboBox<ContentItem> contentCombo;
-    private final JLabel statsBadge;
+    private final JLabel title = StudyKit.label("", StudioTheme.FONT_DISPLAY.deriveFont(34f), StudioTheme.FG);
+    private final StudyKit.Paragraph message = new StudyKit.Paragraph(StudioTheme.FONT_UI.deriveFont(16f), StudioTheme.MUTED, 1);
+    private final JButton listenButton;
+    private final RoundedButton slowButton;
+    private final JLabel streakLabel = StudyKit.label("", StudioTheme.FONT_UI_SM, StudioTheme.MUTED);
+    private final StudioComponents.ProgressMarks goalMarks = StudioComponents.progressDashes(0, SESSION_GOAL);
 
-    private final StudioComponents.SegmentedGroup inputModeToggle;
-    private final JLabel goalLabel;
-    private final JProgressBar goalBar;
+    private final CardLayout answerCards = new CardLayout();
+    private final JPanel answerPanel = new JPanel(answerCards);
+    private final OptionCard[] optionCards = new OptionCard[OPTIONS];
+    private final JTextField answerField = new JTextField();
+    private final JLabel builtLabel = StudyKit.label("", StudioTheme.FONT_CHORD_MD, StudioTheme.FG);
+    private final JButton nextButton;
+    private final JPanel openActions;
+    private final Timer slowTimer;
 
-    private final JButton playMysteryBtn;
-    private final JButton slowArpBtn;
-    private final JButton tonicBtn;
-    private final JLabel mysterySymbolLabel;
-    private final JLabel promptLabel;
-    private final JLabel feedbackLabel;
+    private Level level = Level.BASIC;
+    private AnswerMode answerMode = AnswerMode.CHOOSE;
+    private boolean collectNotes = true;
 
-    private final JPanel inputCardsPanel;
-    private final CardLayout inputCardLayout;
-
-    // Sem Input controls
-    private final JTextField answerField;
-    private final JPanel assemblyChipsPanel;
-
-    // Com Input controls
-    private final JPanel liveChipsPanel;
-    private final JButton sustainBtn;
-
-    // Bottom buttons
-    private final JPanel unsolvedActions;
-    private final JPanel solvedActions;
-
-    private final TreeSet<Integer> assembledMidis = new TreeSet<>();
-    private final TreeSet<Integer> liveMidis = new TreeSet<>();
-    private final Timer slowArpTimer;
-    private int slowArpIndex;
-
-    private String contentMode = MODE_BASIC;
-    private boolean withInputMode;
-    private boolean sustainOn = true;
-    private boolean solved;
-    private boolean revealed;
-    private boolean lastCheckWrong;
-    private boolean updatingUi;
+    private EarChallenge challenge;
+    private List<Option> options = List.of();
+    private int chosen = -1;
+    /** Option whose notes are on the keyboard after the answer. */
+    private int compared = -1;
+    private boolean done;
+    private boolean right;
+    private String hint;
+    private final TreeSet<Integer> built = new TreeSet<>();
 
     private int streak;
     private int correctCount;
     private int attemptCount;
     private int sessionSolved;
-
-    private EarChallenge challenge;
-
-    private record ContentItem(String id, String label) {
-        @Override
-        public String toString() {
-            return label;
-        }
-    }
+    private int slowIndex;
 
     public EarPanel(AppController controller, PianoDockPanel pianoDock) {
+        this(controller, pianoDock, new Random());
+    }
+
+    EarPanel(AppController controller, PianoDockPanel pianoDock, Random rng) {
+        super(new BorderLayout());
         this.controller = Objects.requireNonNull(controller, "controller");
         this.pianoDock = Objects.requireNonNull(pianoDock, "pianoDock");
+        this.rng = Objects.requireNonNull(rng, "rng");
+        setBackground(StudioTheme.BG);
 
-        slowArpTimer = new Timer(SLOW_ARP_STEP_MS, e -> tickSlowArp());
-        slowArpTimer.setRepeats(true);
+        listenButton = StudyKit.sized(StudioComponents.primaryButton("Ouvir acorde", null), 48, 26);
+        listenButton.setToolTipText("Ouvir de novo (Espaço)");
+        listenButton.addActionListener(e -> playQuestion());
+        slowButton = StudyKit.sized(StudyKit.outlineButton("Nota por nota", null), 48, 18);
+        slowButton.addActionListener(e -> playSlowly());
+        RoundedButton tonicButton = StudyKit.sized(StudyKit.outlineButton("Só a tônica", null), 48, 18);
+        tonicButton.addActionListener(e -> playTonic());
 
-        setLayout(new BorderLayout(0, 12));
-        setBackground(StudioTheme.CONTENT);
-        setBorder(BorderFactory.createEmptyBorder(14, 20, 16, 20));
+        RoundedButton optionsButton = StudyKit.iconButton(
+                StudioIcons.vary(StudioTheme.FG), "Nível e forma de responder", StudioTheme.CONTROL_HEIGHT);
+        optionsButton.addActionListener(e ->
+                StudioPopover.toggle(optionsButton, optionsPanel(), StudioPopover.Align.LEFT, null));
+        goalMarks.setToolTipText("Meta de " + SESSION_GOAL + " acertos");
 
-        // --- Header sub-component ---
-        headerSub = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        headerSub.setBackground(StudioTheme.SIDEBAR);
+        StudyKit.Column left = new StudyKit.Column()
+                .row(title, 0)
+                .row(message, 10)
+                .row(new StudyKit.Line(8).left(listenButton, slowButton, tonicButton), 18)
+                .row(new StudyKit.Line(8).left(StudioComponents.keyButton(controller), optionsButton), 14)
+                .row(new StudyKit.Line(12).left(goalMarks, streakLabel), 18);
 
-        contentCombo = new JComboBox<>(new ContentItem[]{
-                new ContentItem(MODE_NOTES, "Notas Básicas"),
-                new ContentItem(MODE_BASIC, "Acordes Básicos"),
-                new ContentItem(MODE_LUSH, "Acordes Bonitos")
-        });
-        contentCombo.setSelectedIndex(1);
-        contentCombo.setFont(StudioTheme.FONT_UI_SM);
-        contentCombo.setBackground(StudioTheme.CARD);
-        contentCombo.setForeground(StudioTheme.FG);
-        contentCombo.setRenderer(new MatteRenderer());
-        contentCombo.addActionListener(e -> {
-            if (!updatingUi && contentCombo.getSelectedItem() instanceof ContentItem item) {
-                contentMode = item.id();
-                generateNextChallenge(false);
-            }
-        });
-        headerSub.add(contentCombo);
-
-        statsBadge = StudioComponents.pillBadge("SEQ 0 · 0/0", StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.CHART3, 0.16f), StudioTheme.CHART3);
-        statsBadge.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
-        headerSub.add(statsBadge);
-
-        // --- Top Strip: Input mode segmented + session goal ---
-        JPanel topStrip = StudioComponents.roundedCard(new BorderLayout(12, 0), 8, 12);
-
-        inputCardLayout = new CardLayout();
-        inputCardsPanel = new JPanel(inputCardLayout);
-        inputCardsPanel.setBackground(StudioTheme.CARD);
-        inputCardsPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        inputModeToggle = StudioComponents.segmentedGroup(
-                List.of("Sem Input (Tela / Digitar)", "Com Input (MIDI / QWERTY)"),
-                0,
-                idx -> {
-                    withInputMode = (idx == 1);
-                    inputCardLayout.show(inputCardsPanel, withInputMode ? CARD_WITH_INPUT : CARD_NO_INPUT);
-                    lastCheckWrong = false;
-                    refreshDockAndChips();
-                }
-        );
-        topStrip.add(inputModeToggle, BorderLayout.WEST);
-
-        JPanel goalWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
-        goalWrap.setBackground(StudioTheme.CARD);
-        goalLabel = new JLabel("Meta 0/" + SESSION_GOAL);
-        goalLabel.setFont(StudioTheme.FONT_MONO_BOLD);
-        goalLabel.setForeground(StudioTheme.FG);
-        goalWrap.add(goalLabel);
-
-        goalBar = new JProgressBar(0, SESSION_GOAL);
-        goalBar.setPreferredSize(new Dimension(110, 6));
-        goalBar.setBackground(StudioTheme.BG);
-        goalBar.setForeground(StudioTheme.SUCCESS);
-        goalBar.setBorderPainted(false);
-        goalWrap.add(goalBar);
-        topStrip.add(goalWrap, BorderLayout.EAST);
-
-        add(topStrip, BorderLayout.NORTH);
-
-        // --- Center Card ---
-        StudioComponents.RoundedPanel centerCard = StudioComponents.roundedCard(null, 20, 24);
-        centerCard.setLayout(new BoxLayout(centerCard, BoxLayout.Y_AXIS));
-
-        // Playback buttons row
-        JPanel playRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
-        playRow.setBackground(StudioTheme.CARD);
-
-        slowArpBtn = StudioComponents.studioButton("Arpejo lento", StudioIcons.play(StudioTheme.FG));
-        slowArpBtn.addActionListener(e -> playSlowArpeggio());
-        playRow.add(slowArpBtn);
-
-        playMysteryBtn = new CirclePlayButton();
-        playMysteryBtn.setToolTipText("Ouvir desafio (Espaço)");
-        playMysteryBtn.addActionListener(e -> playMysterySound());
-        playRow.add(playMysteryBtn);
-
-        tonicBtn = StudioComponents.studioButton("Tônica (C)", StudioIcons.vol(StudioTheme.CHART3));
-        tonicBtn.addActionListener(e -> playTonicReference());
-        playRow.add(tonicBtn);
-
-        playRow.setAlignmentX(Component.CENTER_ALIGNMENT);
-        centerCard.add(playRow);
-        centerCard.add(Box.createVerticalStrut(14));
-
-        // Mystery symbol & feedback
-        mysterySymbolLabel = new JLabel("?", SwingConstants.CENTER);
-        mysterySymbolLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        centerCard.add(mysterySymbolLabel);
-        centerCard.add(Box.createVerticalStrut(4));
-
-        promptLabel = new JLabel("", SwingConstants.CENTER);
-        promptLabel.setFont(StudioTheme.FONT_UI);
-        promptLabel.setForeground(StudioTheme.MUTED);
-        promptLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        centerCard.add(promptLabel);
-        centerCard.add(Box.createVerticalStrut(6));
-
-        feedbackLabel = new JLabel(" ", SwingConstants.CENTER);
-        feedbackLabel.setFont(StudioTheme.FONT_UI_BOLD);
-        feedbackLabel.setForeground(StudioTheme.MUTED);
-        feedbackLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        centerCard.add(feedbackLabel);
-        centerCard.add(Box.createVerticalStrut(16));
-
-        // Input Mode Cards (Sem Input vs Com Input)
-        // Card 1: Sem Input (2-column hairline panel)
-        JPanel noInputGrid = new JPanel(new GridLayout(1, 2, 12, 0));
-        noInputGrid.setBackground(StudioTheme.CARD);
-
-        // Left: Escrever o nome
-        StudioComponents.RoundedPanel typePanel = StudioComponents.roundedSubCard(null, 14, 16);
-        typePanel.setBackground(StudioTheme.BG);
-        typePanel.setLayout(new BoxLayout(typePanel, BoxLayout.Y_AXIS));
-        JLabel typeTitle = new JLabel("ESCREVER O NOME");
-        typeTitle.setFont(StudioTheme.FONT_MONO_BOLD);
-        typeTitle.setForeground(StudioTheme.PRIMARY);
-        typeTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        typePanel.add(typeTitle);
-        typePanel.add(Box.createVerticalStrut(6));
-
-        JLabel typeHint = new JLabel("Aceita notação BR, US, Jazz e enarmônicas (ex.: C7M, Bbm7, F#).");
-        typeHint.setFont(StudioTheme.FONT_UI_SM);
-        typeHint.setForeground(StudioTheme.MUTED);
-        typeHint.setAlignmentX(Component.LEFT_ALIGNMENT);
-        typePanel.add(typeHint);
-        typePanel.add(Box.createVerticalStrut(8));
-
-        JPanel fieldRow = new JPanel(new BorderLayout(6, 0));
-        fieldRow.setBackground(StudioTheme.BG);
-        fieldRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        fieldRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-
-        answerField = new JTextField();
-        if (answerField.getDocument() instanceof AbstractDocument doc) {
-            doc.setDocumentFilter(new AnswerLengthFilter(MAX_ANSWER_LENGTH));
+        JPanel grid = new JPanel(new GridLayout(0, 2, 10, 10));
+        grid.setBackground(StudioTheme.BG);
+        for (int i = 0; i < OPTIONS; i++) {
+            final int index = i;
+            optionCards[i] = new OptionCard();
+            optionCards[i].addActionListener(e -> choose(index));
+            grid.add(optionCards[i]);
         }
-        answerField.setFont(StudioTheme.FONT_MONO_BOLD);
-        answerField.setBackground(StudioTheme.CARD);
-        answerField.setForeground(StudioTheme.FG);
-        answerField.setCaretColor(StudioTheme.FG);
-        answerField.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(StudioTheme.BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(5, 8, 5, 8)
-        ));
-        answerField.addActionListener(e -> checkTypedAnswer());
-        fieldRow.add(answerField, BorderLayout.CENTER);
 
-        JButton okBtn = StudioComponents.primaryButton("OK", null);
-        okBtn.addActionListener(e -> checkTypedAnswer());
-        fieldRow.add(okBtn, BorderLayout.EAST);
-        typePanel.add(fieldRow);
+        answerPanel.setBackground(StudioTheme.BG);
+        answerPanel.add(grid, AnswerMode.CHOOSE.name());
+        answerPanel.add(writeCard(), AnswerMode.WRITE.name());
+        answerPanel.add(buildCard(), AnswerMode.BUILD.name());
 
-        noInputGrid.add(typePanel);
-
-        // Right: Montar no Piano
-        StudioComponents.RoundedPanel buildPanel = StudioComponents.roundedSubCard(new BorderLayout(0, 8), 14, 16);
-        buildPanel.setBackground(StudioTheme.BG);
-
-        JPanel buildTop = new JPanel();
-        buildTop.setLayout(new BoxLayout(buildTop, BoxLayout.Y_AXIS));
-        buildTop.setBackground(StudioTheme.BG);
-        JLabel buildTitle = new JLabel("MONTAR NO PIANO");
-        buildTitle.setFont(StudioTheme.FONT_MONO_BOLD);
-        buildTitle.setForeground(StudioTheme.CHART3);
-        buildTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        buildTop.add(buildTitle);
-        buildTop.add(Box.createVerticalStrut(4));
-        JLabel buildHint = new JLabel("Clique nas teclas do teclado abaixo para montar a resposta.");
-        buildHint.setFont(StudioTheme.FONT_UI_SM);
-        buildHint.setForeground(StudioTheme.MUTED);
-        buildHint.setAlignmentX(Component.LEFT_ALIGNMENT);
-        buildTop.add(buildHint);
-        buildPanel.add(buildTop, BorderLayout.NORTH);
-
-        assemblyChipsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        assemblyChipsPanel.setBackground(StudioTheme.BG);
-        buildPanel.add(assemblyChipsPanel, BorderLayout.CENTER);
-
-        JPanel buildBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        buildBtns.setBackground(StudioTheme.BG);
-        JButton clearAsmBtn = StudioComponents.studioButton("Limpar", StudioIcons.close(StudioTheme.MUTED));
-        clearAsmBtn.setFont(StudioTheme.FONT_UI_SM);
-        clearAsmBtn.addActionListener(e -> {
-            assembledMidis.clear();
-            lastCheckWrong = false;
-            refreshDockAndChips();
-        });
-        JButton verifyAsmBtn = StudioComponents.primaryButton("Verificar montagem", StudioIcons.check(StudioTheme.PRIMARY_FG));
-        verifyAsmBtn.setFont(StudioTheme.FONT_UI_SM);
-        verifyAsmBtn.addActionListener(e -> checkNotesSet(assembledMidis));
-        buildBtns.add(clearAsmBtn);
-        buildBtns.add(verifyAsmBtn);
-        buildPanel.add(buildBtns, BorderLayout.SOUTH);
-
-        noInputGrid.add(buildPanel);
-        inputCardsPanel.add(noInputGrid, CARD_NO_INPUT);
-
-        // Card 2: Com Input (MIDI / QWERTY)
-        StudioComponents.RoundedPanel withInputBox = StudioComponents.roundedSubCard(new BorderLayout(0, 10), 14, 18);
-        withInputBox.setBackground(StudioTheme.BG);
-
-        JLabel liveTitle = new JLabel("TOQUE NO TECLADO MIDI, TECLADO DO PC OU PIANO ABAIXO");
-        liveTitle.setFont(StudioTheme.FONT_MONO_BOLD);
-        liveTitle.setForeground(StudioTheme.PRIMARY);
-        withInputBox.add(liveTitle, BorderLayout.NORTH);
-
-        liveChipsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
-        liveChipsPanel.setBackground(StudioTheme.BG);
-        withInputBox.add(liveChipsPanel, BorderLayout.CENTER);
-
-        JPanel liveBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        liveBtns.setBackground(StudioTheme.BG);
-
-        sustainBtn = StudioComponents.studioButton("Sustain", null);
-        sustainBtn.setFont(StudioTheme.FONT_UI_SM);
-        StudioComponents.setToggleOn(sustainBtn, sustainOn);
-        sustainBtn.addActionListener(e -> {
-            sustainOn = !sustainOn;
-            StudioComponents.setToggleOn(sustainBtn, sustainOn);
-            if (!sustainOn && !solved) {
-                liveMidis.clear();
-                refreshDockAndChips();
+        nextButton = StudyKit.sized(StudioComponents.primaryButton("Próxima pergunta", null), 44, 24);
+        nextButton.setToolTipText("Próxima pergunta (seta para a direita)");
+        nextButton.addActionListener(e -> next());
+        RoundedButton revealButton = StudyKit.sized(StudyKit.outlineButton("Ver a resposta", null), 44, 18);
+        revealButton.addActionListener(e -> reveal());
+        RoundedButton skipButton = StudyKit.sized(StudyKit.outlineButton("Pular", null), 44, 18);
+        skipButton.setToolTipText("Outra pergunta, sem contar como erro");
+        skipButton.addActionListener(e -> next());
+        openActions = new StudyKit.Line(8).left(revealButton, skipButton);
+        // Both groups share the same place, so nothing moves when the answer comes.
+        JPanel actions = new JPanel(null) {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(200, 44);
             }
-        });
 
-        JButton clearLiveBtn = StudioComponents.studioButton("Limpar", StudioIcons.close(StudioTheme.MUTED));
-        clearLiveBtn.setFont(StudioTheme.FONT_UI_SM);
-        clearLiveBtn.addActionListener(e -> {
-            liveMidis.clear();
-            lastCheckWrong = false;
-            pianoDock.clearPressedKeys();
-            refreshDockAndChips();
-        });
+            @Override
+            public void doLayout() {
+                openActions.setBounds(0, 0, getWidth(), getHeight());
+                nextButton.setBounds(0, 0, getWidth(), getHeight());
+            }
+        };
+        actions.setBackground(StudioTheme.BG);
+        actions.add(nextButton);
+        actions.add(openActions);
 
-        JButton verifyLiveBtn = StudioComponents.primaryButton("Verificar", StudioIcons.check(StudioTheme.PRIMARY_FG));
-        verifyLiveBtn.setFont(StudioTheme.FONT_UI_SM);
-        verifyLiveBtn.addActionListener(e -> checkNotesSet(liveMidis));
+        StudyKit.Column answers = new StudyKit.Column()
+                .row(answerPanel, 0)
+                .row(actions, 10);
 
-        liveBtns.add(sustainBtn);
-        liveBtns.add(clearLiveBtn);
-        liveBtns.add(verifyLiveBtn);
-        withInputBox.add(liveBtns, BorderLayout.SOUTH);
+        StudyKit.Column body = new StudyKit.Column().row(new StudyKit.Halves(left, answers, 0.5, 40), 0);
+        body.setBorder(BorderFactory.createEmptyBorder(22, StudyKit.SIDE, 12, StudyKit.SIDE));
+        add(body, BorderLayout.CENTER);
 
-        inputCardsPanel.add(withInputBox, CARD_WITH_INPUT);
-        centerCard.add(inputCardsPanel);
-        centerCard.add(Box.createVerticalStrut(16));
-
-        // Bottom actions
-        unsolvedActions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
-        unsolvedActions.setBackground(StudioTheme.CARD);
-        unsolvedActions.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JButton revealBtn = StudioComponents.studioButton("Revelar", StudioIcons.eye(StudioTheme.MUTED));
-        revealBtn.addActionListener(e -> revealAnswer());
-        JButton skipBtn = StudioComponents.studioButton("Pular", StudioIcons.chevR(StudioTheme.MUTED));
-        skipBtn.setHorizontalTextPosition(SwingConstants.LEFT);
-        skipBtn.addActionListener(e -> generateNextChallenge(true));
-        unsolvedActions.add(revealBtn);
-        unsolvedActions.add(skipBtn);
-        centerCard.add(unsolvedActions);
-
-        solvedActions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
-        solvedActions.setBackground(StudioTheme.CARD);
-        solvedActions.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JButton nextBtn = StudioComponents.primaryButton("Próximo desafio", StudioIcons.chevR(StudioTheme.PRIMARY_FG));
-        nextBtn.setHorizontalTextPosition(SwingConstants.LEFT);
-        nextBtn.addActionListener(e -> generateNextChallenge(true));
-        solvedActions.add(nextBtn);
-        centerCard.add(solvedActions);
-
-        add(centerCard, BorderLayout.CENTER);
-
-        challenge = CurriculumCatalog.generateEarChallenge(
-                contentMode, controller.getKeyPc(), controller.getAccidentalMode(), controller.getNotationStyle(), rng
-        );
+        slowTimer = new Timer(NOTE_STEP_MS, e -> playNextSlowNote());
+        newQuestion();
     }
 
-    private static final class AnswerLengthFilter extends DocumentFilter {
-        private final int maxLength;
-
-        private AnswerLengthFilter(int maxLength) {
-            this.maxLength = maxLength;
-        }
-
-        @Override
-        public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
-                throws BadLocationException {
-            if (string == null) {
-                return;
-            }
-            int remaining = maxLength - fb.getDocument().getLength();
-            if (remaining <= 0) {
-                return;
-            }
-            super.insertString(fb, offset, string.length() > remaining ? string.substring(0, remaining) : string, attr);
-        }
-
-        @Override
-        public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
-                throws BadLocationException {
-            if (text == null) {
-                super.replace(fb, offset, length, null, attrs);
-                return;
-            }
-            int remaining = maxLength - (fb.getDocument().getLength() - length);
-            if (remaining <= 0) {
-                return;
-            }
-            super.replace(fb, offset, length, text.length() > remaining ? text.substring(0, remaining) : text, attrs);
-        }
+    private JComponent writeCard() {
+        answerField.setFont(StudioTheme.FONT_CHORD_MD);
+        answerField.setPreferredSize(new Dimension(200, 48));
+        answerField.getAccessibleContext().setAccessibleName("Sua resposta");
+        answerField.putClientProperty("JTextField.placeholderText", "Por exemplo: Dm7");
+        ((AbstractDocument) answerField.getDocument()).setDocumentFilter(new LengthFilter(MAX_ANSWER_LENGTH));
+        answerField.addActionListener(e -> checkWritten());
+        JButton check = StudyKit.sized(StudioComponents.primaryButton("Verificar", null), 44, 24);
+        check.addActionListener(e -> checkWritten());
+        return new StudyKit.Column()
+                .row(answerField, 0)
+                .row(new StudyKit.Line(8).left(check), 10);
     }
+
+    private JComponent buildCard() {
+        JButton check = StudyKit.sized(StudioComponents.primaryButton("Verificar", null), 44, 24);
+        check.addActionListener(e -> checkBuilt());
+        RoundedButton clear = StudyKit.sized(StudyKit.outlineButton("Soltar as notas", null), 44, 18);
+        clear.addActionListener(e -> {
+            built.clear();
+            hint = null;
+            refresh();
+        });
+        builtLabel.setPreferredSize(new Dimension(200, 48));
+        return new StudyKit.Column()
+                .row(builtLabel, 0)
+                .row(new StudyKit.Line(8).left(check, clear), 10);
+    }
+
+    // --- Mode contract ---
 
     @Override
     public JComponent getHeaderSubComponent() {
-        return headerSub;
+        return null;
+    }
+
+    @Override
+    public boolean hasOwnKeyButton() {
+        return true;
     }
 
     @Override
@@ -469,37 +261,7 @@ public final class EarPanel extends JPanel implements ModeView {
 
     @Override
     public void onModeHidden() {
-        slowArpTimer.stop();
-    }
-
-    @Override
-    public void onMidiNoteOn(int midi, int velocity) {
-        if (midi < 0 || midi > 127 || solved) {
-            return;
-        }
-        if (withInputMode) {
-            if (sustainOn && liveMidis.contains(midi)) {
-                liveMidis.remove(midi);
-            } else {
-                liveMidis.add(midi);
-            }
-        } else {
-            if (assembledMidis.contains(midi)) {
-                assembledMidis.remove(midi);
-            } else {
-                assembledMidis.add(midi);
-            }
-        }
-        lastCheckWrong = false;
-        refreshDockAndChips();
-    }
-
-    @Override
-    public void onMidiNoteOff(int midi) {
-        if (withInputMode && !sustainOn && !solved) {
-            liveMidis.remove(midi);
-            refreshDockAndChips();
-        }
+        slowTimer.stop();
     }
 
     @Override
@@ -508,363 +270,422 @@ public final class EarPanel extends JPanel implements ModeView {
             return false;
         }
         if (keyCode == KeyEvent.VK_SPACE) {
-            playMysterySound();
+            playQuestion();
+            return true;
+        }
+        if (keyCode == KeyEvent.VK_RIGHT && done) {
+            next();
+            return true;
+        }
+        if (keyCode == KeyEvent.VK_ENTER && answerMode == AnswerMode.BUILD && !done) {
+            checkBuilt();
             return true;
         }
         return false;
     }
 
     @Override
-    public void refresh() {
-        updatingUi = true;
-        try {
-            AccidentalMode acc = controller.getAccidentalMode();
-            String tonicName = NoteName.format(controller.getKeyPc(), acc);
-            tonicBtn.setText("Tônica (" + tonicName + ")");
-
-            statsBadge.setText("SEQ " + streak + " · " + correctCount + "/" + attemptCount);
-            goalLabel.setText("Meta " + Math.min(sessionSolved, SESSION_GOAL) + "/" + SESSION_GOAL);
-            goalBar.setValue(Math.min(sessionSolved, SESSION_GOAL));
-
-            boolean isChord = challenge != null && challenge.quality() != null;
-            slowArpBtn.setVisible(isChord);
-
-            inputModeToggle.setActiveIndex(withInputMode ? 1 : 0);
-            inputCardLayout.show(inputCardsPanel, withInputMode ? CARD_WITH_INPUT : CARD_NO_INPUT);
-
-            if (solved || revealed) {
-                String sym = formatChallengeSymbol();
-                mysterySymbolLabel.setText(StudioComponents.formatChordHtml(sym, 40));
-            } else {
-                mysterySymbolLabel.setText(StudioComponents.formatChordHtml("?", 40));
-            }
-            promptLabel.setText(challenge == null ? "" : challenge.prompt());
-
-            unsolvedActions.setVisible(!solved && !revealed);
-            solvedActions.setVisible(solved || revealed);
-
-            refreshDockAndChips();
-        } finally {
-            updatingUi = false;
+    public void onMidiNoteOn(int midi, int velocity) {
+        if (done || answerMode != AnswerMode.BUILD) {
+            return;
         }
+        if (!collectNotes || !built.remove(midi)) {
+            built.add(midi);
+        }
+        hint = null;
+        refresh();
     }
 
-    private void handleNoteClick(int midi) {
-        if (solved) {
-            return;
-        }
-        if (withInputMode) {
-            if (sustainOn && liveMidis.contains(midi)) {
-                liveMidis.remove(midi);
-            } else {
-                liveMidis.add(midi);
-            }
-        } else {
-            if (assembledMidis.contains(midi)) {
-                assembledMidis.remove(midi);
-            } else {
-                assembledMidis.add(midi);
-            }
-        }
-        lastCheckWrong = false;
-        refreshDockAndChips();
-    }
-
-    private void checkTypedAnswer() {
-        if (challenge == null || solved) {
-            return;
-        }
-        String raw = answerField.getText();
-        if (raw == null || raw.isBlank()) {
-            feedbackLabel.setText("Digite uma cifra ou nota antes de verificar.");
-            feedbackLabel.setForeground(StudioTheme.MUTED);
-            return;
-        }
-        attemptCount++;
-        boolean ok = ChordParser.matchesTypedAnswer(raw, challenge.rootPc(), challenge.quality());
-        if (ok) {
-            markSolved("Acertou! Era " + formatChallengeSymbol() + ".");
-        } else {
-            streak = 0;
-            lastCheckWrong = true;
-            feedbackLabel.setText("Ainda não. Tente ouvir novamente ou confira no piano.");
-            feedbackLabel.setForeground(StudioTheme.ERROR);
+    @Override
+    public void onMidiNoteOff(int midi) {
+        if (!done && answerMode == AnswerMode.BUILD && !collectNotes && built.remove(midi)) {
             refresh();
         }
     }
 
-    private void checkNotesSet(TreeSet<Integer> midis) {
-        if (challenge == null || solved) {
-            return;
-        }
-        if (midis.isEmpty()) {
-            feedbackLabel.setText("Selecione pelo menos uma nota antes de verificar.");
-            feedbackLabel.setForeground(StudioTheme.MUTED);
-            return;
-        }
+    // --- Question ---
 
-        Set<Integer> targetPcs = targetPitchClasses();
-        Set<Integer> userPcs = new HashSet<>();
-        for (int m : midis) {
-            userPcs.add(NoteName.wrapPc(m));
+    void configure(Level level, AnswerMode answerMode) {
+        boolean newLevel = this.level != level;
+        this.level = level;
+        this.answerMode = answerMode;
+        built.clear();
+        hint = null;
+        if (newLevel || done) {
+            newQuestion();
         }
+        refresh();
+    }
 
-        attemptCount++;
-        if (userPcs.equals(targetPcs)) {
-            markSolved("Excelente ouvido! Resposta correta: " + formatChallengeSymbol() + ".");
+    private void newQuestion() {
+        slowTimer.stop();
+        challenge = CurriculumCatalog.generateEarChallenge(level.id, controller.getKeyPc(),
+                controller.getAccidentalMode(), controller.getNotationStyle(), rng);
+        List<Option> list = new ArrayList<>();
+        if (challenge.quality() == null) {
+            List<Integer> degrees = new ArrayList<>(List.of(0, 2, 4, 5, 7, 9, 11));
+            Collections.shuffle(degrees, rng);
+            int answer = NoteName.wrapPc(challenge.rootPc() - controller.getKeyPc());
+            degrees.remove(Integer.valueOf(answer));
+            degrees = new ArrayList<>(degrees.subList(0, OPTIONS - 1));
+            degrees.add(answer);
+            Collections.sort(degrees);
+            for (int degree : degrees) {
+                list.add(new Option(NoteName.wrapPc(controller.getKeyPc() + degree), null));
+            }
         } else {
-            streak = 0;
-            lastCheckWrong = true;
-            feedbackLabel.setText("As notas não batem ainda. Ouça novamente e ajuste.");
-            feedbackLabel.setForeground(StudioTheme.ERROR);
-            refresh();
+            for (ChordQuality quality : challenge.options()) {
+                list.add(new Option(challenge.rootPc(), quality));
+            }
         }
-    }
-
-    private void markSolved(String message) {
-        solved = true;
-        revealed = false;
-        lastCheckWrong = false;
-        streak++;
-        correctCount++;
-        sessionSolved++;
-        controller.playSuccessChime();
-        feedbackLabel.setText(message);
-        feedbackLabel.setForeground(StudioTheme.SUCCESS);
-        refresh();
-    }
-
-    private void revealAnswer() {
-        if (challenge == null || solved) {
-            return;
-        }
-        revealed = true;
-        streak = 0;
-        lastCheckWrong = false;
-        feedbackLabel.setText("Resposta revelada: " + formatChallengeSymbol());
-        feedbackLabel.setForeground(StudioTheme.WARNING);
-        refresh();
-    }
-
-    private void generateNextChallenge(boolean autoPlay) {
-        slowArpTimer.stop();
-        solved = false;
-        revealed = false;
-        lastCheckWrong = false;
-        assembledMidis.clear();
-        liveMidis.clear();
+        options = list;
+        done = false;
+        right = false;
+        chosen = -1;
+        compared = -1;
+        hint = null;
+        built.clear();
         answerField.setText("");
-        pianoDock.clearPressedKeys();
-        feedbackLabel.setText(" ");
-        feedbackLabel.setForeground(StudioTheme.MUTED);
+    }
 
-        challenge = CurriculumCatalog.generateEarChallenge(
-                contentMode, controller.getKeyPc(), controller.getAccidentalMode(), controller.getNotationStyle(), rng
-        );
+    private void next() {
+        newQuestion();
         refresh();
-        if (autoPlay) {
-            playMysterySound();
+        playQuestion();
+    }
+
+    /** Before the answer an option is a guess; afterwards it is something to compare with. */
+    private void choose(int index) {
+        if (done) {
+            compared = index;
+            refresh();
+            play(options.get(index));
+            return;
+        }
+        chosen = index;
+        attemptCount++;
+        finish(index == answerIndex());
+        play(options.get(index));
+    }
+
+    private void checkWritten() {
+        if (done) {
+            return;
+        }
+        String text = answerField.getText();
+        if (text.isBlank()) {
+            hint = "Escreva a cifra ou a nota antes de verificar.";
+            refresh();
+            return;
+        }
+        attempt(ChordParser.matchesTypedAnswer(text, challenge.rootPc(), challenge.quality()),
+                "Ainda não. Ouça de novo e tente outra resposta.");
+    }
+
+    private void checkBuilt() {
+        if (done) {
+            return;
+        }
+        if (built.isEmpty()) {
+            hint = "Toque as notas que você ouviu antes de verificar.";
+            refresh();
+            return;
+        }
+        Set<Integer> played = new TreeSet<>();
+        built.forEach(m -> played.add(NoteName.wrapPc(m)));
+        attempt(played.equals(answerPitchClasses()), "Ainda não. Ouça de novo e ajuste as notas.");
+    }
+
+    private void attempt(boolean ok, String retry) {
+        attemptCount++;
+        if (ok) {
+            chosen = answerIndex();
+            finish(true);
+        } else {
+            streak = 0;
+            hint = retry;
+            refresh();
         }
     }
 
-    private void playMysterySound() {
-        slowArpTimer.stop();
-        if (challenge == null) {
-            return;
+    private void reveal() {
+        finish(false);
+        playQuestion();
+    }
+
+    private void finish(boolean ok) {
+        slowTimer.stop();
+        done = true;
+        right = ok;
+        hint = null;
+        compared = chosen >= 0 ? chosen : answerIndex();
+        if (ok) {
+            streak++;
+            correctCount++;
+            sessionSolved++;
+        } else {
+            streak = 0;
         }
+        refresh();
+    }
+
+    private int answerIndex() {
+        for (int i = 0; i < options.size(); i++) {
+            Option o = options.get(i);
+            if (o.rootPc() == challenge.rootPc() && o.quality() == challenge.quality()) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private Set<Integer> answerPitchClasses() {
+        Set<Integer> out = new TreeSet<>();
         if (challenge.quality() == null) {
-            int[] m = challenge.chord().midiNotes();
-            if (m.length > 0) {
-                controller.playNote(m[0], 1.4);
+            out.add(NoteName.wrapPc(challenge.rootPc()));
+        } else {
+            for (int offset : challenge.quality().uniquePitchClassOffsets()) {
+                out.add(NoteName.wrapPc(challenge.rootPc() + offset));
+            }
+        }
+        return out;
+    }
+
+    // --- Sound ---
+
+    private void playQuestion() {
+        play(options.get(answerIndex()));
+    }
+
+    private void play(Option option) {
+        slowTimer.stop();
+        if (option.quality() == null) {
+            controller.playNote(noteMidi(option.rootPc()), 1.4);
+        } else {
+            controller.playChord(chordOf(option));
+        }
+    }
+
+    private void playSlowly() {
+        slowTimer.stop();
+        slowIndex = 0;
+        playNextSlowNote();
+        slowTimer.start();
+    }
+
+    private void playNextSlowNote() {
+        int[] midis = questionMidis();
+        if (slowIndex < midis.length) {
+            controller.playNote(midis[slowIndex++], 1.4);
+        }
+        if (slowIndex >= midis.length) {
+            slowTimer.stop();
+        }
+    }
+
+    private int[] questionMidis() {
+        Option answer = options.get(answerIndex());
+        return answer.quality() == null ? new int[]{noteMidi(answer.rootPc())} : chordOf(answer).midiNotes();
+    }
+
+    private void playTonic() {
+        slowTimer.stop();
+        controller.playNote(noteMidi(controller.getKeyPc()), 1.2);
+    }
+
+    private static int noteMidi(int pc) {
+        return 60 + NoteName.wrapPc(pc);
+    }
+
+    /** Built on demand, so names follow the current notation. */
+    private VoicedChord chordOf(Option option) {
+        return VoicingEngine.applyVoicing(nameOf(option.rootPc()), option.quality(), VoicingStyle.ABERTO,
+                controller.getNotationStyle(), "", null);
+    }
+
+    private String nameOf(int pc) {
+        return NoteName.rootInKey(controller.getKeyPc(), pc, controller.getAccidentalMode());
+    }
+
+    private String symbolOf(Option option) {
+        return option.quality() == null ? nameOf(option.rootPc()) : chordOf(option).symbol();
+    }
+
+    // --- Rendering ---
+
+    @Override
+    public void refresh() {
+        boolean note = challenge.quality() == null;
+        String answer = symbolOf(options.get(answerIndex()));
+        title.setText(!done ? (note ? "Que nota é esta?" : "Que acorde é este?")
+                : right ? "Isso, " + answer : "Era " + answer);
+        message.setText(hint != null ? hint
+                : !done ? "Ouça quantas vezes quiser antes de responder."
+                : right && !note ? chordOf(options.get(answerIndex())).vibe()
+                : "Toque nas opções para ouvir a diferença.");
+        listenButton.setText(note ? "Ouvir nota" : "Ouvir acorde");
+        slowButton.setEnabled(!note);
+        goalMarks.setProgress(Math.min(sessionSolved, SESSION_GOAL), SESSION_GOAL);
+        streakLabel.setText(attemptCount == 0 ? "" : correctCount + " de " + attemptCount + " certas"
+                + (streak > 1 ? ", " + streak + " seguidas" : ""));
+
+        for (int i = 0; i < OPTIONS; i++) {
+            Option option = options.get(i);
+            String caption = !done ? ""
+                    : i == answerIndex() ? "Resposta certa"
+                    : i == chosen ? "Sua resposta"
+                    : note ? "" : chordOf(option).vibe();
+            optionCards[i].show(symbolOf(option), caption, done && i == answerIndex(), done && i == compared);
+        }
+        answerCards.show(answerPanel, (done ? AnswerMode.CHOOSE : answerMode).name());
+        builtLabel.setText(built.isEmpty() ? "Toque as notas no teclado" : namesOf(built));
+        builtLabel.setForeground(built.isEmpty() ? StudioTheme.MUTED : StudioTheme.FG);
+        nextButton.setVisible(done);
+        openActions.setVisible(!done);
+        showNotes();
+        revalidate();
+        repaint();
+    }
+
+    private String namesOf(Set<Integer> midis) {
+        List<String> names = new ArrayList<>();
+        midis.forEach(m -> names.add(nameOf(m)));
+        return String.join("  ", names);
+    }
+
+    private void showNotes() {
+        if (done) {
+            Option option = options.get(compared);
+            if (option.quality() == null) {
+                pianoDock.showMarks(List.of(new Mark(noteMidi(option.rootPc()), null, nameOf(option.rootPc()),
+                        MarkState.RIGHT)), Set.of());
+            } else {
+                VoicedChord chord = chordOf(option);
+                pianoDock.setActiveChord(chord, chord.symbol());
             }
         } else {
-            controller.playChord(challenge.chord());
-        }
-    }
-
-    private void playSlowArpeggio() {
-        slowArpTimer.stop();
-        if (challenge == null || challenge.quality() == null) {
-            playMysterySound();
-            return;
-        }
-        int[] midis = challenge.chord().midiNotes();
-        if (midis.length == 0) {
-            return;
-        }
-        slowArpIndex = 0;
-        controller.playNote(midis[0], 1.4);
-        slowArpIndex = 1;
-        if (midis.length > 1) {
-            slowArpTimer.start();
-        }
-    }
-
-    private void tickSlowArp() {
-        if (challenge == null) {
-            slowArpTimer.stop();
-            return;
-        }
-        int[] midis = challenge.chord().midiNotes();
-        if (slowArpIndex >= midis.length) {
-            slowArpTimer.stop();
-            return;
-        }
-        controller.playNote(midis[slowArpIndex++], 1.4);
-    }
-
-    private void playTonicReference() {
-        int tonicMidi = 60 + NoteName.wrapPc(controller.getKeyPc());
-        controller.playNote(tonicMidi, 1.2);
-    }
-
-    private void refreshDockAndChips() {
-        AccidentalMode acc = controller.getAccidentalMode();
-        TreeSet<Integer> activeSet = withInputMode ? liveMidis : assembledMidis;
-        JPanel targetPanel = withInputMode ? liveChipsPanel : assemblyChipsPanel;
-
-        targetPanel.removeAll();
-        if (activeSet.isEmpty()) {
-            JLabel empty = new JLabel(withInputMode ? "Nenhuma nota tocada." : "Nenhuma nota montada.");
-            empty.setFont(StudioTheme.FONT_UI_SM);
-            empty.setForeground(StudioTheme.MUTED);
-            targetPanel.add(empty);
-        } else {
-            for (int midi : activeSet) {
-                Color chipAccent = solved ? StudioTheme.SUCCESS : (lastCheckWrong ? StudioTheme.ERROR : StudioTheme.PRIMARY);
-                StudioComponents.RoundedBadge chip = StudioComponents.pillBadge(
-                        NoteName.midiToLabel(midi, acc),
-                        StudioTheme.surfaceTint(StudioTheme.CARD, chipAccent, 0.16f),
-                        StudioTheme.FG
-                );
-                chip.setPillBorderColor(chipAccent);
-                chip.setBorder(BorderFactory.createEmptyBorder(3, 9, 3, 9));
-                targetPanel.add(chip);
+            List<Mark> marks = new ArrayList<>();
+            for (int midi : built) {
+                marks.add(new Mark(midi, null, nameOf(midi),
+                        midi < PianoDockPanel.HAND_SPLIT ? MarkState.LEFT : MarkState.RIGHT));
             }
+            pianoDock.showMarks(marks, Set.of());
         }
-        targetPanel.revalidate();
-        targetPanel.repaint();
-
-        Map<Integer, PianoDockPanel.KeyColor> colorMap = new HashMap<>();
-        if (solved || revealed) {
-            if (challenge != null) {
-                for (int m : challenge.chord().midiNotes()) {
-                    colorMap.put(m, new PianoDockPanel.KeyColor(StudioTheme.SUCCESS, null));
-                }
-            }
-        } else {
-            Color c = lastCheckWrong ? StudioTheme.ERROR : StudioTheme.PRIMARY;
-            for (int m : activeSet) {
-                colorMap.put(m, new PianoDockPanel.KeyColor(c, null));
-            }
-        }
-
-        String readout = (solved || revealed)
-                ? "Resposta: " + formatChallengeSymbol()
-                : (activeSet.isEmpty() ? "Ouça e identifique o som" : "Notas selecionadas: " + activeSet.size());
-        pianoDock.setState(
-                null,
-                readout,
-                "ear",
-                colorMap,
-                Collections.emptySet(),
-                Collections.emptySet(),
-                controller.isShowPianoQwerty()
-        );
     }
 
-    private Set<Integer> targetPitchClasses() {
-        Set<Integer> pcs = new HashSet<>();
-        if (challenge == null) {
-            return pcs;
-        }
-        if (challenge.quality() == null) {
-            pcs.add(NoteName.wrapPc(challenge.rootPc()));
-        } else {
-            for (int off : challenge.quality().uniquePitchClassOffsets()) {
-                pcs.add(NoteName.wrapPc(challenge.rootPc() + off));
+    private JComponent optionsPanel() {
+        StudyKit.Column panel = new StudyKit.Column() {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(400, heightFor(400));
             }
-        }
-        return pcs;
+        };
+        panel.setBackground(StudioTheme.CARD);
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
+        StudyKit.Chips[] chips = new StudyKit.Chips[2];
+        chips[0] = new StudyKit.Chips(List.of(Level.NOTES.label, Level.BASIC.label, Level.RICH.label),
+                level.ordinal(), true, i -> {
+            chips[0].setChosen(i);
+            configure(Level.values()[i], answerMode);
+        });
+        chips[1] = new StudyKit.Chips(List.of(AnswerMode.CHOOSE.label, AnswerMode.WRITE.label, AnswerMode.BUILD.label),
+                answerMode.ordinal(), true, i -> {
+            chips[1].setChosen(i);
+            configure(level, AnswerMode.values()[i]);
+        });
+        chips[0].setBackground(StudioTheme.CARD);
+        chips[1].setBackground(StudioTheme.CARD);
+        JCheckBox collect = new JCheckBox("Ao tocar, somar as notas uma a uma", collectNotes);
+        collect.setFont(StudioTheme.FONT_UI);
+        collect.setBackground(StudioTheme.CARD);
+        collect.setForeground(StudioTheme.FG);
+        collect.setToolTipText("Desligado, só contam as teclas que você está segurando");
+        collect.setPreferredSize(new Dimension(300, StudioTheme.CONTROL_HEIGHT));
+        collect.addActionListener(e -> {
+            collectNotes = collect.isSelected();
+            built.clear();
+            refresh();
+        });
+        return panel
+                .row(StudyKit.label("Nível", StudioTheme.FONT_UI_SM, StudioTheme.MUTED), 0)
+                .row(chips[0], 4)
+                .row(StudyKit.label("Como responder", StudioTheme.FONT_UI_SM, StudioTheme.MUTED), 14)
+                .row(chips[1], 4)
+                .row(collect, 8);
     }
 
-    private String formatChallengeSymbol() {
-        if (challenge == null) {
-            return "";
+    // --- Pieces ---
+
+    /** Large answer with a caption that only appears after the answer; its size never changes. */
+    private static final class OptionCard extends RoundedButton {
+        private String symbol = "";
+        private String caption = "";
+        private boolean correct;
+        private boolean active;
+
+        private OptionCard() {
+            setBackground(StudioTheme.CARD);
+            setOutlineColor(null);
+            setArc(StudioTheme.CARD_ARC);
+            setPreferredSize(new Dimension(180, 88));
+            setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         }
-        AccidentalMode acc = controller.getAccidentalMode();
-        NotationStyle not = controller.getNotationStyle();
-        if (challenge.quality() == null) {
-            return NoteName.format(challenge.rootPc(), acc);
-        }
-        return challenge.quality().formatSymbol(challenge.rootPc(), acc, not);
-    }
 
-    @SuppressWarnings("serial")
-    private static final class CirclePlayButton extends StudioComponents.RoundedButton {
-        private static final int SIZE = 56;
-        private boolean hovered;
-
-        private CirclePlayButton() {
-            setPreferredSize(new Dimension(SIZE, SIZE));
-            setMinimumSize(new Dimension(SIZE, SIZE));
-            setMaximumSize(new Dimension(SIZE, SIZE));
-            setFocusPainted(false);
-            setBorderPainted(false);
-            setContentAreaFilled(false);
-            setOpaque(false);
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            addMouseListener(new java.awt.event.MouseAdapter() {
-                @Override
-                public void mouseEntered(java.awt.event.MouseEvent e) {
-                    hovered = true;
-                    repaint();
-                }
-
-                @Override
-                public void mouseExited(java.awt.event.MouseEvent e) {
-                    hovered = false;
-                    repaint();
-                }
-            });
+        private void show(String symbol, String caption, boolean correct, boolean active) {
+            this.symbol = symbol;
+            this.caption = caption;
+            this.correct = correct;
+            this.active = active;
+            getAccessibleContext().setAccessibleName(caption.isEmpty() ? symbol : symbol + ", " + caption);
+            repaint();
         }
 
         @Override
         protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
             Graphics2D g2 = (Graphics2D) g.create();
             try {
                 StudioTheme.applyHints(g2);
-                int w = getWidth();
-                int h = getHeight();
-                g2.setColor(hovered ? StudioTheme.PRIMARY_HOVER : StudioTheme.PRIMARY);
-                g2.fillOval(1, 1, w - 2, h - 2);
-                g2.setColor(StudioTheme.BORDER_STRONG);
-                g2.setStroke(StudioTheme.STROKE_1);
-                g2.drawOval(1, 1, w - 2, h - 2);
-
-                var icon = StudioIcons.playLg(StudioTheme.PRIMARY_FG);
-                int ix = (w - icon.getIconWidth()) / 2 + 2;
-                int iy = (h - icon.getIconHeight()) / 2;
-                icon.paintIcon(this, g2, ix, iy);
-                StudioComponents.paintFocusRing(g2, this, SIZE);
+                int arc = StudioTheme.CARD_ARC;
+                g2.setColor(correct ? StudioTheme.FG : active ? StudioTheme.MUTED
+                        : getModel().isRollover() ? StudioTheme.BORDER_STRONG : StudioTheme.BORDER);
+                g2.setStroke(StudioTheme.STROKE_2);
+                g2.draw(new RoundRectangle2D.Float(1, 1, getWidth() - 2f, getHeight() - 2f, arc, arc));
+                StudyKit.RichText name = new StudyKit.RichText()
+                        .add(symbol, StudioTheme.FONT_DISPLAY.deriveFont(25f), StudioTheme.FG);
+                int h = name.getIconHeight();
+                int y = caption.isEmpty() ? (getHeight() - h) / 2 : getHeight() / 2 - h + 1;
+                name.paintIcon(this, g2, 18, y);
+                if (!caption.isEmpty()) {
+                    g2.setFont(StudioTheme.FONT_UI_SM);
+                    g2.setColor(StudioTheme.MUTED);
+                    g2.drawString(StudyKit.fit(caption, g2.getFontMetrics(), getWidth() - 32), 18, getHeight() / 2 + 22);
+                }
+                StudioComponents.paintFocusRing(g2, this, arc);
             } finally {
                 g2.dispose();
             }
         }
     }
 
-    @SuppressWarnings("serial")
-    private static final class MatteRenderer extends DefaultListCellRenderer {
+    private static final class LengthFilter extends DocumentFilter {
+        private final int maxLength;
+
+        private LengthFilter(int maxLength) {
+            this.maxLength = maxLength;
+        }
+
         @Override
-        public Component getListCellRendererComponent(
-                JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus
-        ) {
-            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            setFont(StudioTheme.FONT_UI_SM);
-            setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-            setBackground(isSelected ? StudioTheme.ACCENT : StudioTheme.CARD);
-            setForeground(StudioTheme.FG);
-            return this;
+        public void insertString(FilterBypass fb, int offset, String text, AttributeSet attr) throws BadLocationException {
+            replace(fb, offset, 0, text, attr);
+        }
+
+        @Override
+        public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                throws BadLocationException {
+            int room = Math.max(0, maxLength - (fb.getDocument().getLength() - length));
+            String safe = text == null ? "" : text;
+            super.replace(fb, offset, length, safe.length() > room ? safe.substring(0, room) : safe, attrs);
         }
     }
 }
