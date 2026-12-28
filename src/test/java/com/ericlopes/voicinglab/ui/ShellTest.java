@@ -5,8 +5,8 @@ import com.ericlopes.voicinglab.persistence.StateRepository;
 import com.ericlopes.voicinglab.theory.Area;
 import com.ericlopes.voicinglab.theory.ModeId;
 import com.ericlopes.voicinglab.ui.views.InputPanel;
+import com.ericlopes.voicinglab.ui.views.FreePlayPanel;
 import com.ericlopes.voicinglab.ui.views.JamPanel;
-import com.ericlopes.voicinglab.ui.views.WorkoutPanel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -155,9 +155,9 @@ class ShellTest {
         onEdt(() -> {
             assertInstanceOf(InputPanel.class, frame.getView(ModeId.WORKOUT));
             assertTrue(ModeId.WORKOUT.guideGoal().contains("18 acordes"));
-            assertInstanceOf(JamPanel.class, frame.getView(ModeId.INPUT));
+            assertInstanceOf(FreePlayPanel.class, frame.getView(ModeId.INPUT));
             assertTrue(ModeId.INPUT.guideGoal().contains("descubra o acorde"));
-            assertInstanceOf(WorkoutPanel.class, frame.getView(ModeId.JAM));
+            assertInstanceOf(JamPanel.class, frame.getView(ModeId.JAM));
             assertTrue(ModeId.JAM.guideGoal().contains("cinco minutos"));
         });
     }

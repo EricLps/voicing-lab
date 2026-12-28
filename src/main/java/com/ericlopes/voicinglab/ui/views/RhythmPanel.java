@@ -56,7 +56,7 @@ import java.util.Set;
  * beat LEDs, count-in, last-beat PRÓX preview on both grid and PianoDock, and inline chord editor.
  */
 @SuppressWarnings("serial")
-public final class MetronomePanel extends JPanel implements ModeView {
+public final class RhythmPanel extends JPanel implements ModeView {
 
     private static final int MIN_BPM = 50;
     private static final int MAX_BPM = 150;
@@ -132,7 +132,7 @@ public final class MetronomePanel extends JPanel implements ModeView {
     ) {
     }
 
-    public MetronomePanel(AppController controller, PianoDockPanel pianoDock) {
+    public RhythmPanel(AppController controller, PianoDockPanel pianoDock) {
         this.controller = Objects.requireNonNull(controller, "controller");
         this.pianoDock = Objects.requireNonNull(pianoDock, "pianoDock");
         this.presets = CurriculumCatalog.progressions();

@@ -18,14 +18,14 @@ import com.ericlopes.voicinglab.ui.StudioTheme;
 import com.ericlopes.voicinglab.ui.ThemePreset;
 import com.ericlopes.voicinglab.ui.views.ArpeggioPanel;
 import com.ericlopes.voicinglab.ui.views.EarPanel;
+import com.ericlopes.voicinglab.ui.views.FreePlayPanel;
 import com.ericlopes.voicinglab.ui.views.GridPanel;
 import com.ericlopes.voicinglab.ui.views.InputPanel;
 import com.ericlopes.voicinglab.ui.views.JamPanel;
 import com.ericlopes.voicinglab.ui.views.LessonsPanel;
-import com.ericlopes.voicinglab.ui.views.MetronomePanel;
 import com.ericlopes.voicinglab.ui.views.ReharmPanel;
+import com.ericlopes.voicinglab.ui.views.RhythmPanel;
 import com.ericlopes.voicinglab.ui.views.VoiceLeadingPanel;
-import com.ericlopes.voicinglab.ui.views.WorkoutPanel;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -145,7 +145,7 @@ public final class VoicingLabApp {
 
         frame.registerView(ModeId.LESSONS, new LessonsPanel(controller, dock, frame::selectMode));
         frame.registerView(ModeId.GRID, new GridPanel(controller, dock, navigate));
-        frame.registerView(ModeId.METRONOME, new MetronomePanel(controller, dock));
+        frame.registerView(ModeId.METRONOME, new RhythmPanel(controller, dock));
         frame.registerView(ModeId.WORKOUT, new InputPanel(controller, dock, (rootOffset, quality) -> {
             arpeggioPanel.loadSingleChord(rootOffset, quality);
             frame.selectMode(ModeId.ARPEGGIO);
@@ -154,8 +154,8 @@ public final class VoicingLabApp {
         frame.registerView(ModeId.ARPEGGIO, arpeggioPanel);
         frame.registerView(ModeId.VOICE_LEADING, new VoiceLeadingPanel(controller, dock));
         frame.registerView(ModeId.REHARM, new ReharmPanel(controller, dock, navigate));
-        frame.registerView(ModeId.INPUT, new JamPanel(controller, dock));
-        frame.registerView(ModeId.JAM, new WorkoutPanel(controller, dock));
+        frame.registerView(ModeId.INPUT, new FreePlayPanel(controller, dock));
+        frame.registerView(ModeId.JAM, new JamPanel(controller, dock));
     }
 
     private static int runSelfTest() {
