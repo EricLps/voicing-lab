@@ -577,7 +577,7 @@ public final class EarPanel extends JPanel implements ModeView {
         StudyKit.Column panel = new StudyKit.Column() {
             @Override
             public Dimension getPreferredSize() {
-                return new Dimension(400, heightFor(400));
+                return new Dimension(440, heightFor(440));
             }
         };
         panel.setBackground(StudioTheme.CARD);
@@ -659,7 +659,7 @@ public final class EarPanel extends JPanel implements ModeView {
                 if (!caption.isEmpty()) {
                     g2.setFont(StudioTheme.FONT_UI_SM);
                     g2.setColor(StudioTheme.MUTED);
-                    g2.drawString(StudyKit.fit(caption, g2.getFontMetrics(), getWidth() - 32), 18, getHeight() / 2 + 22);
+                    g2.drawString(StudyKit.fitClauses(caption, g2.getFontMetrics(), getWidth() - 32), 18, getHeight() / 2 + 22);
                 }
                 StudioComponents.paintFocusRing(g2, this, arc);
             } finally {

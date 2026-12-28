@@ -121,7 +121,7 @@ final class ChordPicker extends StudyKit.Column {
             b.setBorder(BorderFactory.createEmptyBorder(6, 11, 6, 11));
         }
 
-        JPanel rootRow = new JPanel(new GridLayout(1, 12, 6, 0));
+        JPanel rootRow = new StudyKit.EvenRow(6);
         rootRow.getAccessibleContext().setAccessibleName("Doze tons");
         for (int i = 0; i < 12; i++) {
             final int position = i;
@@ -134,7 +134,7 @@ final class ChordPicker extends StudyKit.Column {
             rootRow.add(b);
         }
 
-        JPanel tiers = new JPanel(new GridLayout(1, 3, 16, 0));
+        JPanel tiers = new StudyKit.EvenRow(16);
         for (CurriculumCatalog.TrailTier tier : CurriculumCatalog.trailTiers()) {
             JPanel grid = new JPanel(new GridLayout(0, 2, 4, 4));
             for (ChordQuality quality : tier.qualities()) {

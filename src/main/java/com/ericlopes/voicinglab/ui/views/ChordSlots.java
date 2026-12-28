@@ -6,7 +6,6 @@ import com.ericlopes.voicinglab.ui.StudioComponents;
 import com.ericlopes.voicinglab.ui.StudioComponents.RoundedButton;
 import com.ericlopes.voicinglab.ui.StudioTheme;
 
-import javax.swing.JPanel;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -14,22 +13,20 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridLayout;
 import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 import java.util.function.IntConsumer;
 
 /** Progression of up to eight chords in eight places that never move, whatever the number of chords. */
 @SuppressWarnings("serial")
-final class ChordSlots extends JPanel {
+final class ChordSlots extends StudyKit.EvenRow {
 
     static final int COUNT = AppState.MAX_CUSTOM_METRO_CHORDS;
 
     private final Slot[] slots = new Slot[COUNT];
 
     ChordSlots(IntConsumer onChord, Runnable onAdd) {
-        super(new GridLayout(1, COUNT, 5, 0));
-        setBackground(StudioTheme.BG);
+        super(5);
         getAccessibleContext().setAccessibleName("Progressão, até " + COUNT + " acordes");
         for (int i = 0; i < COUNT; i++) {
             final int index = i;

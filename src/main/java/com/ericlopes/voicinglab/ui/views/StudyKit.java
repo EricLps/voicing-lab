@@ -292,6 +292,37 @@ final class StudyKit {
         }
     }
 
+    /** Equal columns that reach both edges, unlike a grid layout, which centres the pixels left over. */
+    @SuppressWarnings("serial")
+    static class EvenRow extends JPanel {
+        private final int gap;
+
+        EvenRow(int gap) {
+            super(null);
+            this.gap = gap;
+            setBackground(StudioTheme.BG);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            int h = 0;
+            for (Component c : getComponents()) {
+                h = Math.max(h, c.getPreferredSize().height);
+            }
+            return new Dimension(getComponentCount() * 50, h);
+        }
+
+        @Override
+        public void doLayout() {
+            int n = getComponentCount();
+            double w = (getWidth() + gap) / (double) n;
+            for (int i = 0; i < n; i++) {
+                int x = (int) Math.round(i * w);
+                getComponent(i).setBounds(x, 0, (int) Math.round((i + 1) * w) - gap - x, getHeight());
+            }
+        }
+    }
+
     /** Wrapped plain text that grows with its content. */
     @SuppressWarnings("serial")
     static final class Paragraph extends JTextArea implements WidthAware {
@@ -543,6 +574,15 @@ final class StudyKit {
             end--;
         }
         return text.substring(0, end).stripTrailing() + "…";
+    }
+
+    /** Drops whole clauses from the end before it cuts a word. */
+    static String fitClauses(String text, FontMetrics fm, int width) {
+        String kept = text;
+        while (fm.stringWidth(kept) > width && kept.lastIndexOf(", ") > 0) {
+            kept = kept.substring(0, kept.lastIndexOf(", "));
+        }
+        return fit(kept, fm, width);
     }
 
     /** "1 semitom", "2 semitons". */
