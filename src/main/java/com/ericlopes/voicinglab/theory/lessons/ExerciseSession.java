@@ -186,7 +186,7 @@ public final class ExerciseSession {
      */
     public NoteResult playNote(int midi) {
         PressedNotes.requireMidi(midi);
-        if (done || echo.isEcho(midi)) {
+        if (done || echo.isEcho(midi, toneFor(midi).isPresent())) {
             return NoteResult.IGNORED;
         }
         answerShown = false;

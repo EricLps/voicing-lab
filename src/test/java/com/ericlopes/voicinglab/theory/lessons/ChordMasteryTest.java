@@ -163,6 +163,21 @@ class ChordMasteryTest {
     }
 
     @Test
+    void commonTonesPlayedAgainRightAwayCountForTheNextChord() {
+        long[] now = {0};
+        TrailSession quick = new TrailSession(new ChordMastery(), () -> now[0]);
+        quick.select(DM7);
+        quick.setProgressionMode(true);
+        for (int i = 0; i < 3; i++) {
+            for (LessonTone tone : quick.currentChord().tones()) {
+                quick.playNote(tone.midi());
+            }
+            now[0] += 200;
+        }
+        assertTrue(quick.isDone(), quick.message());
+    }
+
+    @Test
     void theInversionNeedsItsThirdInTheBass() {
         trail.select(new ChordKey(0, TrailQuality.INV3));
         assertEquals("C7M/E", trail.selected().symbol());

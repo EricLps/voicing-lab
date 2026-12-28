@@ -116,7 +116,7 @@ public final class TrailSession {
     /** Handles a key press. Pressing a held key again releases it. */
     public NoteResult playNote(int midi) {
         PressedNotes.requireMidi(midi);
-        if (done || echo.isEcho(midi)) {
+        if (done || echo.isEcho(midi, toneFor(midi).isPresent())) {
             return NoteResult.IGNORED;
         }
         pressed.toggle(midi);
