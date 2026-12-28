@@ -69,7 +69,7 @@ public enum ModeId {
             List.of(
                     "Ouça e cante a tônica antes de responder.",
                     "Use nota por nota se precisar.",
-                    "Responda pela cifra ou monte o som no teclado."
+                    "Escolha a resposta e depois ouça as outras para comparar."
             ),
             "Associe cada tipo de acorde a uma sensação: brilho, aconchego, suspensão ou tensão."
     ),
@@ -90,8 +90,8 @@ public enum ModeId {
             "Transforme acordes em movimento.",
             List.of(
                     "Escolha o acorde e um padrão.",
-                    "Ouça em loop e repare em qual mão toca cada nota.",
-                    "Passe para o treino e toque o padrão nota por nota."
+                    "Leia o desenho de baixo para cima. O número é o dedo.",
+                    "Varie o padrão, peça uma ideia ou treine nota por nota."
             ),
             "Mantenha o pulso constante e dê destaque só à nota mais aguda."
     ),

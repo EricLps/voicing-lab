@@ -212,7 +212,7 @@ public final class CurriculumCatalog {
                     "Use inversões sobre a terça para ligar graus vizinhos sem saltos.",
                     List.of(
                             new LessonChord(0, ChordQuality.MAJ7, "I", "Estabelece a fundamental antes do movimento escalar.", "Esq: 1 + 5 · Dir: tríade menor na 3ª", "Primeiro compasso da frase"),
-                            new LessonChord(0, ChordQuality.MAJ7_OVER_3, "I/3", "Leva o baixo ao terceiro grau caminhando um semitom até o IV.", "Esq: 3 + 5 · Dir: 7M + 1 + 3", "Ligação clássica I -> IV"),
+                            new LessonChord(0, ChordQuality.MAJ7_OVER_3, "I/3", "Leva o baixo ao terceiro grau caminhando um semitom até o IV.", "Esq: 3 + 5 · Dir: 7M + 1 + 3", "Ligação clássica do I para o IV"),
                             new LessonChord(5, ChordQuality.MAJ7, "IV", "Recebe o baixo vindo da terça sem choque harmônico.", "Esq: 1 + 5 · Dir: tríade menor na 3ª", "Expansão do refrão"),
                             new LessonChord(7, ChordQuality.SUS9, "V", "Fecha a linha ascendente do baixo preparando a volta.", "Esq: 1 + 5 · Dir: tríade maior 1 tom abaixo", "Fim de seção")
                     )
@@ -351,14 +351,14 @@ public final class CurriculumCatalog {
     );
 
     private static final List<VlPair> VL_PAIRS = List.of(
-            new VlPair("ii-v", "ii9 -> V13", "Essencial", "A nona e a quinta do ii conduzem diretamente às extensões do V13.", 2, ChordQuality.M9, "ii", 7, ChordQuality.DOM13, "V"),
-            new VlPair("v-i", "V13 -> I7M(9)", "Resolução", "A 13ª cai suave para a 9ª enquanto 3 e b7 resolvem por grau conjunto.", 7, ChordQuality.DOM13, "V", 0, ChordQuality.MAJ9, "I"),
-            new VlPair("vi-ii", "vi7 -> ii9", "Ciclo", "Queda de quinta mantendo notas em comum na mão direita.", 9, ChordQuality.M7, "vi", 2, ChordQuality.M9, "ii"),
-            new VlPair("i-i3", "I7M -> I7M/3", "Baixo", "O acorde permanece luminoso enquanto o baixo sobe até a terça.", 0, ChordQuality.MAJ7, "I", 0, ChordQuality.MAJ7_OVER_3, "I/3"),
-            new VlPair("iv-v", "IV7M -> V7(4/9)", "Suspenso", "Pequenos ajustes na direita elevam o subdominante ao dominante sus.", 5, ChordQuality.MAJ7, "IV", 7, ChordQuality.SUS9, "V"),
-            new VlPair("iii-vi", "iii7 -> vi9", "Suave", "Descida conectiva muito usada em baladas e Neo-Soul.", 4, ChordQuality.M7, "iii", 9, ChordQuality.M9, "vi"),
-            new VlPair("ivm-i", "ivm9 -> I6(9)", "Modal", "Resolução plagal menor cheia de notas âncora em comum.", 5, ChordQuality.M9, "iv", 0, ChordQuality.SIX_NINE, "I"),
-            new VlPair("bii-i", "bII7(#11) -> I7M(9)", "Trítono", "O baixo desce meio tom enquanto as guias deslizam por semitom.", 1, ChordQuality.DOM7_SHARP11, "bII7", 0, ChordQuality.MAJ9, "I")
+            new VlPair("ii-v", "ii9 para V13", "Essencial", "A nona e a quinta do ii conduzem diretamente às extensões do V13.", 2, ChordQuality.M9, "ii", 7, ChordQuality.DOM13, "V"),
+            new VlPair("v-i", "V13 para I7M(9)", "Resolução", "A 13ª cai suave para a 9ª enquanto 3 e b7 resolvem por grau conjunto.", 7, ChordQuality.DOM13, "V", 0, ChordQuality.MAJ9, "I"),
+            new VlPair("vi-ii", "vi7 para ii9", "Ciclo", "Queda de quinta mantendo notas em comum na mão direita.", 9, ChordQuality.M7, "vi", 2, ChordQuality.M9, "ii"),
+            new VlPair("i-i3", "I7M para I7M/3", "Baixo", "O acorde permanece luminoso enquanto o baixo sobe até a terça.", 0, ChordQuality.MAJ7, "I", 0, ChordQuality.MAJ7_OVER_3, "I/3"),
+            new VlPair("iv-v", "IV7M para V7(4/9)", "Suspenso", "Pequenos ajustes na direita elevam o subdominante ao dominante sus.", 5, ChordQuality.MAJ7, "IV", 7, ChordQuality.SUS9, "V"),
+            new VlPair("iii-vi", "iii7 para vi9", "Suave", "Descida conectiva muito usada em baladas e Neo-Soul.", 4, ChordQuality.M7, "iii", 9, ChordQuality.M9, "vi"),
+            new VlPair("ivm-i", "ivm9 para I6(9)", "Modal", "Resolução plagal menor cheia de notas âncora em comum.", 5, ChordQuality.M9, "iv", 0, ChordQuality.SIX_NINE, "I"),
+            new VlPair("bii-i", "bII7(#11) para I7M(9)", "Trítono", "O baixo desce meio tom enquanto as guias deslizam por semitom.", 1, ChordQuality.DOM7_SHARP11, "bII7", 0, ChordQuality.MAJ9, "I")
     );
 
     private static final List<ArpeggioPattern> ARPEGGIO_PATTERNS = List.of(
