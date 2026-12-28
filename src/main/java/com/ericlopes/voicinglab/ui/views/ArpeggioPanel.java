@@ -2,10 +2,14 @@ package com.ericlopes.voicinglab.ui.views;
 
 import com.ericlopes.voicinglab.persistence.SavedChordEntry;
 import com.ericlopes.voicinglab.theory.AccidentalMode;
+import com.ericlopes.voicinglab.theory.ArpeggioCatalog;
+import com.ericlopes.voicinglab.theory.ArpeggioCatalog.Category;
+import com.ericlopes.voicinglab.theory.ArpeggioCatalog.Pattern;
+import com.ericlopes.voicinglab.theory.ArpeggioCatalog.PlayedNote;
+import com.ericlopes.voicinglab.theory.ArpeggioCatalog.Step;
+import com.ericlopes.voicinglab.theory.ArpeggioCatalog.Variation;
 import com.ericlopes.voicinglab.theory.ChordQuality;
-import com.ericlopes.voicinglab.theory.ChordTone;
 import com.ericlopes.voicinglab.theory.CurriculumCatalog;
-import com.ericlopes.voicinglab.theory.Hand;
 import com.ericlopes.voicinglab.theory.NoteName;
 import com.ericlopes.voicinglab.theory.VoicedChord;
 import com.ericlopes.voicinglab.theory.VoicingEngine;
@@ -13,931 +17,960 @@ import com.ericlopes.voicinglab.theory.VoicingStyle;
 import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.ModeView;
 import com.ericlopes.voicinglab.ui.PianoDockPanel;
+import com.ericlopes.voicinglab.ui.PianoDockPanel.Mark;
 import com.ericlopes.voicinglab.ui.StudioComponents;
+import com.ericlopes.voicinglab.ui.StudioComponents.RoundedButton;
 import com.ericlopes.voicinglab.ui.StudioIcons;
+import com.ericlopes.voicinglab.ui.StudioPopover;
 import com.ericlopes.voicinglab.ui.StudioTheme;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
-import javax.swing.border.Border;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
-import java.awt.Insets;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
 /**
- * Mode 6: Arpeggio patterns lab supporting continuous loop playback and live MIDI/QWERTY step training.
+ * Arpejos: 26 patterns over one chord or over a progression of up to eight. The bar is drawn falling
+ * onto the piano, can be heard in a loop and can be practised note by note.
  */
 @SuppressWarnings("serial")
 public final class ArpeggioPanel extends JPanel implements ModeView {
 
-    private static final int SRC_SINGLE = 0;
-    private static final int SRC_PROG = 1;
-    private static final int SRC_CUSTOM = 2;
-
     private static final int MIN_BPM = 50;
-    private static final int MAX_BPM = 130;
+    private static final int MAX_BPM = 150;
+    private static final int ROW_HEIGHT = 72;
+    private static final int MAX_CARDS = 6;
 
-    private final Color bgActive;
-    private final Color bgDone;
-    private final Border stepPadding = BorderFactory.createEmptyBorder(10, 8, 10, 8);
+    private enum Playback {
+        IDLE, ONE_BAR, LOOP
+    }
 
-    private record StepCellRef(StudioComponents.RoundedPanel panel, JLabel beatLbl, JLabel noteLbl, JLabel handLbl) {
+    /** A next chord that usually works: semitones above the current root, type and reason. */
+    private record Idea(int offset, ChordQuality quality, String why) {
     }
 
     private final AppController controller;
     private final PianoDockPanel pianoDock;
 
-    // Header sub-component
-    private final JPanel headerSub;
-    private final JComboBox<PatternItem> patternCombo;
+    private final StudyKit.Column mainView = new StudyKit.Column();
+    private final JPanel pickerView = new JPanel(new BorderLayout());
+    private final ChordPicker picker;
 
-    // Top bar controls
-    private final StudioComponents.SegmentedGroup modeGroup;
-    private final JComboBox<String> sourceCombo;
-    private final JComboBox<QualityItem> qualityCombo;
-    private final JPanel loopControls;
-    private final JButton playBtn;
-    private final JSlider bpmSlider;
-    private final JLabel bpmLabel;
-    private final JPanel inputControls;
-    private final JButton demoBtn;
+    private final StudyKit.Chips sourceChips;
+    private final RoundedButton chordButton = new RoundedButton();
+    private final ChordSlots slots;
+    private final RoundedButton buildButton;
+    private final JLabel bpmLabel = StudyKit.label("", StudioTheme.FONT_UI_BOLD, StudioTheme.FG);
+    private final JSlider bpmSlider = new JSlider(MIN_BPM, MAX_BPM);
+    private final JButton playButton;
+    private final StudyKit.Chips categoryChips;
+    private final StudioComponents.Dropdown<String> categoryDropdown;
+    private final StudioComponents.Dropdown<Variation> variationDropdown;
+    private final RoundedButton practiceButton;
+    private final JLabel pageLabel = StudyKit.label("", StudioTheme.FONT_UI_SM, StudioTheme.FG);
+    private final PatternCard[] cards = new PatternCard[MAX_CARDS];
+    private final CardRow cardRow = new CardRow();
+    private final ArpeggioDrawing drawing;
+    private final Timer timer;
 
-    // Hero readout
-    private final JLabel chordSymbolLabel;
-    private final JLabel chordMetaLabel;
-    private final JLabel barBadgeLabel;
-    private final JLabel stepTitleLabel;
-    private final JLabel stepDetailLabel;
-    private final JLabel feedbackLabel;
-    private final JLabel cyclesValueLabel;
-    private final JLabel patternDescLabel;
-
-    // Horizontal step strip
-    private final JPanel stepStrip;
-    private StepCellRef[] stepCellRefs = new StepCellRef[0];
-    private int cachedPatternIndex = -1;
-
-    // State
-    private boolean inputMode;
-    private boolean updatingUi;
-    private int sourceIndex = SRC_SINGLE;
-    private int singleRootOffset;
+    private boolean progressionMode;
+    private boolean pickerOpen;
+    private int singleOffset;
     private ChordQuality singleQuality = ChordQuality.MAJ9;
-    private int patternIndex;
-    private int bpm = 72;
-    private int barIndex;
-    private int stepIndex;
-    private int cycles;
-    private boolean loopRunning;
-    private boolean demoRunning;
+    private VoicingStyle singleOpening = VoicingStyle.ABERTO;
+    private int slotIndex;
 
-    private List<VoicedChord> currentBars = List.of();
-    private Timer loopTimer;
-    private Timer demoTimer;
-    private int demoStepIndex;
+    /** {@code null} shows every category. */
+    private Category category;
+    private int page;
+    private Pattern pattern = ArpeggioCatalog.patterns().getFirst();
+    private Variation variation = Variation.ORIGINAL;
+    private int bpm = pattern.bpm();
+
+    private Playback playback = Playback.IDLE;
+    private boolean practice;
+    private int step;
+    private int rounds;
+    private long nextStepAt;
+    /** Keys of the current step already found while practising. */
+    private final Set<Integer> found = new HashSet<>();
+    private String mistake;
+    private VoicedChord chord;
+    private List<List<PlayedNote>> bar = List.of();
+    private boolean updating;
 
     public ArpeggioPanel(AppController controller, PianoDockPanel pianoDock) {
+        super(new BorderLayout());
         this.controller = Objects.requireNonNull(controller, "controller");
         this.pianoDock = Objects.requireNonNull(pianoDock, "pianoDock");
+        setBackground(StudioTheme.BG);
 
-        this.bgActive = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.PRIMARY, 0.24f);
-        this.bgDone = StudioTheme.surfaceTint(StudioTheme.BG, StudioTheme.SUCCESS, 0.14f);
+        // --- Where: one chord or a progression ---
+        sourceChips = new StudyKit.Chips(List.of("Um acorde", "Progressão"), 0, true, i -> openSource(i == 1));
+        for (RoundedButton b : sourceChips.buttons()) {
+            b.setHorizontalAlignment(SwingConstants.LEFT);
+        }
+        chordButton.setBackground(StudioTheme.CARD);
+        chordButton.setOutlineColor(StudioTheme.BORDER_STRONG);
+        chordButton.setArc(StudioTheme.CARD_ARC);
+        chordButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        chordButton.setBorder(BorderFactory.createEmptyBorder(0, 18, 0, 18));
+        chordButton.setToolTipText("Trocar o acorde");
+        chordButton.addActionListener(e -> openPicker());
+        slots = new ChordSlots(this::openSlot, this::addChord);
+        buildButton = StudyKit.outlineButton("Montar", null);
+        buildButton.setBorder(BorderFactory.createEmptyBorder());
+        buildButton.setToolTipText("Montar a progressão");
+        buildButton.addActionListener(e -> openPicker());
 
-        setLayout(new BorderLayout(0, 14));
-        setBackground(StudioTheme.CONTENT);
-        setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
-
-        // --- Header sub-component ---
-        headerSub = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        headerSub.setBackground(StudioTheme.SIDEBAR);
-        patternCombo = new JComboBox<>(buildPatternItems());
-        patternCombo.setFont(StudioTheme.FONT_UI_SM);
-        patternCombo.setBackground(StudioTheme.CARD);
-        patternCombo.setForeground(StudioTheme.FG);
-        patternCombo.setRenderer(new MatteRenderer());
-        patternCombo.setPreferredSize(new Dimension(210, 28));
-        headerSub.add(patternCombo);
-
-        // --- Top toolbar ---
-        JPanel topBar = StudioComponents.roundedCard(new BorderLayout(12, 8), 10, 14);
-
-        JPanel leftControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        leftControls.setBackground(StudioTheme.CARD);
-
-        modeGroup = StudioComponents.segmentedGroup(
-                List.of("Loop (Ouvir)", "Treinar (Input)"),
-                0,
-                this::onModeToggle
-        );
-        leftControls.add(modeGroup);
-
-        sourceCombo = new JComboBox<>(new String[]{"Acorde único", "Progressão (4x)", "Minha Progressão"});
-        sourceCombo.setFont(StudioTheme.FONT_UI_SM);
-        sourceCombo.setBackground(StudioTheme.BG);
-        sourceCombo.setForeground(StudioTheme.FG);
-        sourceCombo.setRenderer(new MatteRenderer());
-        leftControls.add(sourceCombo);
-
-        qualityCombo = new JComboBox<>(buildQualityItems());
-        qualityCombo.setFont(StudioTheme.FONT_UI_SM);
-        qualityCombo.setBackground(StudioTheme.BG);
-        qualityCombo.setForeground(StudioTheme.FG);
-        qualityCombo.setRenderer(new MatteRenderer());
-        qualityCombo.setPreferredSize(new Dimension(112, 28));
-        selectQualityInCombo(singleQuality);
-        leftControls.add(qualityCombo);
-
-        topBar.add(leftControls, BorderLayout.WEST);
-
-        // Right controls: Loop OR Input
-        JPanel rightWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        rightWrap.setBackground(StudioTheme.CARD);
-
-        loopControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        loopControls.setBackground(StudioTheme.CARD);
-        playBtn = StudioComponents.primaryButton("Play", StudioIcons.play(StudioTheme.PRIMARY_FG));
-        playBtn.addActionListener(e -> toggleLoop());
-        loopControls.add(playBtn);
-
-        bpmSlider = new JSlider(MIN_BPM, MAX_BPM, bpm);
-        bpmSlider.setPreferredSize(new Dimension(116, 24));
-        loopControls.add(bpmSlider);
-
-        bpmLabel = new JLabel(bpm + " BPM");
-        bpmLabel.setFont(StudioTheme.FONT_MONO_BOLD);
-        bpmLabel.setForeground(StudioTheme.FG);
-        bpmLabel.setPreferredSize(new Dimension(62, 22));
-        bpmLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-        loopControls.add(bpmLabel);
-
-        inputControls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        inputControls.setBackground(StudioTheme.CARD);
-        demoBtn = StudioComponents.studioButton("Demo", StudioIcons.play(StudioTheme.FG));
-        demoBtn.addActionListener(e -> toggleDemo());
-        JButton resetBtn = StudioComponents.studioButton("Reset", StudioIcons.reset(StudioTheme.MUTED));
-        resetBtn.addActionListener(e -> onResetInput());
-        inputControls.add(demoBtn);
-        inputControls.add(resetBtn);
-
-        rightWrap.add(loopControls);
-        rightWrap.add(inputControls);
-        topBar.add(rightWrap, BorderLayout.EAST);
-
-        // --- Hero row ---
-        JPanel heroCard = StudioComponents.roundedCard(new GridBagLayout(), 16, 18);
-
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.fill = GridBagConstraints.BOTH;
-        gc.gridy = 0;
-        gc.weighty = 1.0;
-
-        // Left: Chord + bar pill
-        JPanel heroLeft = new JPanel();
-        heroLeft.setBackground(StudioTheme.CARD);
-        heroLeft.setLayout(new BoxLayout(heroLeft, BoxLayout.Y_AXIS));
-
-        barBadgeLabel = StudioComponents.pillBadge("Compasso 1/1", StudioTheme.surfaceTint(StudioTheme.CARD, StudioTheme.PRIMARY, 0.16f), StudioTheme.PRIMARY);
-        barBadgeLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        chordSymbolLabel = new JLabel();
-        chordSymbolLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        chordMetaLabel = new JLabel(" ");
-        chordMetaLabel.setFont(StudioTheme.FONT_UI_SM);
-        chordMetaLabel.setForeground(StudioTheme.MUTED);
-        chordMetaLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        heroLeft.add(barBadgeLabel);
-        heroLeft.add(Box.createVerticalStrut(8));
-        heroLeft.add(chordSymbolLabel);
-        heroLeft.add(Box.createVerticalStrut(4));
-        heroLeft.add(chordMetaLabel);
-
-        gc.gridx = 0;
-        gc.weightx = 0.36;
-        gc.insets = new Insets(0, 0, 0, 16);
-        heroCard.add(heroLeft, gc);
-
-        // Center: Current / target step
-        StudioComponents.RoundedPanel heroCenter = StudioComponents.roundedSubCard(null, 12, 16);
-        heroCenter.setBackground(StudioTheme.BG);
-        heroCenter.setLayout(new BoxLayout(heroCenter, BoxLayout.Y_AXIS));
-
-        stepTitleLabel = new JLabel("Nota atual");
-        stepTitleLabel.setFont(StudioTheme.FONT_UI_SM);
-        stepTitleLabel.setForeground(StudioTheme.MUTED);
-        stepTitleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        stepDetailLabel = new JLabel("--");
-        stepDetailLabel.setFont(StudioTheme.FONT_CHORD_MD);
-        stepDetailLabel.setForeground(StudioTheme.FG);
-        stepDetailLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        feedbackLabel = new JLabel(" ");
-        feedbackLabel.setFont(StudioTheme.FONT_UI_SM);
-        feedbackLabel.setForeground(StudioTheme.MUTED);
-        feedbackLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        heroCenter.add(stepTitleLabel);
-        heroCenter.add(Box.createVerticalStrut(6));
-        heroCenter.add(stepDetailLabel);
-        heroCenter.add(Box.createVerticalStrut(6));
-        heroCenter.add(feedbackLabel);
-
-        gc.gridx = 1;
-        gc.weightx = 0.44;
-        gc.insets = new Insets(0, 0, 0, 16);
-        heroCard.add(heroCenter, gc);
-
-        // Right: Cycles + pattern note
-        JPanel heroRight = new JPanel();
-        heroRight.setBackground(StudioTheme.CARD);
-        heroRight.setLayout(new BoxLayout(heroRight, BoxLayout.Y_AXIS));
-
-        JLabel cyclesTitle = new JLabel("CICLOS");
-        cyclesTitle.setFont(StudioTheme.FONT_UI_SM);
-        cyclesTitle.setForeground(StudioTheme.MUTED);
-        cyclesTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        cyclesValueLabel = new JLabel("0");
-        cyclesValueLabel.setFont(StudioTheme.FONT_CHORD_LG);
-        cyclesValueLabel.setForeground(StudioTheme.FG);
-        cyclesValueLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        patternDescLabel = new JLabel();
-        patternDescLabel.setFont(StudioTheme.FONT_UI_SM);
-        patternDescLabel.setForeground(StudioTheme.MUTED);
-        patternDescLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        heroRight.add(cyclesTitle);
-        heroRight.add(Box.createVerticalStrut(4));
-        heroRight.add(cyclesValueLabel);
-        heroRight.add(Box.createVerticalStrut(8));
-        heroRight.add(patternDescLabel);
-
-        gc.gridx = 2;
-        gc.weightx = 0.20;
-        gc.insets = new Insets(0, 0, 0, 0);
-        heroCard.add(heroRight, gc);
-
-        // --- Step strip ---
-        JPanel stripCard = StudioComponents.roundedCard(new BorderLayout(0, 10), 14, 16);
-
-        JLabel stripHeader = new JLabel("Sequência do Compasso (clique em qualquer passo para ouvir)");
-        stripHeader.setFont(StudioTheme.FONT_UI_SM);
-        stripHeader.setForeground(StudioTheme.MUTED);
-        stripCard.add(stripHeader, BorderLayout.NORTH);
-
-        stepStrip = new JPanel();
-        stepStrip.setBackground(StudioTheme.CARD);
-        stripCard.add(stepStrip, BorderLayout.CENTER);
-
-        // Main vertical assembly
-        JPanel stack = new JPanel(new BorderLayout(0, 14));
-        stack.setBackground(StudioTheme.CONTENT);
-        stack.add(heroCard, BorderLayout.NORTH);
-        stack.add(stripCard, BorderLayout.CENTER);
-
-        JPanel center = new JPanel(new BorderLayout(0, 0));
-        center.setBackground(StudioTheme.CONTENT);
-        center.add(stack, BorderLayout.NORTH);
-
-        add(topBar, BorderLayout.NORTH);
-        add(center, BorderLayout.CENTER);
-
-        // Wire listeners now that all final fields are initialized.
-        patternCombo.addActionListener(e -> {
-            if (!updatingUi && patternCombo.getSelectedIndex() >= 0) {
-                patternIndex = patternCombo.getSelectedIndex();
-                CurriculumCatalog.ArpeggioPattern p = currentPattern();
-                bpm = clampBpm(p.bpm());
-                updatingUi = true;
-                bpmSlider.setValue(bpm);
-                bpmLabel.setText(bpm + " BPM");
-                updatingUi = false;
-                stepIndex = 0;
-                updateLoopTimerDelay();
-                renderAll();
-            }
-        });
-        sourceCombo.addActionListener(e -> {
-            if (!updatingUi) {
-                sourceIndex = sourceCombo.getSelectedIndex();
-                barIndex = 0;
-                stepIndex = 0;
-                cycles = 0;
-                qualityCombo.setVisible(sourceIndex == SRC_SINGLE);
-                rebuildBars();
-                renderAll();
-            }
-        });
-        qualityCombo.addActionListener(e -> {
-            if (!updatingUi && qualityCombo.getSelectedItem() instanceof QualityItem item) {
-                singleQuality = item.quality();
-                barIndex = 0;
-                stepIndex = 0;
-                rebuildBars();
-                renderAll();
-            }
-        });
+        // --- Tempo and play ---
+        bpmSlider.setValue(bpm);
+        bpmSlider.getAccessibleContext().setAccessibleName("Andamento");
         bpmSlider.addChangeListener(e -> {
             bpm = bpmSlider.getValue();
             bpmLabel.setText(bpm + " BPM");
-            updateLoopTimerDelay();
         });
+        playButton = StudioComponents.primaryButton("Começar", null);
+        playButton.setBorder(BorderFactory.createEmptyBorder());
+        playButton.setToolTipText("Ouvir em repetição (Espaço)");
+        playButton.addActionListener(e -> toggleLoop());
 
-        bpm = clampBpm(currentPattern().bpm());
-        bpmSlider.setValue(bpm);
-        bpmLabel.setText(bpm + " BPM");
-        updateModeVisibility();
-        rebuildBars();
-        renderAll();
+        // --- Patterns ---
+        List<String> categories = new ArrayList<>(List.of("Todos"));
+        for (Category c : Category.values()) {
+            categories.add(c.label());
+        }
+        categoryChips = new StudyKit.Chips(categories, 0, true, this::openCategory);
+        for (RoundedButton b : categoryChips.buttons()) {
+            b.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        }
+        List<String> longCategories = new ArrayList<>(categories);
+        longCategories.set(0, "Todos os estilos");
+        categoryDropdown = StudioComponents.dropdown(longCategories, 0, c -> c, c -> openCategory(longCategories.indexOf(c)));
+        categoryDropdown.setToolTipText("Estilo dos padrões");
+        variationDropdown = StudioComponents.dropdown(Arrays.asList(Variation.values()), 0, Variation::label, v -> {
+            variation = v;
+            startPattern();
+        });
+        variationDropdown.setToolTipText("Variar o padrão");
+        RoundedButton ideasButton = StudyKit.iconButton(
+                StudioIcons.idea(StudioTheme.FG), "Ideias de próximo acorde", StudioTheme.CONTROL_HEIGHT);
+        ideasButton.addActionListener(e ->
+                StudioPopover.toggle(ideasButton, ideasPanel(), StudioPopover.Align.RIGHT, null));
+        practiceButton = StudyKit.iconButton(
+                StudioIcons.target(StudioTheme.FG), "Treinar no teclado, nota por nota", StudioTheme.CONTROL_HEIGHT);
+        practiceButton.addActionListener(e -> setPractice(!practice));
+        RoundedButton previous = StudyKit.iconButton(
+                StudioIcons.chevL(StudioTheme.FG), "Padrões anteriores", StudioTheme.CONTROL_HEIGHT);
+        previous.addActionListener(e -> turnPage(-1));
+        RoundedButton following = StudyKit.iconButton(
+                StudioIcons.chevR(StudioTheme.FG), "Próximos padrões", StudioTheme.CONTROL_HEIGHT);
+        following.addActionListener(e -> turnPage(1));
+        pageLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        pageLabel.setPreferredSize(new Dimension(48, 20));
+        StudyKit.Line patternLine = new StudyKit.Line(6)
+                .left(categoryChips, categoryDropdown)
+                .right(StudioComponents.keyButton(controller), variationDropdown, ideasButton, practiceButton,
+                        previous, pageLabel, following);
+        for (int i = 0; i < MAX_CARDS; i++) {
+            final int position = i;
+            cards[i] = new PatternCard();
+            cards[i].addActionListener(e -> choosePattern(cards[position].pattern));
+            cardRow.add(cards[i]);
+        }
+
+        // --- Assembly ---
+        StudyKit.Column controls = new StudyKit.Column()
+                .row(new ControlRow(), 0)
+                .row(patternLine, 10)
+                .row(cardRow, 10);
+        controls.setBorder(BorderFactory.createEmptyBorder(8, StudyKit.SIDE, 8, StudyKit.SIDE));
+        drawing = new ArpeggioDrawing(pianoDock, n -> controller.playNote(n.tone().midi(), 1.1));
+        mainView.row(controls, 0).fill(drawing, 0);
+
+        picker = new ChordPicker(new PickerListener());
+        pickerView.setBackground(StudioTheme.BG);
+        pickerView.add(picker, BorderLayout.NORTH);
+        add(mainView, BorderLayout.CENTER);
+
+        timer = new Timer(100, e -> advance());
+        timer.setRepeats(false);
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                showPatterns();
+            }
+        });
+        refresh();
     }
 
-    private void onModeToggle(int idx) {
-        inputMode = (idx == 1);
-        stopPlaybackTimers();
-        stepIndex = 0;
-        feedbackLabel.setText(" ");
-        updateModeVisibility();
-        renderAll();
-    }
+    // --- Entry points of the other screens ---
 
-    private void onResetInput() {
-        stopPlaybackTimers();
-        barIndex = 0;
-        stepIndex = 0;
-        cycles = 0;
-        feedbackLabel.setText("Pronto para começar.");
-        feedbackLabel.setForeground(StudioTheme.MUTED);
-        renderAll();
-    }
-
+    /** Opens one chord, given by its distance from the tonic, with a pattern that suits it. */
     public void loadSingleChord(int rootOffset, ChordQuality quality) {
-        stopPlaybackTimers();
-        this.singleRootOffset = NoteName.wrapPc(rootOffset);
-        this.singleQuality = quality == null ? ChordQuality.MAJ9 : quality;
-        this.sourceIndex = SRC_SINGLE;
-        this.barIndex = 0;
-        this.stepIndex = 0;
-        this.cycles = 0;
-
-        CurriculumCatalog.ArpeggioPattern suggested = CurriculumCatalog.suggestArpPatternForBuilder(this.singleQuality);
-        int idx = CurriculumCatalog.arpeggioPatterns().indexOf(suggested);
-        if (idx >= 0) {
-            this.patternIndex = idx;
-            this.bpm = clampBpm(suggested.bpm());
-        }
-
-        updatingUi = true;
-        try {
-            sourceCombo.setSelectedIndex(SRC_SINGLE);
-            qualityCombo.setVisible(true);
-            selectQualityInCombo(this.singleQuality);
-            patternCombo.setSelectedIndex(this.patternIndex);
-            bpmSlider.setValue(this.bpm);
-            bpmLabel.setText(this.bpm + " BPM");
-        } finally {
-            updatingUi = false;
-        }
-        rebuildBars();
-        renderAll();
+        stop();
+        closePicker();
+        progressionMode = false;
+        singleOffset = NoteName.wrapPc(rootOffset);
+        singleQuality = quality == null ? ChordQuality.MAJ9 : quality;
+        singleOpening = VoicingStyle.ABERTO;
+        ArpeggioCatalog.byId(CurriculumCatalog.suggestArpPatternForBuilder(singleQuality).id())
+                .ifPresent(p -> selectPattern(p, Variation.ORIGINAL));
+        refresh();
     }
 
+    /** Opens the progression shared with Ritmo and Compor. */
     public void loadCustomSource() {
-        stopPlaybackTimers();
-        this.sourceIndex = SRC_CUSTOM;
-        this.barIndex = 0;
-        this.stepIndex = 0;
-        this.cycles = 0;
-
-        updatingUi = true;
-        try {
-            sourceCombo.setSelectedIndex(SRC_CUSTOM);
-            qualityCombo.setVisible(false);
-        } finally {
-            updatingUi = false;
-        }
-        rebuildBars();
-        renderAll();
+        stop();
+        closePicker();
+        progressionMode = true;
+        slotIndex = 0;
+        refresh();
     }
+
+    // --- Mode contract ---
 
     @Override
     public JComponent getHeaderSubComponent() {
-        return headerSub;
+        return null;
     }
 
     @Override
-    public void refresh() {
-        rebuildBars();
-        renderAll();
+    public boolean hasOwnKeyButton() {
+        return true;
     }
 
     @Override
     public void onModeShown() {
-        rebuildBars();
-        renderAll();
+        pianoDock.setStageVisible(pickerOpen);
+        refresh();
     }
 
+    /** Also reached with Esc, which therefore closes the chord picker. */
     @Override
     public void onModeHidden() {
-        stopPlaybackTimers();
+        stop();
+        closePicker();
     }
 
     @Override
+    public boolean onKeyAction(int keyCode, boolean shift, boolean repeat) {
+        if (repeat || pickerOpen) {
+            return false;
+        }
+        switch (keyCode) {
+            case KeyEvent.VK_SPACE -> toggleLoop();
+            case KeyEvent.VK_LEFT -> stepSlot(-1);
+            case KeyEvent.VK_RIGHT -> stepSlot(1);
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Practice: the notes of a step may come in any order and in any octave. */
+    @Override
     public void onMidiNoteOn(int midi, int velocity) {
-        if (!inputMode || currentBars.isEmpty()) {
+        if (!practice || pickerOpen || bar.isEmpty()) {
             return;
         }
-        if (demoRunning) {
-            stopDemoTimer();
+        if (playback != Playback.IDLE) {
+            stop();
         }
-        VoicedChord chord = currentBar();
-        List<CurriculumCatalog.ArpStep> steps = currentPattern().steps();
-        if (steps.isEmpty()) {
+        int pc = NoteName.wrapPc(midi);
+        Set<Integer> wanted = new HashSet<>();
+        bar.get(step).forEach(n -> wanted.add(n.tone().pc()));
+        if (!wanted.contains(pc)) {
+            mistake = "Você tocou " + NoteName.format(pc, controller.getAccidentalMode());
+            showStep();
             return;
         }
-        int safeStep = Math.max(0, Math.min(steps.size() - 1, stepIndex));
-        CurriculumCatalog.ArpStep expectedStep = steps.get(safeStep);
-        ChordTone expectedTone = resolveTone(chord, expectedStep);
-
-        boolean match = (midi == expectedTone.midi())
-                || (NoteName.wrapPc(midi) == NoteName.wrapPc(expectedTone.midi()));
-        if (match) {
-            feedbackLabel.setText("Correto: " + expectedTone.fullName() + " (" + handLabel(expectedStep.hand()) + ")");
-            feedbackLabel.setForeground(StudioTheme.SUCCESS);
-            advanceStep(false);
-        } else {
-            String played = NoteName.midiToLabel(midi, controller.getAccidentalMode());
-            feedbackLabel.setText("Tocada: " + played + "  ·  Esperada: " + expectedTone.fullName());
-            feedbackLabel.setForeground(StudioTheme.ERROR);
-        }
-    }
-
-    private void toggleLoop() {
-        if (loopRunning) {
-            stopLoopTimer();
-        } else {
-            stopDemoTimer();
-            loopRunning = true;
-            playBtn.setText("Pausar");
-            playBtn.setIcon(StudioIcons.pause(StudioTheme.PRIMARY_FG));
-            playCurrentStepAudio();
-            renderAll();
-            loopTimer = new Timer(computeStepDelayMs(), e -> {
-                if (!loopRunning || !isShowing()) {
-                    stopLoopTimer();
-                    return;
-                }
-                advanceStep(true);
-            });
-            loopTimer.setRepeats(true);
-            loopTimer.start();
-        }
-    }
-
-    private void stopLoopTimer() {
-        loopRunning = false;
-        if (loopTimer != null) {
-            loopTimer.stop();
-            loopTimer = null;
-        }
-        playBtn.setText("Play");
-        playBtn.setIcon(StudioIcons.play(StudioTheme.PRIMARY_FG));
-    }
-
-    private void toggleDemo() {
-        if (demoRunning) {
-            stopDemoTimer();
-            renderAll();
-            return;
-        }
-        stopLoopTimer();
-        List<CurriculumCatalog.ArpStep> steps = currentPattern().steps();
-        if (steps.isEmpty() || currentBars.isEmpty()) {
-            return;
-        }
-        demoRunning = true;
-        demoStepIndex = 0;
-        demoBtn.setText("Parar");
-        demoBtn.setIcon(StudioIcons.pause(StudioTheme.FG));
-        playDemoTick();
-        demoTimer = new Timer(computeStepDelayMs(), e -> {
-            if (!demoRunning || !isShowing()) {
-                stopDemoTimer();
-                return;
-            }
-            demoStepIndex++;
-            if (demoStepIndex >= steps.size()) {
-                stopDemoTimer();
-                renderAll();
-                return;
-            }
-            playDemoTick();
-        });
-        demoTimer.setRepeats(true);
-        demoTimer.start();
-    }
-
-    private void playDemoTick() {
-        List<CurriculumCatalog.ArpStep> steps = currentPattern().steps();
-        if (demoStepIndex < 0 || demoStepIndex >= steps.size()) {
-            return;
-        }
-        VoicedChord chord = currentBar();
-        CurriculumCatalog.ArpStep step = steps.get(demoStepIndex);
-        ChordTone tone = resolveTone(chord, step);
-        controller.playNote(tone.midi(), Math.max(0.28, computeStepDelayMs() / 1000.0 * 1.4));
-        updatePianoDockFor(chord, tone.midi(), "Demo · " + chord.symbol() + " · " + tone.fullName());
-        highlightStepStrip(chord, steps, demoStepIndex);
-    }
-
-    private void stopDemoTimer() {
-        demoRunning = false;
-        if (demoTimer != null) {
-            demoTimer.stop();
-            demoTimer = null;
-        }
-        demoBtn.setText("Demo");
-        demoBtn.setIcon(StudioIcons.play(StudioTheme.FG));
-    }
-
-    private void stopPlaybackTimers() {
-        stopLoopTimer();
-        stopDemoTimer();
-    }
-
-    private void updateLoopTimerDelay() {
-        if (loopTimer != null && loopTimer.isRunning()) {
-            loopTimer.setDelay(computeStepDelayMs());
-        }
-    }
-
-    private int computeStepDelayMs() {
-        // Eighth-note subdivision per step.
-        return Math.max(160, Math.round(30_000.0f / clampBpm(bpm)));
-    }
-
-    private void advanceStep(boolean playAudio) {
-        List<CurriculumCatalog.ArpStep> steps = currentPattern().steps();
-        if (steps.isEmpty() || currentBars.isEmpty()) {
-            return;
-        }
-        stepIndex++;
-        if (stepIndex >= steps.size()) {
-            stepIndex = 0;
-            barIndex++;
-            if (barIndex >= currentBars.size()) {
-                barIndex = 0;
-                cycles++;
-                if (inputMode) {
+        mistake = null;
+        found.add(pc);
+        if (found.containsAll(wanted)) {
+            found.clear();
+            if (step + 1 < bar.size()) {
+                step++;
+            } else {
+                finishBar();
+                if (!progressionMode || slotIndex == 0) {
                     controller.playSuccessChime();
                 }
+                refresh();
+                return;
             }
         }
-        if (playAudio) {
-            playCurrentStepAudio();
-        }
-        renderAll();
+        showStep();
     }
 
-    private void playCurrentStepAudio() {
-        List<CurriculumCatalog.ArpStep> steps = currentPattern().steps();
-        if (steps.isEmpty() || currentBars.isEmpty()) {
-            return;
+    // --- Chords ---
+
+    private List<SavedChordEntry> progression() {
+        List<SavedChordEntry> saved = controller.getCustomMetroChords();
+        if (!saved.isEmpty()) {
+            return saved;
         }
-        VoicedChord chord = currentBar();
-        CurriculumCatalog.ArpStep step = steps.get(Math.max(0, Math.min(steps.size() - 1, stepIndex)));
-        ChordTone tone = resolveTone(chord, step);
-        double durSec = Math.max(0.28, (computeStepDelayMs() * Math.max(1, step.durationUnits())) / 1000.0 * 0.95);
-        controller.playNote(tone.midi(), durSec);
+        List<SavedChordEntry> first = new ArrayList<>();
+        for (CurriculumCatalog.ProgChord c : CurriculumCatalog.progressions().getFirst().chords()) {
+            first.add(entry(c.degreeOffset(), c.quality(), VoicingStyle.ABERTO));
+        }
+        return first;
     }
 
-    private void updateModeVisibility() {
-        loopControls.setVisible(!inputMode);
-        inputControls.setVisible(inputMode);
-        stepTitleLabel.setText(inputMode ? "Toque agora" : "Nota atual");
+    private static SavedChordEntry entry(int offset, ChordQuality quality, VoicingStyle opening) {
+        return new SavedChordEntry(offset, quality.key(), opening.name(),
+                CurriculumCatalog.detectHarmonicFunction(offset, quality).name());
     }
 
-    private void rebuildBars() {
-        int keyPc = controller.getKeyPc();
-        AccidentalMode acc = controller.getAccidentalMode();
-        var not = controller.getNotationStyle();
-
-        List<VoicedChord> bars = new ArrayList<>();
-        if (sourceIndex == SRC_SINGLE) {
-            int root = NoteName.wrapPc(keyPc + singleRootOffset);
-            bars.add(VoicingEngine.applyVoicing(root, singleQuality, VoicingStyle.ABERTO, acc, not, "", null));
-        } else if (sourceIndex == SRC_PROG) {
-            CurriculumCatalog.Progression prog = CurriculumCatalog.progressions().get(0);
-            for (CurriculumCatalog.ProgChord pc : prog.chords()) {
-                int root = NoteName.wrapPc(keyPc + pc.degreeOffset());
-                bars.add(VoicingEngine.applyVoicing(root, pc.quality(), VoicingStyle.ABERTO, acc, not, pc.roman(), null));
-            }
-        } else {
-            List<SavedChordEntry> custom = controller.getCustomMetroChords();
-            for (SavedChordEntry entry : custom) {
-                ChordQuality q = ChordQuality.fromKey(entry.getQualityKey()).orElse(ChordQuality.MAJ9);
-                VoicingStyle vs = parseVoicingStyle(entry.getVoicingName());
-                int root = NoteName.wrapPc(keyPc + entry.getOffset());
-                bars.add(VoicingEngine.applyVoicing(root, q, vs, acc, not, "", null));
-            }
-            if (bars.isEmpty()) {
-                bars.add(VoicingEngine.applyVoicing(keyPc, ChordQuality.MAJ9, VoicingStyle.ABERTO, acc, not, "I", null));
-            }
-        }
-
-        currentBars = List.copyOf(bars);
-        if (barIndex >= currentBars.size()) {
-            barIndex = 0;
-        }
-        List<CurriculumCatalog.ArpStep> steps = currentPattern().steps();
-        if (stepIndex >= steps.size()) {
-            stepIndex = 0;
-        }
+    private static ChordQuality qualityOf(SavedChordEntry e) {
+        return ChordQuality.fromKey(e.getQualityKey()).orElse(ChordQuality.MAJ9);
     }
 
-    private void renderAll() {
-        if (currentBars.isEmpty()) {
-            rebuildBars();
-        }
-        VoicedChord chord = currentBar();
-        CurriculumCatalog.ArpeggioPattern pattern = currentPattern();
-        List<CurriculumCatalog.ArpStep> steps = pattern.steps();
-        int safeStep = Math.max(0, Math.min(steps.size() - 1, stepIndex));
-        CurriculumCatalog.ArpStep activeStep = steps.get(safeStep);
-        ChordTone activeTone = resolveTone(chord, activeStep);
-
-        barBadgeLabel.setText("Compasso " + (barIndex + 1) + "/" + currentBars.size());
-        chordSymbolLabel.setText(StudioComponents.formatChordHtml(chord.symbol(), 36));
-        chordMetaLabel.setText(chord.formula() + "  ·  " + chord.handTrick());
-
-        stepDetailLabel.setText(activeTone.fullName() + "  ·  " + handLabel(activeStep.hand()) + "  ·  Dedo " + activeStep.finger());
-        cyclesValueLabel.setText(String.valueOf(cycles));
-        patternDescLabel.setText("<html><body style='width:200px'>" + StudioComponents.escapeHtml(pattern.desc()) + "</body></html>");
-
-        highlightStepStrip(chord, steps, safeStep);
-        updatePianoDockFor(chord, activeTone.midi(),
-                chord.symbol() + "  ·  " + activeTone.fullName() + " (" + handLabel(activeStep.hand()) + " · D" + activeStep.finger() + ")");
-    }
-
-    private void highlightStepStrip(VoicedChord chord, List<CurriculumCatalog.ArpStep> steps, int activeIdx) {
-        if (stepCellRefs.length != steps.size() || cachedPatternIndex != patternIndex) {
-            rebuildStepStrip(steps.size());
-        }
-
-        for (int i = 0; i < steps.size(); i++) {
-            StepCellRef ref = stepCellRefs[i];
-            CurriculumCatalog.ArpStep step = steps.get(i);
-            ChordTone tone = resolveTone(chord, step);
-            boolean active = (i == activeIdx);
-            boolean done = (i < activeIdx);
-
-            Color bg = active ? bgActive : (done ? bgDone : StudioTheme.BG);
-            Color borderColor = active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.BORDER);
-            float thickness = active ? 2.0f : 1.0f;
-            Color beatColor = active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.MUTED);
-            Color handColor = StudioTheme.colorForHand(step.hand());
-
-            StudioComponents.RoundedPanel cell = ref.panel();
-            if (!bg.equals(cell.getBackground())) {
-                cell.setBackground(bg);
-            }
-            if (!borderColor.equals(cell.getBorderColor())) {
-                cell.setBorderColor(borderColor);
-            }
-            cell.setBorderThickness(thickness);
-
-            String beatText = formatBeatLabel(step.beatOffset());
-            if (!beatText.equals(ref.beatLbl().getText())) {
-                ref.beatLbl().setText(beatText);
-            }
-            if (!beatColor.equals(ref.beatLbl().getForeground())) {
-                ref.beatLbl().setForeground(beatColor);
-            }
-
-            String noteText = tone.fullName();
-            if (!noteText.equals(ref.noteLbl().getText())) {
-                ref.noteLbl().setText(noteText);
-            }
-
-            String handText = step.hand().name() + " · D" + step.finger();
-            if (!handText.equals(ref.handLbl().getText())) {
-                ref.handLbl().setText(handText);
-            }
-            if (!handColor.equals(ref.handLbl().getForeground())) {
-                ref.handLbl().setForeground(handColor);
-            }
-        }
-    }
-
-    private void rebuildStepStrip(int count) {
-        stepStrip.removeAll();
-        stepStrip.setLayout(new GridLayout(1, Math.max(1, count), 8, 0));
-        stepStrip.setPreferredSize(new Dimension(0, 118));
-        StepCellRef[] refs = new StepCellRef[count];
-
-        for (int i = 0; i < count; i++) {
-            final int idx = i;
-            StudioComponents.RoundedPanel cell = new StudioComponents.RoundedPanel(null, StudioTheme.CONTROL_ARC);
-            cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
-            cell.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            cell.setBackground(StudioTheme.BG);
-            cell.setBorderColor(StudioTheme.BORDER);
-            cell.setBorder(stepPadding);
-
-            JLabel beatLbl = new JLabel("", SwingConstants.CENTER);
-            beatLbl.setFont(StudioTheme.FONT_MONO_BOLD);
-            beatLbl.setForeground(StudioTheme.MUTED);
-            beatLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-            JLabel noteLbl = new JLabel("", SwingConstants.CENTER);
-            noteLbl.setFont(StudioTheme.FONT_CHORD_SM);
-            noteLbl.setForeground(StudioTheme.FG);
-            noteLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-            JLabel handLbl = new JLabel("", SwingConstants.CENTER);
-            handLbl.setFont(StudioTheme.FONT_MONO);
-            handLbl.setForeground(StudioTheme.PRIMARY);
-            handLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-            cell.add(Box.createVerticalGlue());
-            cell.add(beatLbl);
-            cell.add(Box.createVerticalStrut(6));
-            cell.add(noteLbl);
-            cell.add(Box.createVerticalStrut(4));
-            cell.add(handLbl);
-            cell.add(Box.createVerticalGlue());
-
-            cell.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseClicked(MouseEvent e) {
-                    List<CurriculumCatalog.ArpStep> currentSteps = currentPattern().steps();
-                    if (currentBars.isEmpty() || idx < 0 || idx >= currentSteps.size()) {
-                        return;
-                    }
-                    stepIndex = idx;
-                    ChordTone clickedTone = resolveTone(currentBar(), currentSteps.get(idx));
-                    controller.playNote(clickedTone.midi(), 0.9);
-                    renderAll();
-                }
-            });
-
-            refs[i] = new StepCellRef(cell, beatLbl, noteLbl, handLbl);
-            stepStrip.add(cell);
-        }
-
-        stepCellRefs = refs;
-        cachedPatternIndex = patternIndex;
-        stepStrip.revalidate();
-        stepStrip.repaint();
-    }
-
-    private void updatePianoDockFor(VoicedChord chord, int activeMidi, String readout) {
-        Map<Integer, PianoDockPanel.KeyColor> colors = new HashMap<>(chord.tones().size() * 2);
-        for (ChordTone tone : chord.tones()) {
-            Color c = StudioTheme.colorForHand(tone.hand());
-            colors.put(tone.midi(), new PianoDockPanel.KeyColor(c));
-        }
-        Set<Integer> glow = activeMidi >= 0 ? Set.of(activeMidi) : Collections.emptySet();
-        pianoDock.setState(chord, readout, "arp", colors, Collections.emptySet(), glow, controller.isShowPianoQwerty());
-    }
-
-    private VoicedChord currentBar() {
-        return currentBars.get(Math.max(0, Math.min(currentBars.size() - 1, barIndex)));
-    }
-
-    private CurriculumCatalog.ArpeggioPattern currentPattern() {
-        List<CurriculumCatalog.ArpeggioPattern> list = CurriculumCatalog.arpeggioPatterns();
-        return list.get(Math.max(0, Math.min(list.size() - 1, patternIndex)));
-    }
-
-    private static ChordTone resolveTone(VoicedChord chord, CurriculumCatalog.ArpStep step) {
-        List<ChordTone> tones = chord.tones();
-        int idx = Math.max(0, Math.min(tones.size() - 1, step.toneIndex()));
-        return tones.get(idx);
-    }
-
-    private static String handLabel(Hand hand) {
-        return hand == Hand.LH ? "Mão Esq" : "Mão Dir";
-    }
-
-    private static String formatBeatLabel(double beatOffset) {
-        int whole = (int) Math.floor(beatOffset) + 1;
-        double frac = beatOffset - Math.floor(beatOffset);
-        if (Math.abs(frac) < 0.05) {
-            return String.valueOf(whole);
-        }
-        if (Math.abs(frac - 0.5) < 0.08) {
-            return "e";
-        }
-        if (Math.abs(frac - 0.25) < 0.08) {
-            return whole + "e";
-        }
-        return "a";
-    }
-
-    private static int clampBpm(int value) {
-        return Math.max(MIN_BPM, Math.min(MAX_BPM, value));
-    }
-
-    private static VoicingStyle parseVoicingStyle(String name) {
-        if (name == null || name.isBlank()) {
-            return VoicingStyle.ABERTO;
-        }
-        for (VoicingStyle vs : VoicingStyle.values()) {
-            if (vs.name().equalsIgnoreCase(name.trim())) {
-                return vs;
+    private static VoicingStyle openingOf(SavedChordEntry e) {
+        for (VoicingStyle style : VoicingStyle.values()) {
+            if (style.name().equalsIgnoreCase(e.getVoicingName())) {
+                return style;
             }
         }
         return VoicingStyle.ABERTO;
     }
 
-    private static PatternItem[] buildPatternItems() {
-        List<CurriculumCatalog.ArpeggioPattern> list = CurriculumCatalog.arpeggioPatterns();
-        PatternItem[] items = new PatternItem[list.size()];
-        for (int i = 0; i < list.size(); i++) {
-            CurriculumCatalog.ArpeggioPattern p = list.get(i);
-            String num = String.format(Locale.ROOT, "%02d", i + 1);
-            items[i] = new PatternItem(num + " · " + p.name());
-        }
-        return items;
+    /** A lone chord takes the usual name of its root; inside a progression the key decides. */
+    private String rootName(int offset) {
+        int key = controller.getKeyPc();
+        AccidentalMode accidentals = controller.getAccidentalMode();
+        return progressionMode
+                ? NoteName.rootInKey(key, NoteName.wrapPc(key + offset), accidentals)
+                : NoteName.format(NoteName.wrapPc(key + offset), accidentals);
     }
 
-    private static QualityItem[] buildQualityItems() {
-        ChordQuality[] values = ChordQuality.values();
-        QualityItem[] items = new QualityItem[values.length];
-        for (int i = 0; i < values.length; i++) {
-            items[i] = new QualityItem(values[i]);
-        }
-        return items;
+    private VoicedChord voice(int offset, ChordQuality quality, VoicingStyle opening) {
+        return VoicingEngine.applyVoicing(rootName(offset), quality, opening, controller.getNotationStyle(), "", null);
     }
 
-    private void selectQualityInCombo(ChordQuality quality) {
-        for (int i = 0; i < qualityCombo.getItemCount(); i++) {
-            QualityItem item = qualityCombo.getItemAt(i);
-            if (item != null && item.quality() == quality) {
-                qualityCombo.setSelectedIndex(i);
+    private VoicedChord voice(SavedChordEntry e) {
+        return voice(e.getOffset(), qualityOf(e), openingOf(e));
+    }
+
+    private SavedChordEntry currentEntry() {
+        if (!progressionMode) {
+            return entry(singleOffset, singleQuality, singleOpening);
+        }
+        List<SavedChordEntry> chords = progression();
+        slotIndex = Math.min(slotIndex, chords.size() - 1);
+        return chords.get(slotIndex);
+    }
+
+    private void openSource(boolean asProgression) {
+        stop();
+        progressionMode = asProgression;
+        slotIndex = 0;
+        refresh();
+    }
+
+    private void openSlot(int index) {
+        stop();
+        slotIndex = index;
+        refresh();
+        controller.playChord(chord);
+    }
+
+    private void stepSlot(int delta) {
+        int next = slotIndex + delta;
+        if (progressionMode && next >= 0 && next < progression().size()) {
+            openSlot(next);
+        }
+    }
+
+    private void addChord() {
+        List<SavedChordEntry> chords = progression();
+        if (chords.size() >= ChordSlots.COUNT) {
+            return;
+        }
+        SavedChordEntry last = chords.getLast();
+        Idea idea = ideasFor(qualityOf(last)).getFirst();
+        append(NoteName.wrapPc(last.getOffset() + idea.offset()), idea.quality());
+        openPicker();
+        controller.playChord(chord);
+    }
+
+    private void append(int offset, ChordQuality quality) {
+        List<SavedChordEntry> chords = progression();
+        chords.add(entry(offset, quality, VoicingStyle.ABERTO));
+        stop();
+        slotIndex = chords.size() - 1;
+        controller.setCustomMetroChords(chords);
+        refresh();
+    }
+
+    private void edit(int offset, ChordQuality quality, VoicingStyle opening) {
+        stop();
+        if (progressionMode) {
+            List<SavedChordEntry> chords = progression();
+            chords.set(slotIndex, entry(offset, quality, opening));
+            controller.setCustomMetroChords(chords);
+        } else {
+            singleOffset = offset;
+            singleQuality = quality;
+            singleOpening = opening;
+        }
+        refresh();
+        controller.playChord(chord);
+    }
+
+    // --- Picker ---
+
+    private void openPicker() {
+        stop();
+        pickerOpen = true;
+        pianoDock.setStageVisible(true);
+        remove(mainView);
+        add(pickerView, BorderLayout.CENTER);
+        refresh();
+    }
+
+    private void closePicker() {
+        if (!pickerOpen) {
+            return;
+        }
+        pickerOpen = false;
+        pianoDock.setStageVisible(false);
+        remove(pickerView);
+        add(mainView, BorderLayout.CENTER);
+        refresh();
+    }
+
+    private final class PickerListener implements ChordPicker.Listener {
+        @Override
+        public void rootChosen(int pc) {
+            SavedChordEntry e = currentEntry();
+            edit(NoteName.wrapPc(pc - controller.getKeyPc()), qualityOf(e), openingOf(e));
+        }
+
+        @Override
+        public void qualityChosen(ChordQuality quality) {
+            SavedChordEntry e = currentEntry();
+            edit(e.getOffset(), quality, openingOf(e));
+        }
+
+        @Override
+        public void openingChosen(VoicingStyle style) {
+            SavedChordEntry e = currentEntry();
+            edit(e.getOffset(), qualityOf(e), style);
+        }
+
+        @Override
+        public void slotChosen(int index) {
+            openSlot(index);
+        }
+
+        @Override
+        public void addRequested() {
+            addChord();
+        }
+
+        @Override
+        public void moveRequested(int delta) {
+            List<SavedChordEntry> chords = progression();
+            int target = slotIndex + delta;
+            if (target < 0 || target >= chords.size()) {
                 return;
+            }
+            chords.add(target, chords.remove(slotIndex));
+            slotIndex = target;
+            controller.setCustomMetroChords(chords);
+            refresh();
+        }
+
+        @Override
+        public void removeRequested() {
+            List<SavedChordEntry> chords = progression();
+            if (chords.size() > 1) {
+                chords.remove(slotIndex);
+                slotIndex = Math.min(slotIndex, chords.size() - 1);
+                controller.setCustomMetroChords(chords);
+                refresh();
+            }
+        }
+
+        @Override
+        public void closed() {
+            closePicker();
+        }
+    }
+
+    // --- Patterns ---
+
+    private void openCategory(int index) {
+        category = index == 0 ? null : Category.values()[index - 1];
+        page = 0;
+        showPatterns();
+    }
+
+    private void turnPage(int delta) {
+        page = Math.floorMod(page + delta, pages());
+        showPatterns();
+    }
+
+    private int pages() {
+        int perPage = cardRow.columns();
+        return (ArpeggioCatalog.inCategory(category).size() + perPage - 1) / perPage;
+    }
+
+    private void choosePattern(Pattern chosen) {
+        selectPattern(chosen, variation);
+        startPattern();
+    }
+
+    private void selectPattern(Pattern chosen, Variation chosenVariation) {
+        pattern = chosen;
+        variation = chosenVariation;
+        bpm = Math.max(MIN_BPM, Math.min(MAX_BPM, chosen.bpm()));
+        bpmSlider.setValue(bpm);
+        if (!ArpeggioCatalog.inCategory(category).contains(chosen)) {
+            category = null;
+        }
+        page = ArpeggioCatalog.inCategory(category).indexOf(chosen) / cardRow.columns();
+    }
+
+    /** Lets the new pattern be heard at once: the loop goes on with it, or one bar is played. */
+    private void startPattern() {
+        Playback next = playback == Playback.LOOP ? Playback.LOOP : Playback.ONE_BAR;
+        stop();
+        refresh();
+        start(next);
+    }
+
+    /** Chords that usually follow, by the role of the current one. */
+    private static List<Idea> ideasFor(ChordQuality quality) {
+        return switch (quality) {
+            case DOM7, DOM13, SUS9, ALT_7SHARP9B13, DOM7_SHARP11 -> List.of(
+                    new Idea(5, ChordQuality.MAJ9, "resolve em casa"),
+                    new Idea(2, ChordQuality.M9, "engana a resolução"),
+                    new Idea(6, ChordQuality.DOM7_SHARP11, "troca pelo trítono"));
+            case MIN, M7, M9, M11, MIN_MAJ9 -> List.of(
+                    new Idea(5, ChordQuality.DOM13, "prepara a resolução"),
+                    new Idea(3, ChordQuality.MAJ9, "vai ao relativo maior"),
+                    new Idea(10, ChordQuality.MAJ7, "abre com suavidade"));
+            default -> List.of(
+                    new Idea(5, ChordQuality.MAJ7_SHARP11, "sobe com brilho"),
+                    new Idea(9, ChordQuality.M9, "escurece no relativo"),
+                    new Idea(7, ChordQuality.SUS9, "cria expectativa"));
+        };
+    }
+
+    private JComponent ideasPanel() {
+        JPanel list = new JPanel(new GridLayout(0, 1, 0, 2));
+        list.setBackground(StudioTheme.CARD);
+        SavedChordEntry from = currentEntry();
+        int seed = ArpeggioCatalog.patterns().indexOf(pattern) + from.getOffset();
+        List<Idea> ideas = ideasFor(qualityOf(from));
+        for (int i = 0; i < ideas.size(); i++) {
+            Idea idea = ideas.get(i);
+            int offset = NoteName.wrapPc(from.getOffset() + idea.offset());
+            List<Pattern> suited = new ArrayList<>(ArpeggioCatalog.fitting(idea.quality()));
+            suited.remove(pattern);
+            Pattern with = suited.get((seed + i * 3) % suited.size());
+            RoundedButton b = StudyKit.outlineButton("", null);
+            b.setOutlineColor(null);
+            b.setLayout(new BorderLayout(0, 2));
+            b.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+            b.add(StudyKit.label(voice(offset, idea.quality(), VoicingStyle.ABERTO).symbol() + ", " + idea.why(),
+                    StudioTheme.FONT_UI_BOLD, StudioTheme.FG), BorderLayout.NORTH);
+            b.add(StudyKit.label("com " + with.name(), StudioTheme.FONT_UI_SM, StudioTheme.MUTED), BorderLayout.SOUTH);
+            b.setPreferredSize(new Dimension(290, 56));
+            b.addActionListener(e -> {
+                StudioPopover.closeAll(getRootPane());
+                useIdea(offset, idea.quality(), with);
+            });
+            list.add(b);
+        }
+        return list;
+    }
+
+    private void useIdea(int offset, ChordQuality quality, Pattern with) {
+        stop();
+        selectPattern(with, Variation.ORIGINAL);
+        if (!progressionMode) {
+            singleOffset = offset;
+            singleQuality = quality;
+            singleOpening = VoicingStyle.ABERTO;
+        } else if (progression().size() < ChordSlots.COUNT) {
+            append(offset, quality);
+        } else {
+            controller.showToast("A progressão já tem " + ChordSlots.COUNT + " acordes.");
+        }
+        refresh();
+        start(Playback.ONE_BAR);
+    }
+
+    // --- Playing ---
+
+    private void toggleLoop() {
+        if (playback == Playback.LOOP) {
+            stop();
+        } else {
+            stop();
+            start(Playback.LOOP);
+        }
+    }
+
+    private void start(Playback how) {
+        if (bar.isEmpty()) {
+            return;
+        }
+        playback = how;
+        step = 0;
+        rounds = 0;
+        mistake = null;
+        found.clear();
+        playButton.setText(how == Playback.LOOP ? "Pausar" : "Começar");
+        nextStepAt = System.nanoTime();
+        soundStep();
+    }
+
+    private void stop() {
+        timer.stop();
+        playback = Playback.IDLE;
+        step = 0;
+        rounds = 0;
+        mistake = null;
+        found.clear();
+        playButton.setText("Começar");
+        showStep();
+    }
+
+    boolean isPlaying() {
+        return timer.isRunning();
+    }
+
+    private double beatSeconds() {
+        return 60.0 / bpm;
+    }
+
+    private void soundStep() {
+        List<PlayedNote> notes = bar.get(step);
+        for (PlayedNote n : notes) {
+            controller.playNote(n.tone().midi(), Math.max(0.6, n.duration() * beatSeconds() * 1.1));
+        }
+        showStep();
+        double here = notes.getFirst().start();
+        double next = step + 1 < bar.size()
+                ? bar.get(step + 1).getFirst().start()
+                : pattern.beats() + (playback == Playback.LOOP ? bar.getFirst().getFirst().start() : 0);
+        // The due time is absolute, so late timer events do not add up.
+        nextStepAt += Math.round((next - here) * beatSeconds() * 1e9);
+        timer.setInitialDelay((int) Math.max(1, (nextStepAt - System.nanoTime()) / 1_000_000));
+        timer.restart();
+    }
+
+    private void advance() {
+        if (playback == Playback.IDLE) {
+            return;
+        }
+        if (step + 1 < bar.size()) {
+            step++;
+        } else if (playback == Playback.ONE_BAR) {
+            stop();
+            return;
+        } else {
+            finishBar();
+            refresh();
+        }
+        soundStep();
+    }
+
+    /** Goes back to the first step, on the next chord when there is a progression. */
+    private void finishBar() {
+        step = 0;
+        if (progressionMode) {
+            slotIndex = (slotIndex + 1) % progression().size();
+        }
+        if (!progressionMode || slotIndex == 0) {
+            rounds++;
+        }
+    }
+
+    private void setPractice(boolean on) {
+        stop();
+        practice = on;
+        refresh();
+    }
+
+    // --- Rendering ---
+
+    @Override
+    public void refresh() {
+        SavedChordEntry entry = currentEntry();
+        chord = voice(entry);
+        bar = groupByStart(ArpeggioCatalog.play(pattern, variation, chord));
+        step = Math.min(step, Math.max(0, bar.size() - 1));
+
+        sourceChips.setChosen(progressionMode ? 1 : 0);
+        chordButton.setVisible(!progressionMode);
+        slots.setVisible(progressionMode);
+        buildButton.setVisible(progressionMode);
+        chordButton.setIcon(StudyKit.chordName(chord.symbol(), 42).chevron(12));
+        chordButton.getAccessibleContext().setAccessibleName("Trocar o acorde, agora " + chord.symbol());
+        List<String> symbols = progressionMode
+                ? progression().stream().map(e -> voice(e).symbol()).toList() : null;
+        if (progressionMode) {
+            slots.show(symbols, slotIndex);
+        }
+        bpmLabel.setText(bpm + " BPM");
+        variationDropdown.setSelectedIndex(variation.ordinal());
+        practiceButton.setIcon(StudioIcons.target(practice ? StudioTheme.PRIMARY_FG : StudioTheme.FG));
+        practiceButton.setToolTipText(practice ? "Sair do treino" : "Treinar no teclado, nota por nota");
+        StudyKit.setChosen(practiceButton, practice, false);
+        showPatterns();
+        if (pickerOpen) {
+            int offset = entry.getOffset();
+            picker.show(new ChordPicker.State(chord.symbol(), NoteName.wrapPc(controller.getKeyPc() + offset),
+                            qualityOf(entry), openingOf(entry), symbols, slotIndex),
+                    pc -> rootName(pc - controller.getKeyPc()),
+                    q -> q.formatSymbol(rootName(offset), controller.getNotationStyle()));
+        }
+        drawing.showBar(bar, pattern.beats());
+        showStep();
+        revalidate();
+        repaint();
+    }
+
+    private static List<List<PlayedNote>> groupByStart(List<PlayedNote> notes) {
+        List<List<PlayedNote>> groups = new ArrayList<>();
+        for (PlayedNote n : notes) {
+            if (groups.isEmpty() || n.start() - groups.getLast().getFirst().start() > 1e-6) {
+                groups.add(new ArrayList<>());
+            }
+            groups.getLast().add(n);
+        }
+        return groups;
+    }
+
+    private void showPatterns() {
+        if (updating) {
+            return;
+        }
+        updating = true;
+        boolean narrow = StudyKit.isNarrow(StudyKit.viewportWidth(this));
+        categoryChips.setVisible(!narrow);
+        categoryDropdown.setVisible(narrow);
+        int chosenCategory = category == null ? 0 : category.ordinal() + 1;
+        categoryChips.setChosen(chosenCategory);
+        categoryDropdown.setSelectedIndex(chosenCategory);
+
+        page = Math.min(page, pages() - 1);
+        pageLabel.setText((page + 1) + " de " + pages());
+        List<Pattern> list = ArpeggioCatalog.inCategory(category);
+        int columns = cardRow.columns();
+        for (int i = 0; i < MAX_CARDS; i++) {
+            int index = page * columns + i;
+            boolean used = i < columns && index < list.size();
+            cards[i].setVisible(used);
+            if (used) {
+                Pattern p = list.get(index);
+                cards[i].show(p, variation, ArpeggioCatalog.fits(p, chord.quality()), p == pattern);
+            }
+        }
+        cardRow.revalidate();
+        updating = false;
+    }
+
+    /** Everything that changes while the pattern moves. */
+    private void showStep() {
+        if (chord == null || bar.isEmpty()) {
+            return;
+        }
+        boolean moving = playback != Playback.IDLE;
+        boolean stepping = moving || practice;
+        drawing.showStep(stepping ? step : -1, stepping ? statusText(moving) : "");
+        if (pickerOpen || !stepping) {
+            pianoDock.setActiveChord(chord, chord.symbol() + ", " + pattern.name());
+            return;
+        }
+        List<Mark> marks = bar.get(step).stream().map(n -> Mark.of(n.tone())).toList();
+        Set<Integer> outline = new HashSet<>();
+        for (int midi : chord.midiNotes()) {
+            outline.add(midi);
+        }
+        pianoDock.showMarks(marks, outline);
+    }
+
+    private String statusText(boolean moving) {
+        if (moving) {
+            return rounds == 0 ? "" : StudyKit.count(rounds, "volta", "voltas");
+        }
+        List<String> names = new ArrayList<>();
+        for (PlayedNote n : bar.get(step)) {
+            names.add(n.tone().name() + (bar.get(step).size() == 1 ? " com o dedo " + n.finger() : ""));
+        }
+        String ask = String.join(" + ", names);
+        if (mistake != null) {
+            return mistake + ". Agora é " + ask;
+        }
+        return "Toque " + ask + (rounds == 0 ? "" : ", " + StudyKit.count(rounds, "volta feita", "voltas feitas"));
+    }
+
+    // --- Pieces ---
+
+    /** Source, chord or slots, tempo and play. The places are fixed, so changing the source moves nothing. */
+    private final class ControlRow extends JPanel {
+        private ControlRow() {
+            super(null);
+            setBackground(StudioTheme.BG);
+            for (RoundedButton b : sourceChips.buttons()) {
+                add(b);
+            }
+            add(chordButton);
+            add(slots);
+            add(buildButton);
+            add(bpmLabel);
+            add(bpmSlider);
+            add(playButton);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(900, ROW_HEIGHT);
+        }
+
+        @Override
+        public void doLayout() {
+            boolean narrow = StudyKit.isNarrow(getWidth() + 2 * StudyKit.SIDE);
+            int half = ROW_HEIGHT / 2;
+            sourceChips.buttons().get(0).setBounds(0, 0, 104, half);
+            sourceChips.buttons().get(1).setBounds(0, half, 104, half);
+            int playWidth = narrow ? 96 : 116;
+            int tempoWidth = narrow ? 104 : 150;
+            int right = getWidth();
+            playButton.setBounds(right - playWidth, (ROW_HEIGHT - 48) / 2, playWidth, 48);
+            right -= playWidth + (narrow ? 12 : 20) + tempoWidth;
+            bpmLabel.setBounds(right, 12, tempoWidth, 20);
+            // The track starts a few pixels inside the slider.
+            bpmSlider.setBounds(right - 11, 34, tempoWidth + 18, 24);
+            right -= narrow ? 12 : 24;
+            int left = 104 + (narrow ? 12 : 20);
+            chordButton.setBounds(left, 0, Math.min(right - left, chordButton.getPreferredSize().width), ROW_HEIGHT);
+            int build = 66;
+            slots.setBounds(left, 0, right - left - build - 6, ROW_HEIGHT);
+            buildButton.setBounds(right - build, 0, build, ROW_HEIGHT);
+        }
+    }
+
+    /** Five or six cards of equal width; missing cards leave their place empty. */
+    private final class CardRow extends JPanel implements StudyKit.WidthAware {
+        private static final int GAP = 8;
+
+        private CardRow() {
+            super(null);
+            setBackground(StudioTheme.BG);
+        }
+
+        private int columns() {
+            return StudyKit.isNarrow(StudyKit.viewportWidth(ArpeggioPanel.this)) ? MAX_CARDS - 1 : MAX_CARDS;
+        }
+
+        @Override
+        public int heightFor(int width) {
+            return columns() == MAX_CARDS ? 98 : 82;
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(900, heightFor(900));
+        }
+
+        @Override
+        public void doLayout() {
+            int n = columns();
+            double w = (getWidth() - GAP * (n - 1.0)) / n;
+            for (int i = 0; i < n; i++) {
+                int x = (int) Math.round(i * (w + GAP));
+                cards[i].setBounds(x, 0, (int) Math.round(w), getHeight());
             }
         }
     }
 
-    private record PatternItem(String label) {
-        @Override
-        public String toString() {
-            return label;
-        }
-    }
+    /** Name, style and a small piano roll of one bar. */
+    private static final class PatternCard extends RoundedButton {
+        private Pattern pattern;
+        private List<Step> steps = List.of();
+        private String caption = "";
+        private boolean chosen;
 
-    private record QualityItem(ChordQuality quality) {
-        @Override
-        public String toString() {
-            String suffix = quality.suffix(com.ericlopes.voicinglab.theory.NotationStyle.BR);
-            return suffix.isEmpty() ? "Maior (tríade)" : suffix;
+        private PatternCard() {
+            setBackground(StudioTheme.CARD);
+            setArc(StudioTheme.CARD_ARC);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         }
-    }
 
-    @SuppressWarnings("serial")
-    private static final class MatteRenderer extends DefaultListCellRenderer {
+        private void show(Pattern pattern, Variation variation, boolean fits, boolean chosen) {
+            this.pattern = pattern;
+            this.steps = ArpeggioCatalog.steps(pattern, variation);
+            this.caption = pattern.style() + (fits ? ", combina" : "");
+            this.chosen = chosen;
+            setToolTipText(pattern.desc());
+            getAccessibleContext().setAccessibleName(pattern.name() + ", " + caption);
+            getAccessibleContext().setAccessibleDescription(chosen ? "selecionado" : null);
+            repaint();
+        }
+
         @Override
-        public Component getListCellRendererComponent(
-                JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus
-        ) {
-            super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            setFont(StudioTheme.FONT_UI_SM);
-            setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-            setBackground(isSelected ? StudioTheme.ACCENT : StudioTheme.CARD);
-            setForeground(StudioTheme.FG);
-            return this;
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (pattern == null) {
+                return;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                StudioTheme.applyHints(g2);
+                int w = getWidth();
+                int h = getHeight();
+                int arc = StudioTheme.CARD_ARC;
+                g2.setColor(chosen ? StudioTheme.FG : getModel().isRollover() ? StudioTheme.BORDER_STRONG : StudioTheme.BORDER);
+                g2.setStroke(StudioTheme.STROKE_2);
+                g2.draw(new RoundRectangle2D.Float(1, 1, w - 2f, h - 2f, arc, arc));
+                g2.setFont(StudioTheme.FONT_UI_BOLD.deriveFont(13.5f));
+                g2.setColor(StudioTheme.FG);
+                g2.drawString(StudyKit.fit(pattern.name(), g2.getFontMetrics(), w - 22), 12, 21);
+                g2.setFont(StudioTheme.FONT_UI_SM);
+                g2.setColor(StudioTheme.MUTED);
+                g2.drawString(StudyKit.fit(caption, g2.getFontMetrics(), w - 22), 12, 38);
+                double rollTop = 46;
+                double rollHeight = h - rollTop - 14;
+                double beatWidth = (w - 24.0) / pattern.beats();
+                double noteWidth = Math.min(beatWidth * 0.36, 11);
+                for (Step s : steps) {
+                    double tone = s.toneIndex() == ArpeggioCatalog.OCTAVE_TONE ? 1.4 : s.toneIndex();
+                    double y = rollTop + rollHeight * (1 - tone / 4.0);
+                    g2.setColor(StudioTheme.colorForHand(s.hand()));
+                    g2.fill(new RoundRectangle2D.Double(12 + s.start() * beatWidth, y, noteWidth, 4, 4, 4));
+                }
+                StudioComponents.paintFocusRing(g2, this, arc);
+            } finally {
+                g2.dispose();
+            }
         }
     }
 }
