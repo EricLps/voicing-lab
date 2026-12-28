@@ -8,12 +8,16 @@ import com.ericlopes.voicinglab.midi.MidiInputManager;
 import com.ericlopes.voicinglab.midi.MidiNoteListener;
 import com.ericlopes.voicinglab.persistence.AppState;
 import com.ericlopes.voicinglab.persistence.SavedChordEntry;
+import com.ericlopes.voicinglab.persistence.SavedMastery;
 import com.ericlopes.voicinglab.persistence.StateRepository;
 import com.ericlopes.voicinglab.theory.AccidentalMode;
 import com.ericlopes.voicinglab.theory.ModeId;
 import com.ericlopes.voicinglab.theory.NotationStyle;
 import com.ericlopes.voicinglab.theory.NoteName;
 import com.ericlopes.voicinglab.theory.VoicedChord;
+import com.ericlopes.voicinglab.theory.lessons.ChordMastery;
+import com.ericlopes.voicinglab.theory.lessons.MasteryProgress;
+import com.ericlopes.voicinglab.theory.lessons.TheoryProgress;
 
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -95,6 +99,8 @@ public final class AppController implements AutoCloseable {
     private final StateRepository repository;
     private final Object stateLock = new Object();
     private final AppState state;
+    private final TheoryProgress theoryProgress;
+    private final ChordMastery chordMastery;
     private final AudioEngine audioEngine;
     private final SoundFontLoader soundFontLoader;
     private final MidiInputManager midiManager;
@@ -133,6 +139,12 @@ public final class AppController implements AutoCloseable {
         this.audioEngine = Objects.requireNonNull(audioEngine, "audioEngine");
         this.state = this.repository.load();
         this.state.sanitize();
+        this.theoryProgress = new TheoryProgress(state.getCompletedTheoryLessons(), state.getSolvedChallenges(),
+                state.isTheoryFreeMode(), this::persistTheoryProgress);
+        Map<String, MasteryProgress> savedMastery = new LinkedHashMap<>();
+        state.getChordMastery().forEach((id, m) -> savedMastery.put(id,
+                new MasteryProgress(m.getMemory(), m.getProgression(), m.getExercises())));
+        this.chordMastery = new ChordMastery(savedMastery, this::persistChordMastery);
 
         this.soundFontLoader = new SoundFontLoader();
         this.sfLoaderExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -573,6 +585,90 @@ public final class AppController implements AutoCloseable {
                 list.add(lessonId);
             }
             state.setCompletedLessons(list);
+            state.sanitize();
+        }
+        saveState();
+        notifyStateChanged();
+    }
+
+    /** Live theory progress. Use it on the event dispatch thread; every change is saved and notified. */
+    public TheoryProgress getTheoryProgress() {
+        return theoryProgress;
+    }
+
+    /** Live mastery of the trail chords. Use it on the event dispatch thread; every change is saved and notified. */
+    public ChordMastery getChordMastery() {
+        return chordMastery;
+    }
+
+    private void persistTheoryProgress() {
+        synchronized (stateLock) {
+            state.setCompletedTheoryLessons(new ArrayList<>(theoryProgress.completedLessons()));
+            state.setSolvedChallenges(new ArrayList<>(theoryProgress.solvedChallenges()));
+            state.setTheoryFreeMode(theoryProgress.isFreeMode());
+        }
+        saveState();
+        notifyStateChanged();
+    }
+
+    private void persistChordMastery() {
+        Map<String, SavedMastery> saved = new LinkedHashMap<>();
+        chordMastery.snapshot().forEach((id, m) ->
+                saved.put(id, new SavedMastery(m.memory(), m.progression(), m.exercises())));
+        synchronized (stateLock) {
+            state.setChordMastery(saved);
+        }
+        saveState();
+        notifyStateChanged();
+    }
+
+    /** Last screen used in a navigation area, or {@code fallback} when none was saved. */
+    public String getLastScreen(String area, String fallback) {
+        synchronized (stateLock) {
+            return state.getLastScreens().getOrDefault(area, fallback);
+        }
+    }
+
+    /** Remembers the screen of an area. Ids take letters, digits, dash and underscore, up to 32 characters. */
+    public void setLastScreen(String area, String screen) {
+        synchronized (stateLock) {
+            if (Objects.equals(screen, state.getLastScreens().get(area))) {
+                return;
+            }
+            Map<String, String> screens = new LinkedHashMap<>(state.getLastScreens());
+            screens.put(area, screen);
+            state.setLastScreens(screens);
+            state.sanitize();
+        }
+        saveState();
+    }
+
+    /** Identifier of the interface font; empty means the default one. */
+    public String getFontId() {
+        synchronized (stateLock) {
+            return state.getFontId();
+        }
+    }
+
+    public void setFontId(String fontId) {
+        synchronized (stateLock) {
+            state.setFontId(fontId);
+            state.sanitize();
+        }
+        saveState();
+        notifyStateChanged();
+    }
+
+    /** {@code SOFT}, {@code PILL} or {@code STRAIGHT}. */
+    public String getButtonShape() {
+        synchronized (stateLock) {
+            return state.getButtonShape();
+        }
+    }
+
+    public void setButtonShape(String shape) {
+        synchronized (stateLock) {
+            state.setButtonShape(shape);
             state.sanitize();
         }
         saveState();

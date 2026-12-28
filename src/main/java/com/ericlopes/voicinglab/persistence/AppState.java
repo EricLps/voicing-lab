@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Persistent application configuration and progress snapshot.
@@ -27,11 +28,22 @@ public class AppState {
     public static final int MIN_BEATS = 2;
     public static final int MAX_BEATS = 12;
     public static final int MAX_WORKOUTS = 100_000;
+    public static final int MAX_THEORY_LESSONS = 64;
+    public static final int MAX_SOLVED_CHALLENGES = 512;
+    public static final int MAX_MASTERY_ENTRIES = 216;
+    public static final int MAX_LAST_SCREENS = 16;
 
     private static final Set<String> ALLOWED_ACCIDENTALS = Set.of("FLAT", "SHARP");
     private static final Set<String> ALLOWED_NOTATIONS = Set.of("BR", "US", "INTL");
     private static final Set<String> ALLOWED_TIMBRES = Set.of("PIANO", "RHODES", "FELT", "PAD");
     private static final Set<String> ALLOWED_THEMES = Set.of("OBSIDIAN", "MIDNIGHT", "ROSEWOOD", "NORD", "PAPER");
+    private static final Set<String> ALLOWED_BUTTON_SHAPES = Set.of("SOFT", "PILL", "STRAIGHT");
+    private static final Set<String> TRAIL_QUALITIES = Set.of("maj", "min", "dom7", "maj7", "m7", "sus2", "add9",
+            "maj9", "m9", "m11", "six9", "inv3", "lyd", "d13", "sus9", "d11", "alt", "mM9");
+    private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9_-]{1,32}");
+    private static final Pattern THEORY_LESSON = Pattern.compile("t[0-9]{1,3}");
+    private static final Pattern CHALLENGE = Pattern.compile("t[0-9]{1,3}-[0-9]{1,2}");
+    private static final Pattern TRAIL_ROOT = Pattern.compile("[0-9]|1[01]");
 
     private int schemaVersion = CURRENT_SCHEMA_VERSION;
     private int keyPc = 0;
@@ -52,6 +64,13 @@ public class AppState {
     private int reharmBeats = 4;
     private String soundFontPath = "";
     private String themePreset = "OBSIDIAN";
+    private List<String> completedTheoryLessons = new ArrayList<>();
+    private List<String> solvedChallenges = new ArrayList<>();
+    private boolean theoryFreeMode = false;
+    private Map<String, SavedMastery> chordMastery = new LinkedHashMap<>();
+    private Map<String, String> lastScreens = new LinkedHashMap<>();
+    private String fontId = "";
+    private String buttonShape = "SOFT";
 
     public AppState() {
     }
@@ -208,6 +227,68 @@ public class AppState {
         this.themePreset = themePreset;
     }
 
+    /** Ids of the theory lessons whose exam was passed; {@link #getCompletedLessons()} is about voicing lessons. */
+    public List<String> getCompletedTheoryLessons() {
+        return completedTheoryLessons;
+    }
+
+    public void setCompletedTheoryLessons(List<String> lessons) {
+        this.completedTheoryLessons = lessons == null ? new ArrayList<>() : new ArrayList<>(lessons);
+    }
+
+    /** Solved lesson challenges, as lesson id and card index: {@code t3-0}. */
+    public List<String> getSolvedChallenges() {
+        return solvedChallenges;
+    }
+
+    public void setSolvedChallenges(List<String> solvedChallenges) {
+        this.solvedChallenges = solvedChallenges == null ? new ArrayList<>() : new ArrayList<>(solvedChallenges);
+    }
+
+    public boolean isTheoryFreeMode() {
+        return theoryFreeMode;
+    }
+
+    public void setTheoryFreeMode(boolean theoryFreeMode) {
+        this.theoryFreeMode = theoryFreeMode;
+    }
+
+    /** Progress per trail chord, keyed by root pitch class and quality: {@code 0-maj7}. */
+    public Map<String, SavedMastery> getChordMastery() {
+        return chordMastery;
+    }
+
+    public void setChordMastery(Map<String, SavedMastery> chordMastery) {
+        this.chordMastery = chordMastery == null ? new LinkedHashMap<>() : new LinkedHashMap<>(chordMastery);
+    }
+
+    /** Last screen used in each navigation area. */
+    public Map<String, String> getLastScreens() {
+        return lastScreens;
+    }
+
+    public void setLastScreens(Map<String, String> lastScreens) {
+        this.lastScreens = lastScreens == null ? new LinkedHashMap<>() : new LinkedHashMap<>(lastScreens);
+    }
+
+    /** Identifier of the interface font; empty means the default one. */
+    public String getFontId() {
+        return fontId;
+    }
+
+    public void setFontId(String fontId) {
+        this.fontId = fontId;
+    }
+
+    /** {@code SOFT}, {@code PILL} or {@code STRAIGHT}. */
+    public String getButtonShape() {
+        return buttonShape;
+    }
+
+    public void setButtonShape(String buttonShape) {
+        this.buttonShape = buttonShape;
+    }
+
     /**
      * Returns a deep copy of this state object.
      */
@@ -260,6 +341,15 @@ public class AppState {
         copy.reharmBeats = reharmBeats;
         copy.soundFontPath = soundFontPath;
         copy.themePreset = themePreset;
+        copy.setCompletedTheoryLessons(completedTheoryLessons);
+        copy.setSolvedChallenges(solvedChallenges);
+        copy.theoryFreeMode = theoryFreeMode;
+        if (chordMastery != null) {
+            chordMastery.forEach((key, value) -> copy.chordMastery.put(key, value == null ? null : value.copy()));
+        }
+        copy.setLastScreens(lastScreens);
+        copy.fontId = fontId;
+        copy.buttonShape = buttonShape;
         return copy;
     }
 
@@ -285,6 +375,13 @@ public class AppState {
         panelBuilder = sanitizeChordList(panelBuilder, MAX_PANEL_BUILDER_CHORDS);
         customMetroChords = sanitizeChordList(customMetroChords, MAX_CUSTOM_METRO_CHORDS);
         discoveredChords = sanitizeDiscoveredMap(discoveredChords);
+
+        completedTheoryLessons = sanitizeIds(completedTheoryLessons, THEORY_LESSON, MAX_THEORY_LESSONS);
+        solvedChallenges = sanitizeIds(solvedChallenges, CHALLENGE, MAX_SOLVED_CHALLENGES);
+        chordMastery = sanitizeMastery(chordMastery);
+        lastScreens = sanitizeLastScreens(lastScreens);
+        fontId = matches(IDENTIFIER, fontId) ? fontId : "";
+        buttonShape = sanitizeEnum(buttonShape, ALLOWED_BUTTON_SHAPES, "SOFT");
     }
 
     static int clamp(int value, int min, int max) {
@@ -391,6 +488,65 @@ public class AppState {
                 continue;
             }
             clean.put(key, sanitizeStringList(entry.getValue(), MAX_DISCOVERED_PER_KEY, 64));
+        }
+        return clean;
+    }
+
+    private static boolean matches(Pattern pattern, String value) {
+        return value != null && pattern.matcher(value).matches();
+    }
+
+    private static List<String> sanitizeIds(List<String> raw, Pattern pattern, int maxItems) {
+        if (raw == null) {
+            return new ArrayList<>();
+        }
+        return new ArrayList<>(raw.stream()
+                .filter(id -> matches(pattern, id))
+                .distinct()
+                .limit(maxItems)
+                .toList());
+    }
+
+    private static Map<String, SavedMastery> sanitizeMastery(Map<String, SavedMastery> raw) {
+        Map<String, SavedMastery> clean = new LinkedHashMap<>();
+        if (raw == null) {
+            return clean;
+        }
+        for (Map.Entry<String, SavedMastery> entry : raw.entrySet()) {
+            if (clean.size() >= MAX_MASTERY_ENTRIES) {
+                break;
+            }
+            if (entry.getValue() == null || !isTrailChord(entry.getKey())) {
+                continue;
+            }
+            SavedMastery value = entry.getValue().copy();
+            value.sanitize();
+            if (!value.isEmpty()) {
+                clean.put(entry.getKey(), value);
+            }
+        }
+        return clean;
+    }
+
+    private static boolean isTrailChord(String key) {
+        int dash = key == null ? -1 : key.indexOf('-');
+        return dash > 0
+                && matches(TRAIL_ROOT, key.substring(0, dash))
+                && TRAIL_QUALITIES.contains(key.substring(dash + 1));
+    }
+
+    private static Map<String, String> sanitizeLastScreens(Map<String, String> raw) {
+        Map<String, String> clean = new LinkedHashMap<>();
+        if (raw == null) {
+            return clean;
+        }
+        for (Map.Entry<String, String> entry : raw.entrySet()) {
+            if (clean.size() >= MAX_LAST_SCREENS) {
+                break;
+            }
+            if (matches(IDENTIFIER, entry.getKey()) && matches(IDENTIFIER, entry.getValue())) {
+                clean.put(entry.getKey(), entry.getValue());
+            }
         }
         return clean;
     }
