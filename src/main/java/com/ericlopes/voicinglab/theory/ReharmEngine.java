@@ -3,6 +3,7 @@ package com.ericlopes.voicinglab.theory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.IntFunction;
 
 /**
  * Reharmonization rules engine supporting style transformations, substitutions,
@@ -200,7 +201,7 @@ public final class ReharmEngine {
         int subdomOfTarget = NoteName.wrapPc(target + 5);
 
         List<PassingChord> list = new ArrayList<>(4);
-        list.add(new PassingChord(domOfTarget, ChordQuality.DOM13, "V7 / alvo", "Dominante secundário preparando diretamente o próximo acorde."));
+        list.add(new PassingChord(domOfTarget, ChordQuality.DOM13, "V7 / alvo", "Dominante secundário que prepara diretamente o próximo acorde."));
         list.add(new PassingChord(tritoneOfTarget, ChordQuality.DOM7_SHARP11, "bII7 / alvo", "Aproximação cromática descendente com trítono compartilhado."));
         if (toQ == ChordQuality.MIN || toQ == ChordQuality.M7 || toQ == ChordQuality.M9 || toQ == ChordQuality.M11) {
             list.add(new PassingChord(domOfTarget, ChordQuality.ALT_7SHARP9B13, "V7alt / alvo", "Tensão alterada ideal para chegar em acorde menor."));
@@ -221,6 +222,29 @@ public final class ReharmEngine {
             AccidentalMode acc
     ) {
         AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
+        return passingFills(fromRootPc, fromQ, toRootPc, toQ, pc -> NoteName.format(pc, safeAcc));
+    }
+
+    /** Same phrases, with roots and bass notes spelled inside a key: in D the bass walks to F#, never to Gb. */
+    public static List<PassingFill> passingFillsInKey(
+            int fromRootPc,
+            ChordQuality fromQ,
+            int toRootPc,
+            ChordQuality toQ,
+            int keyPc,
+            AccidentalMode acc
+    ) {
+        AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
+        return passingFills(fromRootPc, fromQ, toRootPc, toQ, pc -> NoteName.rootInKey(keyPc, pc, safeAcc));
+    }
+
+    private static List<PassingFill> passingFills(
+            int fromRootPc,
+            ChordQuality fromQ,
+            int toRootPc,
+            ChordQuality toQ,
+            IntFunction<String> speller
+    ) {
         int fromR = NoteName.wrapPc(fromRootPc);
         int toR = NoteName.wrapPc(toRootPc);
 
@@ -238,7 +262,7 @@ public final class ReharmEngine {
         int[] bassWalk = buildStepWalk(startBass, targetBass);
         List<String> bassLabels = new ArrayList<>(bassWalk.length);
         for (int m : bassWalk) {
-            bassLabels.add(NoteName.midiToLabel(m, safeAcc));
+            bassLabels.add(NoteName.withOctave(speller.apply(NoteName.wrapPc(m)), m));
         }
 
         // 2. RH connector arpeggio linking upper tones of fromQ to toQ.
@@ -256,8 +280,8 @@ public final class ReharmEngine {
                 VoicingEngine.clampMidi(n4)
         };
         List<String> rhLabels = new ArrayList<>(rhFill.length);
-        String fromName = NoteName.format(fromR, safeAcc);
-        String toName = NoteName.format(toR, safeAcc);
+        String fromName = speller.apply(fromR);
+        String toName = speller.apply(toR);
         for (int i = 0; i < rhFill.length; i++) {
             boolean leaving = i < 2;
             int root = leaving ? fromR : toR;
@@ -269,14 +293,14 @@ public final class ReharmEngine {
 
         return List.of(
                 new PassingFill(
-                        "Caminhada no Baixo",
+                        "Caminhada no baixo",
                         "LH",
                         "Linha curta na mão esquerda conectando as fundamentais sem saltos.",
                         bassWalk,
                         bassLabels
                 ),
                 new PassingFill(
-                        "Arpejo Conector",
+                        "Arpejo de ligação",
                         "RH",
                         "Frase leve de quatro notas preparando o topo do próximo acorde.",
                         rhFill,

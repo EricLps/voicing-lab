@@ -170,6 +170,27 @@ class NoteSpellingTest {
     }
 
     @Test
+    void detectorSpellsEverythingInsideTheGivenKey() {
+        // F# A C# E, the iii of D.
+        ChordDetector.DetectedChord found = ChordDetector.detectInKey(
+                List.of(54, 57, 61, 64), 2, AccidentalMode.FLAT, NotationStyle.BR).orElseThrow();
+        assertEquals("F#m7", found.symbol());
+        assertEquals("F#", found.rootName());
+        assertEquals(ChordQuality.M7, found.quality());
+        assertEquals(List.of("B7(13)", "A7M(9)", "E7M"),
+                found.suggestions().stream().map(s -> s.chord().symbol()).toList());
+    }
+
+    @Test
+    void linkingPhrasesAreSpelledInsideTheGivenKey() {
+        for (ReharmEngine.PassingFill fill : ReharmEngine.passingFillsInKey(
+                9, ChordQuality.DOM7, 6, ChordQuality.M7, 2, AccidentalMode.FLAT)) {
+            assertFalse(fill.labels().toString().contains("Gb"), fill.labels().toString());
+            assertFalse(fill.labels().toString().contains("Db"), fill.labels().toString());
+        }
+    }
+
+    @Test
     void doubleAccidentalSymbolsSplitAndParse() {
         NoteName.ChordSymbolParts parts = NoteName.formatChordParts("Bbb7(#11)");
         assertEquals("Bbb", parts.root());

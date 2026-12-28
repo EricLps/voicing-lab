@@ -3,6 +3,8 @@ package com.ericlopes.voicinglab.theory;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.function.IntFunction;
 
 /**
  * Identifies chords from arbitrary MIDI note collections and suggests natural harmonic continuations.
@@ -22,7 +24,9 @@ public final class ChordDetector {
             String formula,
             String vibe,
             boolean exact,
-            List<NextSuggestion> suggestions
+            List<NextSuggestion> suggestions,
+            String rootName,
+            ChordQuality quality
     ) {
         public DetectedChord {
             suggestions = List.copyOf(suggestions);
@@ -37,22 +41,47 @@ public final class ChordDetector {
             AccidentalMode acc,
             NotationStyle not
     ) {
+        AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
+        // The continuations point at different local tonics, so roots are spelled from the detected chord.
+        return detect(midiNotes, not, pc -> NoteName.format(pc, safeAcc),
+                (rootPc, pc) -> NoteName.rootInKey(rootPc, pc, safeAcc));
+    }
+
+    /** Same as {@link #detect(Collection, AccidentalMode, NotationStyle)}, with every root spelled inside a key. */
+    public static Optional<DetectedChord> detectInKey(
+            Collection<Integer> midiNotes,
+            int keyPc,
+            AccidentalMode acc,
+            NotationStyle not
+    ) {
+        AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
+        return detect(midiNotes, not, pc -> NoteName.rootInKey(keyPc, pc, safeAcc),
+                (rootPc, pc) -> NoteName.rootInKey(keyPc, pc, safeAcc));
+    }
+
+    private static Optional<DetectedChord> detect(
+            Collection<Integer> midiNotes,
+            NotationStyle not,
+            IntFunction<String> rootSpeller,
+            BiFunction<Integer, Integer, String> nextSpeller
+    ) {
         MatchResult match = findBestMatch(midiNotes);
         if (match == null) {
             return Optional.empty();
         }
-        AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
         NotationStyle safeNot = not == null ? NotationStyle.BR : not;
-
-        String symbol = match.quality().formatSymbol(match.rootPc(), safeAcc, safeNot);
-        List<NextSuggestion> suggestions = buildSuggestions(match.rootPc(), match.quality(), safeAcc, safeNot);
+        String rootName = rootSpeller.apply(match.rootPc());
+        List<NextSuggestion> suggestions = buildSuggestions(match.quality(), safeNot,
+                offset -> nextSpeller.apply(match.rootPc(), NoteName.wrapPc(match.rootPc() + offset)));
 
         return Optional.of(new DetectedChord(
-                symbol,
+                match.quality().formatSymbol(rootName, safeNot),
                 match.quality().formula(),
                 match.quality().vibe(),
                 match.exact(),
-                suggestions
+                suggestions,
+                rootName,
+                match.quality()
         ));
     }
 
@@ -148,43 +177,39 @@ public final class ChordDetector {
     }
 
     private static List<NextSuggestion> buildSuggestions(
-            int rootPc,
             ChordQuality q,
-            AccidentalMode acc,
-            NotationStyle not
+            NotationStyle not,
+            IntFunction<String> speller
     ) {
         return switch (q) {
             case DOM7, DOM13, SUS9, ALT_7SHARP9B13, DOM7_SHARP11 -> List.of(
-                    suggestion("Resolução V -> I", rootPc, 5, ChordQuality.MAJ9, "I", acc, not),
-                    suggestion("Resolução deceptiva V -> vi", rootPc, 2, ChordQuality.M9, "vi", acc, not),
-                    suggestion("Substituto trítono bII7", rootPc, 6, ChordQuality.DOM7_SHARP11, "bII7", acc, not)
+                    suggestion("resolve em casa", 5, ChordQuality.MAJ9, "I", not, speller),
+                    suggestion("engana a resolução", 2, ChordQuality.M9, "vi", not, speller),
+                    suggestion("troca pelo trítono", 6, ChordQuality.DOM7_SHARP11, "bII7", not, speller)
             );
             case M7, M9, M11, MIN, MIN_MAJ9 -> List.of(
-                    suggestion("Dominante de preparação (IV -> V)", rootPc, 5, ChordQuality.DOM13, "V", acc, not),
-                    suggestion("Repouso relativo maior", rootPc, 3, ChordQuality.MAJ9, "I", acc, not),
-                    suggestion("Quarto grau suspenso / suave", rootPc, 10, ChordQuality.MAJ7, "IV", acc, not)
+                    suggestion("prepara a resolução", 5, ChordQuality.DOM13, "V", not, speller),
+                    suggestion("vai ao relativo maior", 3, ChordQuality.MAJ9, "I", not, speller),
+                    suggestion("abre com suavidade", 10, ChordQuality.MAJ7, "IV", not, speller)
             );
             default -> List.of(
-                    suggestion("Abertura luminosa para o IV", rootPc, 5, ChordQuality.MAJ7_SHARP11, "IV", acc, not),
-                    suggestion("Passagem relativa ao vi", rootPc, 9, ChordQuality.M9, "vi", acc, not),
-                    suggestion("Preparação no V suspenso", rootPc, 7, ChordQuality.SUS9, "V", acc, not)
+                    suggestion("sobe com brilho", 5, ChordQuality.MAJ7_SHARP11, "IV", not, speller),
+                    suggestion("escurece no relativo", 9, ChordQuality.M9, "vi", not, speller),
+                    suggestion("cria expectativa", 7, ChordQuality.SUS9, "V", not, speller)
             );
         };
     }
 
     private static NextSuggestion suggestion(
             String why,
-            int detectedRootPc,
             int offset,
             ChordQuality q,
             String roman,
-            AccidentalMode acc,
-            NotationStyle not
+            NotationStyle not,
+            IntFunction<String> speller
     ) {
-        // The numerals point at different local tonics, so roots are spelled from the detected chord.
-        String rootName = NoteName.rootInKey(detectedRootPc, detectedRootPc + offset, acc);
-        VoicedChord chord = VoicingEngine.applyVoicing(rootName, q, VoicingStyle.ABERTO, not, roman, null);
-        return new NextSuggestion(why, chord);
+        return new NextSuggestion(why,
+                VoicingEngine.applyVoicing(speller.apply(offset), q, VoicingStyle.ABERTO, not, roman, null));
     }
 
     private static int rotateMask12(int mask, int shift) {
