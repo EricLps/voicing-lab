@@ -589,7 +589,7 @@ final class StudyLayout {
         }
 
         private int left() {
-            return number.isEmpty() ? 0 : 30;
+            return number.isEmpty() ? 0 : 27;
         }
 
         private int right() {
@@ -635,13 +635,18 @@ final class StudyLayout {
                 List<String> lines = subtitleLines(w);
                 int small = step(StudioTheme.FONT_UI_SM);
                 int y = (h - step(titleFont) - lines.size() * small) / 2;
-                g2.setFont(titleFont);
+                int room = w - left() - right();
+                Font font = titleFont;
+                while (font.getSize() > 12 && g2.getFontMetrics(font).stringWidth(title) > room) {
+                    font = font.deriveFont(font.getSize2D() - 1);
+                }
+                g2.setFont(font);
                 FontMetrics fm = g2.getFontMetrics();
                 int baseline = y + (step(titleFont) - fm.getAscent() - fm.getDescent()) / 2 + fm.getAscent();
                 g2.setColor(StudioTheme.MUTED);
                 g2.drawString(number, 0, baseline);
                 g2.setColor(quiet ? StudioTheme.MUTED : StudioTheme.FG);
-                g2.drawString(clip(title, fm, w - left() - right()), left(), baseline);
+                g2.drawString(clip(title, fm, room), left(), baseline);
 
                 g2.setFont(StudioTheme.FONT_UI_SM);
                 g2.setColor(StudioTheme.MUTED);

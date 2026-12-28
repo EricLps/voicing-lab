@@ -21,6 +21,7 @@ import com.ericlopes.voicinglab.ui.views.StudyLayout.TextBlock;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -89,6 +90,10 @@ public final class TrailsPanel extends StudyLayout.Page implements ModeView {
         });
         nextButton.addActionListener(e -> next());
 
+        for (JButton b : List.of(listenButton, notesButton, nextButton)) {
+            // Three in a row even in the narrowest window.
+            b.setBorder(BorderFactory.createEmptyBorder(12, 13, 12, 13));
+        }
         StudyLayout.Stack side = new StudyLayout.Stack();
         side.put(summary, 0);
         side.put(symbol, 8);

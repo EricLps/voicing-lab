@@ -38,6 +38,7 @@ public final class TheoryPanel extends StudyLayout.Page implements ModeView {
 
     /** Below this column width the subtitles of the index move to the tooltips. */
     private static final int SUBTITLE_MIN_WIDTH = 240;
+    private static final int COLUMN_GAP = 24;
 
     private final AppController controller;
     private final PianoDockPanel dock;
@@ -108,7 +109,7 @@ public final class TheoryPanel extends StudyLayout.Page implements ModeView {
         List<LessonLevel> levels = session.catalog().levels();
         double[] weights = new double[levels.size()];
         Arrays.fill(weights, 1);
-        StudyLayout.Columns columns = new StudyLayout.Columns(28, weights);
+        StudyLayout.Columns columns = new StudyLayout.Columns(COLUMN_GAP, weights);
         for (LessonLevel level : levels) {
             StudyLayout.Stack column = new StudyLayout.Stack();
             column.put(StudioComponents.plainLabel(level.name(), StudioTheme.FONT_TITLE, StudioTheme.FG), 0);
@@ -400,7 +401,7 @@ public final class TheoryPanel extends StudyLayout.Page implements ModeView {
 
     @Override
     int arrange(int width, boolean apply) {
-        boolean wide = (width - 3 * 28) / 4 >= SUBTITLE_MIN_WIDTH;
+        boolean wide = (width - 3 * COLUMN_GAP) / 4 >= SUBTITLE_MIN_WIDTH;
         lessonRows.forEach(row -> row.setSubtitleShown(wide));
         return super.arrange(width, apply);
     }
