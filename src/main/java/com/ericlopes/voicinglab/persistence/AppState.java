@@ -36,7 +36,10 @@ public class AppState {
     private static final Set<String> ALLOWED_ACCIDENTALS = Set.of("FLAT", "SHARP");
     private static final Set<String> ALLOWED_NOTATIONS = Set.of("BR", "US", "INTL");
     private static final Set<String> ALLOWED_TIMBRES = Set.of("PIANO", "RHODES", "FELT", "PAD");
-    private static final Set<String> ALLOWED_THEMES = Set.of("OBSIDIAN", "MIDNIGHT", "ROSEWOOD", "NORD", "PAPER");
+    private static final Set<String> ALLOWED_THEMES = Set.of(
+            "ESTUDIO", "AZULEJO", "VINHO", "NOITE", "NOGUEIRA", "FELTRO",
+            // Earlier palette names, still accepted so ThemePreset can map them to the nearest theme.
+            "OBSIDIAN", "MIDNIGHT", "ROSEWOOD", "NORD", "PAPER");
     private static final Set<String> ALLOWED_BUTTON_SHAPES = Set.of("SOFT", "PILL", "STRAIGHT");
     private static final Set<String> TRAIL_QUALITIES = Set.of("maj", "min", "dom7", "maj7", "m7", "sus2", "add9",
             "maj9", "m9", "m11", "six9", "inv3", "lyd", "d13", "sus9", "d11", "alt", "mM9");
@@ -63,7 +66,7 @@ public class AppState {
     private int reharmBpm = 92;
     private int reharmBeats = 4;
     private String soundFontPath = "";
-    private String themePreset = "OBSIDIAN";
+    private String themePreset = "ESTUDIO";
     private List<String> completedTheoryLessons = new ArrayList<>();
     private List<String> solvedChallenges = new ArrayList<>();
     private boolean theoryFreeMode = false;
@@ -369,7 +372,7 @@ public class AppState {
         reharmBpm = clamp(reharmBpm, MIN_BPM, MAX_BPM);
         reharmBeats = clamp(reharmBeats, MIN_BEATS, MAX_BEATS);
         soundFontPath = sanitizePath(soundFontPath);
-        themePreset = sanitizeEnum(themePreset, ALLOWED_THEMES, "OBSIDIAN");
+        themePreset = sanitizeEnum(themePreset, ALLOWED_THEMES, "ESTUDIO");
 
         completedLessons = sanitizeStringList(completedLessons, MAX_COMPLETED_LESSONS, 64);
         panelBuilder = sanitizeChordList(panelBuilder, MAX_PANEL_BUILDER_CHORDS);

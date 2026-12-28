@@ -268,40 +268,40 @@ class SecurityAndLifecycleTest {
     @Test
     void themeApplyAndChordHtmlFollowActivePreset() {
         try {
-            StudioTheme.apply(ThemePreset.PAPER);
+            StudioTheme.apply(ThemePreset.ESTUDIO);
             assertTrue(StudioTheme.isLight());
-            assertEquals(ThemePreset.PAPER, StudioTheme.currentTheme());
+            assertEquals(ThemePreset.ESTUDIO, StudioTheme.currentTheme());
             String lightHtml = StudioComponents.formatChordHtml("C7M(9)", 24);
-            assertTrue(lightHtml.contains(StudioTheme.hex(ThemePreset.PAPER.fg())),
+            assertTrue(lightHtml.contains(StudioTheme.hex(ThemePreset.ESTUDIO.fg())),
                     "Expected light theme fg hex in chord HTML: " + lightHtml);
 
-            StudioTheme.apply(ThemePreset.OBSIDIAN);
+            StudioTheme.apply(ThemePreset.NOITE);
             assertFalse(StudioTheme.isLight());
-            assertEquals(ThemePreset.OBSIDIAN, StudioTheme.currentTheme());
+            assertEquals(ThemePreset.NOITE, StudioTheme.currentTheme());
             String darkHtml = StudioComponents.formatChordHtml("C7M(9)", 24);
-            assertTrue(darkHtml.contains(StudioTheme.hex(ThemePreset.OBSIDIAN.fg())),
+            assertTrue(darkHtml.contains(StudioTheme.hex(ThemePreset.NOITE.fg())),
                     "Expected dark theme fg hex in chord HTML: " + darkHtml);
         } finally {
-            StudioTheme.apply(ThemePreset.OBSIDIAN);
+            StudioTheme.apply(ThemePreset.DEFAULT);
         }
     }
 
     @Test
     void themePresetPersistsAndSanitizesSafely() throws Exception {
         AppState state = new AppState();
-        state.setThemePreset("  paper ");
+        state.setThemePreset("  azulejo ");
         state.sanitize();
-        assertEquals("PAPER", state.getThemePreset());
+        assertEquals("AZULEJO", state.getThemePreset());
 
         state.setThemePreset("<script>alert(1)</script>");
         state.sanitize();
-        assertEquals("OBSIDIAN", state.getThemePreset());
+        assertEquals("ESTUDIO", state.getThemePreset());
 
         Path stateFile = tempDir.resolve("theme-state.json");
         StateRepository repo = new StateRepository(stateFile);
-        state.setThemePreset("NORD");
+        state.setThemePreset("VINHO");
         repo.save(state);
-        assertEquals("NORD", repo.load().getThemePreset());
+        assertEquals("VINHO", repo.load().getThemePreset());
 
         Path controllerFile = tempDir.resolve("controller-theme.json");
         StateRepository controllerRepo = new StateRepository(controllerFile);
@@ -362,15 +362,15 @@ class SecurityAndLifecycleTest {
         AtomicInteger applyCalls = new AtomicInteger();
         try (AppController controller = new AppController(controllerRepo, dummyAudio)) {
             controller.setThemeApplier(preset -> applyCalls.incrementAndGet());
-            controller.setThemePreset(ThemePreset.MIDNIGHT);
-            controller.setThemePreset(ThemePreset.MIDNIGHT);
+            controller.setThemePreset(ThemePreset.FELTRO);
+            controller.setThemePreset(ThemePreset.FELTRO);
             SwingUtilities.invokeAndWait(() -> {
                 // Drain EDT so queued themeApplier invocation finishes before assertion.
             });
-            assertEquals(ThemePreset.MIDNIGHT, controller.getThemePreset());
+            assertEquals(ThemePreset.FELTRO, controller.getThemePreset());
             assertEquals(1, applyCalls.get());
         }
-        assertEquals("MIDNIGHT", controllerRepo.load().getThemePreset());
+        assertEquals("FELTRO", controllerRepo.load().getThemePreset());
     }
 
     private static double contrastRatio(Color a, Color b) {

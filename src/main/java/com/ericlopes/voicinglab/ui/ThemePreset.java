@@ -4,147 +4,81 @@ import java.awt.Color;
 import java.util.Locale;
 
 /**
- * Curated matte studio theme presets. Every surface, border, text, and accent color
- * is strictly opaque ({@code alpha == 255}) for artifact-free Swing rendering;
- * only {@link #keyPillBg()} is translucent for direct Java2D overlay painting.
+ * The six studio themes. Each one is defined by a handful of base tones; every other surface
+ * is an opaque blend of those tones ({@code alpha == 255}) for artifact-free Swing rendering.
+ * Only {@link #keyPillBg()} is translucent, for direct Java2D overlay painting.
  */
 public enum ThemePreset {
 
-    OBSIDIAN(
-            "Grafite Suave", "Escuro · Equilibrado", false,
-            new Color(0x181B22), new Color(0x1D212B), new Color(0x1A1E27), new Color(0x232834),
-            new Color(0x2C3242), new Color(0x303748), new Color(0x414A5E),
-            new Color(0xF3F5F9), new Color(0x9BA5B8),
-            new Color(0x6393F8), new Color(0x4E80EC), new Color(0xFFFFFF),
-            new Color(0x45C486), new Color(0xEAB44B), new Color(0xEB6B6B), new Color(0x4DBDD6),
-            new Color(0xF1F3F7), new Color(0x414A5E), new Color(0x1C2029), new Color(0x0F1218),
-            new Color(20, 23, 30, 204)
-    ),
+    ESTUDIO("Estúdio", true,
+            0xE8ECEA, 0xF7F9F8, 0x12181A, 0x4F5B59, 0xC2CBC8, 0x1D56C4, 0xB33A08, 0x12181A, 0xF7F9F8, 0x8E1F2B),
+    AZULEJO("Azulejo", true,
+            0xE2EBF5, 0xF6F9FD, 0x0F2238, 0x475C75, 0xB7C8DB, 0x1550BE, 0xAB3808, 0x123F7A, 0xF6F9FD, 0x123F7A),
+    VINHO("Vinho", true,
+            0xF1E4E7, 0xFCF6F7, 0x2B1519, 0x6B4D53, 0xD8BFC4, 0x2450B8, 0xA93A0C, 0x7B1E35, 0xFCF6F7, 0x7B1E35),
+    NOITE("Noite", false,
+            0x111617, 0x1B2224, 0xEEF2F0, 0xA3AFAC, 0x344043, 0x86B4FF, 0xFF9C66, 0xEEF2F0, 0x111617, 0x8E1F2B),
+    NOGUEIRA("Nogueira", false,
+            0x211815, 0x2E231E, 0xF6EDE7, 0xC2B1A6, 0x4D3C33, 0x8FC2FF, 0xFFA873, 0xE8B56B, 0x211815, 0x7E2A22),
+    FELTRO("Feltro", false,
+            0x10241E, 0x19332B, 0xEDF5F0, 0xA8C0B5, 0x315246, 0x93C5FF, 0xFFB27A, 0xCFE8AB, 0x10241E, 0xCFE8AB);
 
-    MIDNIGHT(
-            "Índigo Suave", "Escuro · Calmo", false,
-            new Color(0x161926), new Color(0x1B1F30), new Color(0x191C2B), new Color(0x22273B),
-            new Color(0x2C334D), new Color(0x313854), new Color(0x444D70),
-            new Color(0xF2F4FB), new Color(0x9AA3C2),
-            new Color(0x8B7FF7), new Color(0x776AEF), new Color(0xFFFFFF),
-            new Color(0x4BD4A5), new Color(0xF2BE54), new Color(0xF07575), new Color(0x56BDF5),
-            new Color(0xEFF2FA), new Color(0x444D70), new Color(0x1A1E30), new Color(0x0E101B),
-            new Color(18, 21, 34, 204)
-    ),
+    /** Theme used on first run and whenever a saved name is missing or unknown. */
+    public static final ThemePreset DEFAULT = ESTUDIO;
 
-    ROSEWOOD(
-            "Café & Piano", "Escuro · Aconchegante", false,
-            new Color(0x1C1917), new Color(0x221E1B), new Color(0x201C19), new Color(0x2A2521),
-            new Color(0x36302B), new Color(0x3B342E), new Color(0x524940),
-            new Color(0xF6F2EC), new Color(0xABA298),
-            new Color(0xE09858), new Color(0xCE8444), new Color(0x1C1917),
-            new Color(0x6CC47B), new Color(0xE6B84C), new Color(0xE36B6B), new Color(0x5CB8C8),
-            new Color(0xF5F1EB), new Color(0x524940), new Color(0x211D19), new Color(0x110F0D),
-            new Color(24, 20, 18, 204)
-    ),
-
-    NORD(
-            "Brisa Nórdica", "Escuro · Sereno", false,
-            new Color(0x1F252E), new Color(0x252C37), new Color(0x232A34), new Color(0x2C3442),
-            new Color(0x364051), new Color(0x3A4558), new Color(0x4D5B73),
-            new Color(0xEEF2F7), new Color(0x9FAAC0),
-            new Color(0x7EBAD0), new Color(0x69A9C1), new Color(0x181E26),
-            new Color(0x9BC18C), new Color(0xE5C585), new Color(0xD1717A), new Color(0x89A9C9),
-            new Color(0xEEF2F7), new Color(0x4D5B73), new Color(0x1F252E), new Color(0x12161C),
-            new Color(25, 31, 40, 204)
-    ),
-
-    PAPER(
-            "Claro · Suave", "Claro · Limpo", true,
-            new Color(0xEFF2F7), new Color(0xFAFBFE), new Color(0xF5F7FB), new Color(0xFFFFFF),
-            new Color(0xEBF0F8), new Color(0xE2E7F0), new Color(0xCBD4E1),
-            new Color(0x182030), new Color(0x647085),
-            new Color(0x3B76F6), new Color(0x2964E4), new Color(0xFFFFFF),
-            new Color(0x22A86B), new Color(0xD99116), new Color(0xDC4C4C), new Color(0x169CB3),
-            new Color(0xFFFFFF), new Color(0xCBD5E1), new Color(0x222836), new Color(0x11151D),
-            new Color(24, 29, 40, 210)
-    );
+    private static final Color KEY_WHITE = new Color(0xF9FAF8);
+    private static final Color KEY_BLACK = new Color(0x151B1D);
+    private static final Color KEY_EDGE = new Color(0x0D1112);
+    private static final Color KEY_PILL = new Color(20, 24, 26, 204);
 
     private final String label;
-    private final String subtitle;
     private final boolean light;
     private final Color bg;
-    private final Color sidebar;
-    private final Color content;
     private final Color card;
-    private final Color accent;
-    private final Color border;
-    private final Color borderStrong;
     private final Color fg;
     private final Color muted;
+    private final Color border;
+    private final Color leftHand;
+    private final Color rightHand;
     private final Color primary;
-    private final Color primaryHover;
     private final Color primaryFg;
-    private final Color success;
-    private final Color warning;
-    private final Color error;
-    private final Color chart3;
-    private final Color keyWhite;
-    private final Color keyWhiteBorder;
-    private final Color keyBlack;
-    private final Color keyBlackBorder;
-    private final Color keyPillBg;
+    private final Color felt;
+    private final Color borderStrong;
+    private final Color accent;
+    private final Color primaryHover;
+    private final Color segmentTrack;
+    private final Color segmentActive;
 
     ThemePreset(
-            String label,
-            String subtitle,
-            boolean light,
-            Color bg,
-            Color sidebar,
-            Color content,
-            Color card,
-            Color accent,
-            Color border,
-            Color borderStrong,
-            Color fg,
-            Color muted,
-            Color primary,
-            Color primaryHover,
-            Color primaryFg,
-            Color success,
-            Color warning,
-            Color error,
-            Color chart3,
-            Color keyWhite,
-            Color keyWhiteBorder,
-            Color keyBlack,
-            Color keyBlackBorder,
-            Color keyPillBg
+            String label, boolean light, int bg, int card, int fg, int muted, int border,
+            int leftHand, int rightHand, int primary, int primaryFg, int felt
     ) {
         this.label = label;
-        this.subtitle = subtitle;
         this.light = light;
-        this.bg = bg;
-        this.sidebar = sidebar;
-        this.content = content;
-        this.card = card;
-        this.accent = accent;
-        this.border = border;
-        this.borderStrong = borderStrong;
-        this.fg = fg;
-        this.muted = muted;
-        this.primary = primary;
-        this.primaryHover = primaryHover;
-        this.primaryFg = primaryFg;
-        this.success = success;
-        this.warning = warning;
-        this.error = error;
-        this.chart3 = chart3;
-        this.keyWhite = keyWhite;
-        this.keyWhiteBorder = keyWhiteBorder;
-        this.keyBlack = keyBlack;
-        this.keyBlackBorder = keyBlackBorder;
-        this.keyPillBg = keyPillBg;
+        this.bg = new Color(bg);
+        this.card = new Color(card);
+        this.fg = new Color(fg);
+        this.muted = new Color(muted);
+        this.border = new Color(border);
+        this.leftHand = new Color(leftHand);
+        this.rightHand = new Color(rightHand);
+        this.primary = new Color(primary);
+        this.primaryFg = new Color(primaryFg);
+        this.felt = new Color(felt);
+        this.borderStrong = mix(this.border, this.muted, 0.55f);
+        this.accent = mix(this.card, this.fg, 0.09f);
+        this.primaryHover = mix(this.primary, this.primaryFg, 0.12f);
+        this.segmentTrack = mix(this.bg, this.fg, 0.06f);
+        this.segmentActive = mix(this.bg, this.fg, 0.18f);
     }
 
+    /**
+     * Resolves a saved theme name. Names from the previous palette set map to the nearest
+     * current theme; anything else falls back to {@link #DEFAULT}.
+     */
     public static ThemePreset fromName(String raw) {
         if (raw == null || raw.isBlank()) {
-            return OBSIDIAN;
+            return DEFAULT;
         }
         String normalized = raw.trim().toUpperCase(Locale.ROOT);
         for (ThemePreset preset : values()) {
@@ -152,7 +86,21 @@ public enum ThemePreset {
                 return preset;
             }
         }
-        return OBSIDIAN;
+        return switch (normalized) {
+            case "OBSIDIAN", "MIDNIGHT", "NORD" -> NOITE;
+            case "ROSEWOOD" -> NOGUEIRA;
+            case "PAPER" -> ESTUDIO;
+            default -> DEFAULT;
+        };
+    }
+
+    private static Color mix(Color base, Color over, float t) {
+        // Local on purpose: StudioTheme reads this enum while it is being initialised.
+        return new Color(
+                Math.round(base.getRed() * (1 - t) + over.getRed() * t),
+                Math.round(base.getGreen() * (1 - t) + over.getGreen() * t),
+                Math.round(base.getBlue() * (1 - t) + over.getBlue() * t)
+        );
     }
 
     public String label() {
@@ -160,7 +108,7 @@ public enum ThemePreset {
     }
 
     public String subtitle() {
-        return subtitle;
+        return light ? "Claro" : "Escuro";
     }
 
     public boolean isLight() {
@@ -172,17 +120,18 @@ public enum ThemePreset {
     }
 
     public Color sidebar() {
-        return sidebar;
+        return bg;
     }
 
     public Color content() {
-        return content;
+        return bg;
     }
 
     public Color card() {
         return card;
     }
 
+    /** Neutral hover and selection surface. */
     public Color accent() {
         return accent;
     }
@@ -215,39 +164,64 @@ public enum ThemePreset {
         return primaryFg;
     }
 
+    /** Left-hand tone for text, stems and swatches on theme surfaces. */
+    public Color leftHand() {
+        return leftHand;
+    }
+
+    /** Right-hand tone for text, stems and swatches on theme surfaces. */
+    public Color rightHand() {
+        return rightHand;
+    }
+
+    /** Felt strip above the keyboard. */
+    public Color felt() {
+        return felt;
+    }
+
+    public Color segmentTrack() {
+        return segmentTrack;
+    }
+
+    public Color segmentActive() {
+        return segmentActive;
+    }
+
+    // Colour carries meaning only for the hands, so feedback tones reuse the accent and muted ink.
+
     public Color success() {
-        return success;
+        return primary;
     }
 
     public Color warning() {
-        return warning;
+        return muted;
     }
 
     public Color error() {
-        return error;
+        return muted;
     }
 
     public Color chart3() {
-        return chart3;
+        return primary;
     }
 
     public Color keyWhite() {
-        return keyWhite;
+        return KEY_WHITE;
     }
 
     public Color keyWhiteBorder() {
-        return keyWhiteBorder;
+        return KEY_EDGE;
     }
 
     public Color keyBlack() {
-        return keyBlack;
+        return KEY_BLACK;
     }
 
     public Color keyBlackBorder() {
-        return keyBlackBorder;
+        return KEY_EDGE;
     }
 
     public Color keyPillBg() {
-        return keyPillBg;
+        return KEY_PILL;
     }
 }

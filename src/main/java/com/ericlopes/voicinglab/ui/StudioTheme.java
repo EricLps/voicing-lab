@@ -1,6 +1,6 @@
 package com.ericlopes.voicinglab.ui;
 
-import com.ericlopes.voicinglab.theory.ToneRole;
+import com.ericlopes.voicinglab.theory.Hand;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
@@ -11,65 +11,81 @@ import javax.swing.plaf.FontUIResource;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
-import java.awt.GraphicsEnvironment;
 import java.awt.RenderingHints;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
- * Matte flat dark studio design tokens, cached fonts, strokes, and FlatLaf configuration.
+ * Flat studio design tokens (colours, fonts, corner shapes, strokes) and FlatLaf configuration.
+ * Tokens are plain fields that change when the theme, font or button shape changes, so components
+ * read them while being built and the shell is rebuilt on every appearance change.
  */
 public final class StudioTheme {
 
     // Core matte studio palette (updated dynamically via apply(ThemePreset))
-    public static Color BG = ThemePreset.OBSIDIAN.bg();
-    public static Color SIDEBAR = ThemePreset.OBSIDIAN.sidebar();
-    public static Color CONTENT = ThemePreset.OBSIDIAN.content();
-    public static Color CARD = ThemePreset.OBSIDIAN.card();
-    public static Color ACCENT = ThemePreset.OBSIDIAN.accent();
-    public static Color BORDER = ThemePreset.OBSIDIAN.border();
-    public static Color BORDER_STRONG = ThemePreset.OBSIDIAN.borderStrong();
+    public static Color BG = ThemePreset.DEFAULT.bg();
+    public static Color SIDEBAR = ThemePreset.DEFAULT.sidebar();
+    public static Color CONTENT = ThemePreset.DEFAULT.content();
+    public static Color CARD = ThemePreset.DEFAULT.card();
+    public static Color ACCENT = ThemePreset.DEFAULT.accent();
+    public static Color BORDER = ThemePreset.DEFAULT.border();
+    public static Color BORDER_STRONG = ThemePreset.DEFAULT.borderStrong();
 
-    public static Color FG = ThemePreset.OBSIDIAN.fg();
-    public static Color MUTED = ThemePreset.OBSIDIAN.muted();
-    public static Color PRIMARY = ThemePreset.OBSIDIAN.primary();
-    public static Color PRIMARY_HOVER = ThemePreset.OBSIDIAN.primaryHover();
-    public static Color PRIMARY_FG = ThemePreset.OBSIDIAN.primaryFg();
-    public static Color SUCCESS = ThemePreset.OBSIDIAN.success();
-    public static Color WARNING = ThemePreset.OBSIDIAN.warning();
-    public static Color ERROR = ThemePreset.OBSIDIAN.error();
-    public static Color CHART3 = ThemePreset.OBSIDIAN.chart3();
+    public static Color FG = ThemePreset.DEFAULT.fg();
+    public static Color MUTED = ThemePreset.DEFAULT.muted();
+    public static Color PRIMARY = ThemePreset.DEFAULT.primary();
+    public static Color PRIMARY_HOVER = ThemePreset.DEFAULT.primaryHover();
+    public static Color PRIMARY_FG = ThemePreset.DEFAULT.primaryFg();
+    public static Color SUCCESS = ThemePreset.DEFAULT.success();
+    public static Color WARNING = ThemePreset.DEFAULT.warning();
+    public static Color ERROR = ThemePreset.DEFAULT.error();
+    public static Color CHART3 = ThemePreset.DEFAULT.chart3();
 
-    // Subtle matte key surfaces
-    public static Color KEY_WHITE = ThemePreset.OBSIDIAN.keyWhite();
-    public static Color KEY_WHITE_BORDER = ThemePreset.OBSIDIAN.keyWhiteBorder();
-    public static Color KEY_BLACK = ThemePreset.OBSIDIAN.keyBlack();
-    public static Color KEY_BLACK_BORDER = ThemePreset.OBSIDIAN.keyBlackBorder();
-    public static Color KEY_PILL_BG = ThemePreset.OBSIDIAN.keyPillBg();
+    /** Hand colours for text, stems and swatches on theme surfaces. */
+    public static Color LEFT_HAND = ThemePreset.DEFAULT.leftHand();
+    public static Color RIGHT_HAND = ThemePreset.DEFAULT.rightHand();
+    public static Color FELT = ThemePreset.DEFAULT.felt();
+    public static Color SEGMENT_TRACK = ThemePreset.DEFAULT.segmentTrack();
+    public static Color SEGMENT_ACTIVE = ThemePreset.DEFAULT.segmentActive();
 
-    // Cached layout constants (Java2D arc diameters = 2x visual corner radius)
-    public static final int CORNER_RADIUS = 16;
-    public static final int CARD_ARC = 24;
-    public static final int CONTROL_ARC = 18;
-    public static final int PILL_ARC = 26;
+    /** Fills of lit keys. The keys look the same in every theme, and white text reads on all three. */
+    public static final Color KEY_LEFT = new Color(0x1D56C4);
+    public static final Color KEY_RIGHT = new Color(0xC04510);
+    public static final Color KEY_NEUTRAL = new Color(0x55615F);
+
+    // Key surfaces
+    public static Color KEY_WHITE = ThemePreset.DEFAULT.keyWhite();
+    public static Color KEY_WHITE_BORDER = ThemePreset.DEFAULT.keyWhiteBorder();
+    public static Color KEY_BLACK = ThemePreset.DEFAULT.keyBlack();
+    public static Color KEY_BLACK_BORDER = ThemePreset.DEFAULT.keyBlackBorder();
+    public static Color KEY_PILL_BG = ThemePreset.DEFAULT.keyPillBg();
+
+    // Corner arcs (Java2D arc diameters = 2x visual corner radius), driven by ButtonShape
+    public static int CONTROL_ARC = ButtonShape.SUAVE.controlArc();
+    public static int CARD_ARC = ButtonShape.SUAVE.cardArc();
+    public static int PILL_ARC = ButtonShape.SUAVE.controlArc();
+
+    /** Minimum height of anything clickable. */
+    public static final int CONTROL_HEIGHT = 36;
     public static final int RAIL_WIDTH = 60;
-    public static final int TOPBAR_HEIGHT = 56;
+    public static final int TOPBAR_HEIGHT = 60;
 
-    // Cached fonts (minimum 12f everywhere)
-    public static final Font FONT_UI;
-    public static final Font FONT_UI_SM;
-    public static final Font FONT_UI_BOLD;
-    public static final Font FONT_MONO;
-    public static final Font FONT_MONO_BOLD;
-    public static final Font FONT_TITLE;
-    public static final Font FONT_CHORD_LG;
-    public static final Font FONT_CHORD_MD;
-    public static final Font FONT_CHORD_SM;
-    public static final Font FONT_CHORD_HERO;
-    public static final Font FONT_KEY_LABEL;
-    public static final Font FONT_KEY_CAP;
+    // Fonts (minimum 12f everywhere), driven by FontChoice
+    public static Font FONT_UI;
+    public static Font FONT_UI_SM;
+    public static Font FONT_UI_BOLD;
+    public static Font FONT_MONO;
+    public static Font FONT_MONO_BOLD;
+    public static Font FONT_TITLE;
+    /** Screen headline, such as "Que acorde é este?". */
+    public static Font FONT_DISPLAY;
+    public static Font FONT_CHORD_LG;
+    public static Font FONT_CHORD_MD;
+    public static Font FONT_CHORD_SM;
+    public static Font FONT_CHORD_HERO;
+    public static Font FONT_KEY_LABEL;
+    public static Font FONT_KEY_CAP;
 
     // Cached strokes
     public static final BasicStroke STROKE_1 = new BasicStroke(1.0f);
@@ -80,24 +96,12 @@ public final class StudioTheme {
     // Cached Java2D rendering hints
     public static final Map<RenderingHints.Key, Object> RENDER_HINTS;
 
-    private static volatile ThemePreset activeTheme = ThemePreset.OBSIDIAN;
+    private static volatile ThemePreset activeTheme = ThemePreset.DEFAULT;
+    private static volatile FontChoice fontChoice = FontChoice.INSTRUMENT;
+    private static volatile ButtonShape buttonShape = ButtonShape.SUAVE;
 
     static {
-        String uiFamily = pickFontFamily(new String[]{"Inter", "Segoe UI", "SF Pro Text", "Ubuntu", "SansSerif"}, Font.SANS_SERIF);
-        String monoFamily = pickFontFamily(new String[]{"JetBrains Mono", "Cascadia Mono", "Consolas", "SF Mono", "Monospaced"}, Font.MONOSPACED);
-
-        FONT_UI = new Font(uiFamily, Font.PLAIN, 13);
-        FONT_UI_SM = new Font(uiFamily, Font.PLAIN, 12);
-        FONT_UI_BOLD = new Font(uiFamily, Font.BOLD, 13);
-        FONT_MONO = new Font(monoFamily, Font.PLAIN, 12);
-        FONT_MONO_BOLD = new Font(monoFamily, Font.BOLD, 12);
-        FONT_TITLE = new Font(uiFamily, Font.BOLD, 15);
-        FONT_CHORD_HERO = new Font(uiFamily, Font.BOLD, 44);
-        FONT_CHORD_LG = new Font(uiFamily, Font.BOLD, 28);
-        FONT_CHORD_MD = new Font(uiFamily, Font.BOLD, 20);
-        FONT_CHORD_SM = new Font(uiFamily, Font.BOLD, 15);
-        FONT_KEY_LABEL = new Font(uiFamily, Font.BOLD, 12);
-        FONT_KEY_CAP = new Font(monoFamily, Font.BOLD, 12);
+        rebuildFonts();
 
         Map<RenderingHints.Key, Object> hints = new HashMap<>(4);
         hints.put(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -124,6 +128,50 @@ public final class StudioTheme {
         return activeTheme.isLight();
     }
 
+    public static FontChoice fontChoice() {
+        return fontChoice;
+    }
+
+    /**
+     * Selects the interface font. Components built afterwards use it; call
+     * {@link AppController#refreshAppearance()} to rebuild the visible shell.
+     */
+    public static synchronized void setFontChoice(FontChoice choice) {
+        fontChoice = choice == null || !FontChoice.available().contains(choice) ? FontChoice.INSTRUMENT : choice;
+        rebuildFonts();
+    }
+
+    public static ButtonShape buttonShape() {
+        return buttonShape;
+    }
+
+    /**
+     * Selects the corner style, with the same refresh rule as {@link #setFontChoice(FontChoice)}.
+     */
+    public static synchronized void setButtonShape(ButtonShape shape) {
+        buttonShape = shape == null ? ButtonShape.SUAVE : shape;
+        CONTROL_ARC = buttonShape.controlArc();
+        CARD_ARC = buttonShape.cardArc();
+        PILL_ARC = buttonShape.controlArc();
+    }
+
+    private static void rebuildFonts() {
+        String family = fontChoice.family();
+        FONT_UI = new Font(family, Font.PLAIN, 14);
+        FONT_UI_SM = new Font(family, Font.PLAIN, 13);
+        FONT_UI_BOLD = new Font(family, Font.BOLD, 14);
+        FONT_MONO = new Font(family, Font.PLAIN, 13);
+        FONT_MONO_BOLD = new Font(family, Font.BOLD, 13);
+        FONT_TITLE = new Font(family, Font.BOLD, 18);
+        FONT_DISPLAY = new Font(family, Font.BOLD, 30);
+        FONT_CHORD_HERO = new Font(family, Font.BOLD, 44);
+        FONT_CHORD_LG = new Font(family, Font.BOLD, 28);
+        FONT_CHORD_MD = new Font(family, Font.BOLD, 20);
+        FONT_CHORD_SM = new Font(family, Font.BOLD, 15);
+        FONT_KEY_LABEL = new Font(family, Font.BOLD, 13);
+        FONT_KEY_CAP = new Font(family, Font.PLAIN, 12);
+    }
+
     /**
      * Formats {@code c} as an uppercase CSS hex string ({@code #RRGGBB}).
      */
@@ -143,7 +191,7 @@ public final class StudioTheme {
      * Switches all studio color tokens to {@code preset} and configures FlatLaf accordingly.
      */
     public static synchronized void apply(ThemePreset preset) {
-        ThemePreset target = preset == null ? ThemePreset.OBSIDIAN : preset;
+        ThemePreset target = preset == null ? ThemePreset.DEFAULT : preset;
         activeTheme = target;
 
         BG = target.bg();
@@ -162,6 +210,11 @@ public final class StudioTheme {
         WARNING = target.warning();
         ERROR = target.error();
         CHART3 = target.chart3();
+        LEFT_HAND = target.leftHand();
+        RIGHT_HAND = target.rightHand();
+        FELT = target.felt();
+        SEGMENT_TRACK = target.segmentTrack();
+        SEGMENT_ACTIVE = target.segmentActive();
         KEY_WHITE = target.keyWhite();
         KEY_WHITE_BORDER = target.keyWhiteBorder();
         KEY_BLACK = target.keyBlack();
@@ -195,24 +248,24 @@ public final class StudioTheme {
         FontUIResource uiFontRes = new FontUIResource(FONT_UI);
         FontUIResource smFontRes = new FontUIResource(FONT_UI_SM);
 
-        // Zero focus glow blur & generous rounded matte geometry
+        // Rounded geometry and a crisp focus border (no blur)
         UIManager.put("defaultFont", uiFontRes);
-        UIManager.put("Component.arc", CORNER_RADIUS);
-        UIManager.put("Button.arc", 16);
-        UIManager.put("TextComponent.arc", 14);
-        UIManager.put("ComboBox.arc", 14);
+        UIManager.put("Component.arc", CONTROL_ARC);
+        UIManager.put("Button.arc", CONTROL_ARC);
+        UIManager.put("TextComponent.arc", CONTROL_ARC);
+        UIManager.put("ComboBox.arc", CONTROL_ARC);
         UIManager.put("CheckBox.arc", 6);
         UIManager.put("ProgressBar.arc", 12);
         UIManager.put("TabbedPane.tabArc", 10);
         UIManager.put("Component.borderWidth", 1);
         UIManager.put("Component.focusWidth", 0);
-        UIManager.put("Component.innerFocusWidth", 0);
-        UIManager.put("Component.innerOutlineWidth", 0);
+        UIManager.put("Component.innerFocusWidth", 1);
+        UIManager.put("Component.innerOutlineWidth", 1);
         UIManager.put("Button.focusWidth", 0);
-        UIManager.put("Button.innerFocusWidth", 0);
+        UIManager.put("Button.innerFocusWidth", 1);
         UIManager.put("Component.borderColor", borderRes);
-        UIManager.put("Component.focusedBorderColor", borderStrongRes);
-        UIManager.put("Component.focusColor", borderStrongRes);
+        UIManager.put("Component.focusedBorderColor", fgRes);
+        UIManager.put("Component.focusColor", fgRes);
         UIManager.put("Component.disabledBorderColor", borderRes);
         UIManager.put("Component.arrowType", "chevron");
 
@@ -269,11 +322,15 @@ public final class StudioTheme {
         UIManager.put("CheckBox.icon.selectedBackground", primaryRes);
         UIManager.put("CheckBox.icon.selectedBorderColor", primaryRes);
         UIManager.put("CheckBox.icon.checkmarkColor", primaryFgRes);
-        UIManager.put("Slider.trackColor", borderRes);
+        // Never call setBackground on a slider: FlatLaf would use it for the track and hide it.
+        UIManager.put("Slider.trackColor", borderStrongRes);
         UIManager.put("Slider.trackValueColor", primaryRes);
-        UIManager.put("Slider.thumbColor", fgRes);
-        UIManager.put("Slider.hoverThumbColor", primaryFgRes);
-        UIManager.put("Slider.focusColor", new ColorUIResource(tint(PRIMARY, 0.0f)));
+        UIManager.put("Slider.thumbColor", primaryRes);
+        UIManager.put("Slider.hoverThumbColor", fgRes);
+        UIManager.put("Slider.pressedThumbColor", fgRes);
+        UIManager.put("Slider.focusedColor", borderStrongRes);
+        UIManager.put("Slider.trackWidth", 4);
+        UIManager.put("Slider.thumbSize", new java.awt.Dimension(16, 16));
 
         // Popups & Menus
         UIManager.put("PopupMenu.background", cardRes);
@@ -286,12 +343,12 @@ public final class StudioTheme {
         UIManager.put("Popup.dropShadowPainted", Boolean.FALSE);
 
         // Tooltips
-        UIManager.put("ToolTip.background", accentRes);
-        UIManager.put("ToolTip.foreground", fgRes);
+        UIManager.put("ToolTip.background", fgRes);
+        UIManager.put("ToolTip.foreground", bgRes);
         UIManager.put("ToolTip.font", smFontRes);
         UIManager.put("ToolTip.border", BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER_STRONG, 1),
-                BorderFactory.createEmptyBorder(4, 8, 4, 8)
+                BorderFactory.createLineBorder(FG, 1),
+                BorderFactory.createEmptyBorder(5, 9, 5, 9)
         ));
 
         // Scrollbars
@@ -320,8 +377,6 @@ public final class StudioTheme {
         // Dialogs / OptionPane
         UIManager.put("OptionPane.background", cardRes);
         UIManager.put("OptionPane.messageForeground", fgRes);
-
-        StudioIcons.clearThemeCaches();
     }
 
     /**
@@ -366,18 +421,17 @@ public final class StudioTheme {
     }
 
     /**
-     * Maps a harmonic {@link ToneRole} to its flat studio accent color.
+     * Colour of a chord role; roles no longer carry a colour of their own.
      */
-    public static Color colorForRole(ToneRole role) {
-        if (role == null) {
-            return PRIMARY;
-        }
-        return switch (role) {
-            case ROOT -> PRIMARY;
-            case GUIDE -> SUCCESS;
-            case FIFTH -> CHART3;
-            case EXTENSION -> WARNING;
-        };
+    public static Color colorForRole(com.ericlopes.voicinglab.theory.ToneRole role) {
+        return PRIMARY;
+    }
+
+    /**
+     * Colour of a hand on theme surfaces.
+     */
+    public static Color colorForHand(Hand hand) {
+        return hand == Hand.LH ? LEFT_HAND : RIGHT_HAND;
     }
 
     /**
@@ -392,21 +446,5 @@ public final class StudioTheme {
             return 0;
         }
         return Math.min(value, 255);
-    }
-
-    private static String pickFontFamily(String[] preferred, String fallback) {
-        try {
-            GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-            String[] names = ge.getAvailableFontFamilyNames(Locale.ROOT);
-            Set<String> available = Set.of(names);
-            for (String candidate : preferred) {
-                if (available.contains(candidate)) {
-                    return candidate;
-                }
-            }
-        } catch (RuntimeException ignored) {
-            // Fall back safely in restricted headless environments.
-        }
-        return fallback;
     }
 }
