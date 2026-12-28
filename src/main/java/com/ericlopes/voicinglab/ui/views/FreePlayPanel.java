@@ -1,170 +1,120 @@
 package com.ericlopes.voicinglab.ui.views;
 
 import com.ericlopes.voicinglab.theory.ChordDetector;
+import com.ericlopes.voicinglab.theory.ChordDetector.DetectedChord;
+import com.ericlopes.voicinglab.theory.ChordDetector.NextSuggestion;
 import com.ericlopes.voicinglab.theory.ChordQuality;
-import com.ericlopes.voicinglab.theory.ChordTone;
 import com.ericlopes.voicinglab.theory.NoteName;
 import com.ericlopes.voicinglab.theory.VoicedChord;
-import com.ericlopes.voicinglab.theory.VoicingEngine;
-import com.ericlopes.voicinglab.theory.VoicingStyle;
 import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.ModeView;
 import com.ericlopes.voicinglab.ui.PianoDockPanel;
+import com.ericlopes.voicinglab.ui.PianoDockPanel.Mark;
+import com.ericlopes.voicinglab.ui.PianoDockPanel.MarkState;
 import com.ericlopes.voicinglab.ui.StudioComponents;
-import com.ericlopes.voicinglab.ui.StudioIcons;
+import com.ericlopes.voicinglab.ui.StudioComponents.RoundedButton;
 import com.ericlopes.voicinglab.ui.StudioTheme;
+import com.ericlopes.voicinglab.ui.views.ChordViews.ChordTitle;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import java.awt.Graphics;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.Collections;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Mode 9: Free jam sandbox with real-time chord detection and continuation suggestions.
+ * Livre: play anything and read the name of the chord, what it feels like and three ways to go on.
  */
 @SuppressWarnings("serial")
 public final class FreePlayPanel extends JPanel implements ModeView {
 
     private final AppController controller;
-    private final PianoDockPanel pianoDock;
+    private final PianoDockPanel dock;
 
-    private final JButton sustainBtn;
-    private final JLabel statusBadge;
-    private final JLabel symbolLabel;
-    private final JLabel formulaLabel;
-    private final JLabel vibeLabel;
-    private final JPanel notesStrip;
-    private final JPanel suggestionsGrid;
+    private final JLabel lead;
+    private final ChordTitle title;
+    private final JLabel prompt;
+    private final JLabel meaning;
+    private final JButton release;
+    private final JButton listen;
+    private final JButton example;
+    private final JButton sustain;
+    private final JLabel nextTitle;
+    private final List<NextRow> nextRows = new ArrayList<>();
 
-    private final TreeSet<Integer> heldNotes = new TreeSet<>();
-    private boolean sustainEnabled;
+    /** Keys under the fingers right now. */
+    private final TreeSet<Integer> held = new TreeSet<>();
+    /** Notes on screen. They stay after the keys are released, so there is time to read and to click. */
+    private final TreeSet<Integer> shown = new TreeSet<>();
+    /** {@code null} until the player chooses. */
+    private Boolean sustainChoice;
 
-    public FreePlayPanel(AppController controller, PianoDockPanel pianoDock) {
+    public FreePlayPanel(AppController controller, PianoDockPanel dock) {
+        super(new BorderLayout());
         this.controller = Objects.requireNonNull(controller, "controller");
-        this.pianoDock = Objects.requireNonNull(pianoDock, "pianoDock");
+        this.dock = Objects.requireNonNull(dock, "dock");
+        setBackground(StudioTheme.BG);
 
-        setLayout(new BorderLayout(0, 14));
-        setBackground(StudioTheme.CONTENT);
-        setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        ViewLayout.Column left = new ViewLayout.Column(StudioTheme.BG);
+        lead = StudioComponents.plainLabel("", StudioTheme.FONT_UI, StudioTheme.MUTED);
+        lead.setPreferredSize(new Dimension(300, 22));
+        title = new ChordTitle(104);
+        prompt = StudioComponents.plainLabel("", StudioTheme.FONT_DISPLAY, StudioTheme.FG);
+        meaning = StudioComponents.plainLabel("", StudioTheme.FONT_UI.deriveFont(17f), StudioTheme.FG);
+        left.add(lead, 0);
+        left.add(prompt, 2);
+        left.add(title, 0);
+        left.add(meaning, 10);
 
-        // --- Top toolbar ---
-        JPanel topBar = StudioComponents.roundedCard(new BorderLayout(10, 0), 10, 14);
-
-        JLabel title = new JLabel("Toque livremente no teclado MIDI, PC ou clique nas teclas para detectar acordes.");
-        title.setFont(StudioTheme.FONT_UI_SM);
-        title.setForeground(StudioTheme.MUTED);
-        topBar.add(title, BorderLayout.WEST);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setBackground(StudioTheme.CARD);
-
-        sustainBtn = StudioComponents.studioButton("Sustain", null);
-        sustainBtn.addActionListener(e -> {
-            sustainEnabled = !sustainEnabled;
-            StudioComponents.setToggleOn(sustainBtn, sustainEnabled);
-            updateDisplay();
+        release = StudioComponents.studioButton("Soltar todas as notas", null);
+        release.addActionListener(e -> showNotes(Set.of()));
+        listen = StudioComponents.studioButton("Ouvir", null);
+        listen.addActionListener(e -> controller.playChordMidis(
+                shown.stream().mapToInt(Integer::intValue).toArray(), 1.85, controller.isArpeggio()));
+        example = StudioComponents.studioButton("Ver um exemplo", null);
+        example.addActionListener(e -> go(new ChordSlot(2, ChordQuality.M11).voice(controller)));
+        sustain = new ChordViews.OptionButton("Sustain", true);
+        sustain.setToolTipText("Ligado, cada tecla fica até ser tocada de novo. Desligado, vale o acorde que está na mão.");
+        sustain.addActionListener(e -> {
+            sustainChoice = !isSustained();
+            render();
         });
-        actions.add(sustainBtn);
+        ViewLayout.WrapRow actions = new ViewLayout.WrapRow(8, 8);
+        actions.add(example);
+        actions.add(listen);
+        actions.add(release);
+        actions.add(sustain);
+        left.add(actions, 16);
 
-        JButton exampleBtn = StudioComponents.studioButton("Exemplo (ii11)", StudioIcons.spark(StudioTheme.PRIMARY));
-        exampleBtn.addActionListener(e -> loadExampleIi11());
-        actions.add(exampleBtn);
+        ViewLayout.Column right = new ViewLayout.Column(StudioTheme.BG);
+        nextTitle = ChordViews.heading("");
+        right.add(nextTitle, 0);
+        for (int i = 0; i < 3; i++) {
+            NextRow row = new NextRow();
+            nextRows.add(row);
+            right.add(row, i == 0 ? 8 : 0);
+        }
 
-        JButton clearBtn = StudioComponents.studioButton("Limpar", StudioIcons.trash(StudioTheme.MUTED));
-        clearBtn.addActionListener(e -> {
-            heldNotes.clear();
-            updateDisplay();
-        });
-        actions.add(clearBtn);
-
-        topBar.add(actions, BorderLayout.EAST);
-
-        // --- Hero detection zone ---
-        StudioComponents.RoundedPanel heroCard = StudioComponents.roundedCard(null, 26, 22);
-        heroCard.setLayout(new BoxLayout(heroCard, BoxLayout.Y_AXIS));
-
-        StudioComponents.RoundedBadge statusPill = StudioComponents.pillBadge("Toque 2+ notas", StudioTheme.BG, StudioTheme.MUTED);
-        statusPill.setPillBorderColor(StudioTheme.BORDER_STRONG);
-        statusPill.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
-        statusPill.setAlignmentX(Component.CENTER_ALIGNMENT);
-        statusBadge = statusPill;
-
-        symbolLabel = new JLabel(StudioComponents.formatChordHtml("--", 48));
-        symbolLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        symbolLabel.setHorizontalAlignment(SwingConstants.CENTER);
-
-        formulaLabel = new JLabel("Aguardando notas no teclado");
-        formulaLabel.setFont(StudioTheme.FONT_MONO);
-        formulaLabel.setForeground(StudioTheme.MUTED);
-        formulaLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        vibeLabel = new JLabel(" ");
-        vibeLabel.setFont(StudioTheme.FONT_UI);
-        vibeLabel.setForeground(StudioTheme.MUTED);
-        vibeLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        notesStrip = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
-        notesStrip.setBackground(StudioTheme.CARD);
-        notesStrip.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        heroCard.add(statusBadge);
-        heroCard.add(Box.createVerticalStrut(12));
-        heroCard.add(symbolLabel);
-        heroCard.add(Box.createVerticalStrut(8));
-        heroCard.add(formulaLabel);
-        heroCard.add(Box.createVerticalStrut(6));
-        heroCard.add(vibeLabel);
-        heroCard.add(Box.createVerticalStrut(14));
-        heroCard.add(notesStrip);
-
-        // --- 3-column continuation suggestions ---
-        JPanel suggSection = new JPanel(new BorderLayout(0, 8));
-        suggSection.setBackground(StudioTheme.CONTENT);
-
-        JLabel suggTitle = new JLabel("Continuações sugeridas (clique para ouvir e carregar)");
-        suggTitle.setFont(StudioTheme.FONT_UI_BOLD);
-        suggTitle.setForeground(StudioTheme.MUTED);
-        suggSection.add(suggTitle, BorderLayout.NORTH);
-
-        suggestionsGrid = new JPanel(new GridLayout(1, 3, 12, 0));
-        suggestionsGrid.setBackground(StudioTheme.CONTENT);
-        suggestionsGrid.setPreferredSize(new Dimension(0, 120));
-        suggSection.add(suggestionsGrid, BorderLayout.CENTER);
-
-        JPanel stack = new JPanel(new BorderLayout(0, 14));
-        stack.setBackground(StudioTheme.CONTENT);
-        stack.add(heroCard, BorderLayout.NORTH);
-        stack.add(suggSection, BorderLayout.CENTER);
-
-        JPanel center = new JPanel(new BorderLayout(0, 0));
-        center.setBackground(StudioTheme.CONTENT);
-        center.add(stack, BorderLayout.NORTH);
-
-        add(topBar, BorderLayout.NORTH);
-        add(center, BorderLayout.CENTER);
-
-        updateDisplay();
+        TwoColumns columns = new TwoColumns(left, right);
+        columns.setBorder(BorderFactory.createEmptyBorder(18, 20, 12, 20));
+        add(columns, BorderLayout.CENTER);
+        render();
     }
+
+    // --- ModeView ---
 
     @Override
     public JComponent getHeaderSubComponent() {
@@ -173,17 +123,18 @@ public final class FreePlayPanel extends JPanel implements ModeView {
 
     @Override
     public void refresh() {
-        updateDisplay();
+        render();
     }
 
     @Override
     public void onModeShown() {
-        updateDisplay();
+        render();
     }
 
     @Override
     public void onModeHidden() {
-        // No mode-local timers in FreePlayPanel.
+        // Releases that happen on another screen never arrive here.
+        held.clear();
     }
 
     @Override
@@ -191,167 +142,194 @@ public final class FreePlayPanel extends JPanel implements ModeView {
         if (midi < 0 || midi > 127) {
             return;
         }
-        if (sustainEnabled && heldNotes.contains(midi)) {
-            heldNotes.remove(midi);
+        held.add(midi);
+        if (isSustained()) {
+            if (!shown.remove(midi)) {
+                shown.add(midi);
+            }
         } else {
-            heldNotes.add(midi);
+            shown.clear();
+            shown.addAll(held);
         }
-        updateDisplay();
+        render();
     }
 
     @Override
     public void onMidiNoteOff(int midi) {
-        if (!sustainEnabled) {
-            if (heldNotes.remove(midi)) {
-                updateDisplay();
-            }
-        }
+        held.remove(midi);
     }
 
-    private void loadExampleIi11() {
-        int iiRoot = NoteName.wrapPc(controller.getKeyPc() + 2);
-        VoicedChord ii11 = VoicingEngine.applyVoicing(
-                iiRoot, ChordQuality.M11, VoicingStyle.ABERTO,
-                controller.getAccidentalMode(), controller.getNotationStyle(), "ii", null
-        );
-        heldNotes.clear();
-        for (int m : ii11.midiNotes()) {
-            heldNotes.add(m);
-        }
-        controller.playChord(ii11);
-        updateDisplay();
+    /** With a mouse or letters one builds the chord key by key; a MIDI player has the whole hand on it. */
+    private boolean isSustained() {
+        return sustainChoice != null ? sustainChoice : !controller.isMidiConnected();
     }
 
-    private void updateDisplay() {
-        notesStrip.removeAll();
-        for (int midi : heldNotes) {
-            String noteLbl = NoteName.midiToLabel(midi, controller.getAccidentalMode());
-            JButton pill = StudioComponents.studioButton(noteLbl, null);
-            pill.setFont(StudioTheme.FONT_MONO_BOLD);
-            pill.addActionListener(e -> controller.playNote(midi, 0.9));
-            notesStrip.add(pill);
+    private void go(VoicedChord chord) {
+        controller.playChord(chord);
+        List<Integer> notes = new ArrayList<>();
+        for (int midi : chord.midiNotes()) {
+            notes.add(midi);
         }
-        notesStrip.revalidate();
-        notesStrip.repaint();
+        showNotes(notes);
+    }
 
-        Optional<ChordDetector.DetectedChord> detectedOpt = ChordDetector.detect(
-                heldNotes, controller.getAccidentalMode(), controller.getNotationStyle()
-        );
+    private void showNotes(Collection<Integer> notes) {
+        shown.clear();
+        shown.addAll(notes);
+        render();
+    }
 
-        suggestionsGrid.removeAll();
-        boolean exact = false;
-        String dockReadout;
+    // --- Drawing ---
 
-        if (detectedOpt.isEmpty()) {
-            statusBadge.setText("Toque 2+ notas");
-            statusBadge.setForeground(StudioTheme.MUTED);
-            if (statusBadge instanceof StudioComponents.RoundedBadge rb) {
-                rb.setBackground(StudioTheme.BG);
-                rb.setPillBorderColor(StudioTheme.BORDER_STRONG);
-            }
-            symbolLabel.setText(StudioComponents.formatChordHtml(heldNotes.isEmpty() ? "--" : NoteName.format(heldNotes.first(), controller.getAccidentalMode()), 48));
-            formulaLabel.setText(heldNotes.isEmpty() ? "Nenhuma nota pressionada" : "Toque mais uma nota para identificar o acorde");
-            vibeLabel.setText("Dica: clique em Exemplo (ii11) para testar uma sonoridade aberta.");
-            dockReadout = heldNotes.isEmpty() ? "Jam livre · toque no teclado" : heldNotes.size() + " nota ativa";
-            populateEmptySuggestions();
+    private void render() {
+        Optional<DetectedChord> detected = ChordDetector.detectInKey(
+                shown, controller.getKeyPc(), controller.getAccidentalMode(), controller.getNotationStyle());
+        title.setVisible(!shown.isEmpty());
+        prompt.setVisible(shown.isEmpty());
+        lead.setVisible(!shown.isEmpty());
+        listen.setVisible(!shown.isEmpty());
+        release.setVisible(!shown.isEmpty());
+        example.setVisible(shown.isEmpty());
+        ChordViews.setSelected(sustain, isSustained());
+
+        List<NextSuggestion> next;
+        if (detected.isPresent()) {
+            DetectedChord chord = detected.get();
+            lead.setText(chord.exact() ? "Você está tocando" : "Parece com");
+            title.setText(chord.symbol());
+            title.setToolTipText(chord.formula());
+            meaning.setText(chord.vibe());
+            next = chord.suggestions();
+            nextTitle.setText("Para onde ir agora");
         } else {
-            ChordDetector.DetectedChord detected = detectedOpt.get();
-            exact = detected.exact();
-            statusBadge.setText(exact ? "Exato" : "Mais próximo");
-            Color badgeColor = exact ? StudioTheme.SUCCESS : StudioTheme.WARNING;
-            statusBadge.setForeground(badgeColor);
-            if (statusBadge instanceof StudioComponents.RoundedBadge rb) {
-                rb.setPillBorderColor(badgeColor);
+            if (shown.isEmpty()) {
+                prompt.setText("Toque duas notas ou mais");
+                meaning.setText("Vale MIDI, letras do PC ou clique nas teclas.");
+            } else {
+                lead.setText("Falta mais uma nota");
+                title.setText(spell(shown.first()));
+                title.setToolTipText(null);
+                meaning.setText("Um acorde começa com duas notas diferentes.");
             }
-            symbolLabel.setText(StudioComponents.formatChordHtml(detected.symbol(), 48));
-            formulaLabel.setText(detected.formula());
-            vibeLabel.setText(detected.vibe());
-            dockReadout = detected.symbol() + "  ·  " + (exact ? "Exato" : "Mais próximo");
-
-            List<ChordDetector.NextSuggestion> suggs = detected.suggestions();
-            for (ChordDetector.NextSuggestion s : suggs) {
-                suggestionsGrid.add(buildSuggestionCard(s));
-            }
+            next = starters();
+            nextTitle.setText("Para começar");
         }
-        suggestionsGrid.revalidate();
-        suggestionsGrid.repaint();
-
-        Map<Integer, PianoDockPanel.KeyColor> colorMap = new HashMap<>(heldNotes.size() * 2);
-        Color keyColor = exact ? StudioTheme.SUCCESS : StudioTheme.PRIMARY;
-        for (int midi : heldNotes) {
-            colorMap.put(midi, new PianoDockPanel.KeyColor(keyColor));
+        for (int i = 0; i < nextRows.size(); i++) {
+            nextRows.get(i).show(next.get(i));
         }
-        pianoDock.setState(null, dockReadout, "input", colorMap, Collections.emptySet(), Collections.emptySet(), controller.isShowPianoQwerty());
+        dock.showMarks(shown.stream().map(midi -> markFor(midi, detected.orElse(null))).toList(), Set.of());
+        revalidate();
+        repaint();
     }
 
-    private void populateEmptySuggestions() {
-        int keyPc = controller.getKeyPc();
-        List<ChordDetector.NextSuggestion> starters = List.of(
-                new ChordDetector.NextSuggestion("Tônica acolhedora", VoicingEngine.applyVoicing(keyPc, ChordQuality.MAJ9, VoicingStyle.ABERTO, controller.getAccidentalMode(), controller.getNotationStyle(), "I", null)),
-                new ChordDetector.NextSuggestion("Subdominante aberto", VoicingEngine.applyVoicing(NoteName.wrapPc(keyPc + 5), ChordQuality.MAJ7_SHARP11, VoicingStyle.ABERTO, controller.getAccidentalMode(), controller.getNotationStyle(), "IV", null)),
-                new ChordDetector.NextSuggestion("Dominante suspenso", VoicingEngine.applyVoicing(NoteName.wrapPc(keyPc + 7), ChordQuality.SUS9, VoicingStyle.ABERTO, controller.getAccidentalMode(), controller.getNotationStyle(), "V", null))
+    private List<NextSuggestion> starters() {
+        return List.of(
+                new NextSuggestion("casa, com brilho", new ChordSlot(0, ChordQuality.MAJ9).voice(controller)),
+                new NextSuggestion("abertura", new ChordSlot(5, ChordQuality.MAJ7_SHARP11).voice(controller)),
+                new NextSuggestion("suspense suave", new ChordSlot(7, ChordQuality.SUS9).voice(controller))
         );
-        for (ChordDetector.NextSuggestion s : starters) {
-            suggestionsGrid.add(buildSuggestionCard(s));
+    }
+
+    private String spell(int midi) {
+        return NoteName.rootInKey(controller.getKeyPc(), NoteName.wrapPc(midi), controller.getAccidentalMode());
+    }
+
+    private Mark markFor(int midi, DetectedChord chord) {
+        MarkState hand = midi < PianoDockPanel.HAND_SPLIT ? MarkState.LEFT : MarkState.RIGHT;
+        if (chord != null) {
+            int offset = NoteName.wrapPc(midi - NoteName.parseNotePc(chord.rootName()));
+            if ((chord.quality().pcMask() & 1 << offset) != 0) {
+                String degree = chord.quality().labelForOffset(offset);
+                return new Mark(midi, degree, NoteName.spellDegree(chord.rootName(), degree, NoteName.wrapPc(midi)), hand);
+            }
+        }
+        return new Mark(midi, null, spell(midi), hand);
+    }
+
+    /** Suggested chord: a line of the list that plays and shows it. */
+    private final class NextRow extends RoundedButton {
+        private final JLabel symbol = StudioComponents.plainLabel("", StudioTheme.FONT_CHORD_MD.deriveFont(24f), StudioTheme.FG);
+        private final JLabel why = StudioComponents.plainLabel("", StudioTheme.FONT_UI, StudioTheme.MUTED);
+        private VoicedChord chord;
+
+        private NextRow() {
+            setLayout(new BorderLayout(16, 0));
+            setFilled(false);
+            setBackground(StudioTheme.ACCENT);
+            setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));
+            setPreferredSize(new Dimension(300, 60));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            add(symbol, BorderLayout.CENTER);
+            add(why, BorderLayout.EAST);
+            addActionListener(e -> go(chord));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    setFilled(true);
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    setFilled(false);
+                }
+            });
+        }
+
+        private void show(NextSuggestion next) {
+            chord = next.chord();
+            symbol.setText(chord.symbol());
+            why.setText(next.why());
+            getAccessibleContext().setAccessibleName(chord.symbol() + ", " + next.why());
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            g.setColor(StudioTheme.BORDER);
+            g.fillRect(0, 0, getWidth(), 1);
         }
     }
 
-    private JPanel buildSuggestionCard(ChordDetector.NextSuggestion suggestion) {
-        VoicedChord chord = suggestion.chord();
-        StudioComponents.RoundedPanel card = StudioComponents.roundedCard(null, 14, 16);
-        card.setArc(20);
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    /** Subject at the left, ideas at the right. */
+    private static final class TwoColumns extends JPanel implements ViewLayout.HeightForWidth {
+        private static final int GAP = 48;
+        private final JComponent left;
+        private final JComponent right;
 
-        JLabel romanLbl = new JLabel(chord.roman().isEmpty() ? "Sugestão" : chord.roman());
-        romanLbl.setFont(StudioTheme.FONT_MONO_BOLD);
-        romanLbl.setForeground(StudioTheme.PRIMARY);
-        romanLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        private TwoColumns(JComponent left, JComponent right) {
+            super(null);
+            this.left = left;
+            this.right = right;
+            setBackground(StudioTheme.BG);
+            add(left);
+            add(right);
+        }
 
-        JLabel symLbl = new JLabel(StudioComponents.formatChordHtml(chord.symbol(), 28));
-        symLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        private int leftWidth(int width) {
+            return (width - getInsets().left - getInsets().right - GAP) * 56 / 100;
+        }
 
-        JLabel whyLbl = new JLabel("<html><body style='width:200px'>" + StudioComponents.escapeHtml(suggestion.why()) + "</body></html>");
-        whyLbl.setFont(StudioTheme.FONT_UI_SM);
-        whyLbl.setForeground(StudioTheme.FG);
-        whyLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        @Override
+        public int heightFor(int width) {
+            int inner = width - getInsets().left - getInsets().right - GAP;
+            int l = leftWidth(width);
+            return getInsets().top + getInsets().bottom
+                    + Math.max(ViewLayout.heightOf(left, l), ViewLayout.heightOf(right, inner - l));
+        }
 
-        JLabel trickLbl = new JLabel(chord.handTrick());
-        trickLbl.setFont(StudioTheme.FONT_MONO);
-        trickLbl.setForeground(StudioTheme.MUTED);
-        trickLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(900, heightFor(getWidth() > 0 ? getWidth() : 1240));
+        }
 
-        card.add(romanLbl);
-        card.add(Box.createVerticalStrut(6));
-        card.add(symLbl);
-        card.add(Box.createVerticalStrut(8));
-        card.add(whyLbl);
-        card.add(Box.createVerticalStrut(6));
-        card.add(trickLbl);
-
-        card.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                card.setBackground(StudioTheme.ACCENT);
-                card.setBorderColor(StudioTheme.BORDER_STRONG);
-            }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                card.setBackground(StudioTheme.CARD);
-                card.setBorderColor(StudioTheme.BORDER);
-            }
-
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                heldNotes.clear();
-                for (int m : chord.midiNotes()) {
-                    heldNotes.add(m);
-                }
-                controller.playChord(chord);
-                updateDisplay();
-            }
-        });
-        return card;
+        @Override
+        public void doLayout() {
+            int l = leftWidth(getWidth());
+            int x = getInsets().left;
+            int y = getInsets().top;
+            int h = getHeight() - y - getInsets().bottom;
+            left.setBounds(x, y, l, h);
+            right.setBounds(x + l + GAP, y, getWidth() - getInsets().right - x - l - GAP, h);
+        }
     }
 }
