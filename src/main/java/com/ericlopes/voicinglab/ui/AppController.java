@@ -815,25 +815,6 @@ public final class AppController implements AutoCloseable {
         notifyStateChanged();
     }
 
-    public Map<String, List<String>> getDiscoveredChords() {
-        synchronized (stateLock) {
-            Map<String, List<String>> copy = new LinkedHashMap<>();
-            for (Map.Entry<String, List<String>> entry : state.getDiscoveredChords().entrySet()) {
-                copy.put(entry.getKey(), List.copyOf(entry.getValue()));
-            }
-            return copy;
-        }
-    }
-
-    public void setDiscoveredChords(Map<String, List<String>> discovered) {
-        synchronized (stateLock) {
-            state.setDiscoveredChords(discovered == null ? Map.of() : discovered);
-            state.sanitize();
-        }
-        saveState();
-        notifyStateChanged();
-    }
-
     public int getCompletedWorkouts() {
         synchronized (stateLock) {
             return state.getCompletedWorkouts();

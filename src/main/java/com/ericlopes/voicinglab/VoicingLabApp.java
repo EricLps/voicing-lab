@@ -11,6 +11,8 @@ import com.ericlopes.voicinglab.theory.Hand;
 import com.ericlopes.voicinglab.theory.ModeId;
 import com.ericlopes.voicinglab.theory.NoteName;
 import com.ericlopes.voicinglab.theory.VoicingEngine;
+import com.ericlopes.voicinglab.theory.lessons.ExerciseKind;
+import com.ericlopes.voicinglab.theory.lessons.ExercisePicker;
 import com.ericlopes.voicinglab.ui.AppController;
 import com.ericlopes.voicinglab.ui.MainFrame;
 import com.ericlopes.voicinglab.ui.PianoDockPanel;
@@ -18,12 +20,15 @@ import com.ericlopes.voicinglab.ui.StudioTheme;
 import com.ericlopes.voicinglab.ui.ThemePreset;
 import com.ericlopes.voicinglab.ui.views.ArpeggioPanel;
 import com.ericlopes.voicinglab.ui.views.EarPanel;
+import com.ericlopes.voicinglab.ui.views.ExercisesPanel;
 import com.ericlopes.voicinglab.ui.views.GridPanel;
-import com.ericlopes.voicinglab.ui.views.InputPanel;
+import com.ericlopes.voicinglab.ui.views.HomePanel;
 import com.ericlopes.voicinglab.ui.views.JamPanel;
 import com.ericlopes.voicinglab.ui.views.LessonsPanel;
 import com.ericlopes.voicinglab.ui.views.MetronomePanel;
 import com.ericlopes.voicinglab.ui.views.ReharmPanel;
+import com.ericlopes.voicinglab.ui.views.TheoryPanel;
+import com.ericlopes.voicinglab.ui.views.TrailsPanel;
 import com.ericlopes.voicinglab.ui.views.VoiceLeadingPanel;
 import com.ericlopes.voicinglab.ui.views.WorkoutPanel;
 
@@ -63,7 +68,7 @@ public final class VoicingLabApp {
 
         SwingUtilities.invokeLater(() -> {
             AppController controller = new AppController();
-            StudioTheme.apply(controller.getThemePreset());
+            controller.restoreAppearance();
 
             Thread shutdownHook = new Thread(controller::close, "voicing-lab-shutdown");
             Runtime.getRuntime().addShutdownHook(shutdownHook);
@@ -82,16 +87,13 @@ public final class VoicingLabApp {
                     oldFrame.detachForRebuild();
                 }
                 MainFrame rebuilt = buildAndShowFrame(controller, shutdownHook, frameRef, currentMode, bounds, extendedState, dockCollapsed);
-                if (oldFrame != null) {
-                    rebuilt.getNavigation().restore(oldFrame.getNavigation().snapshot());
-                }
                 if (appearanceOpen) {
                     // The change came from this panel: keep it open so options can be compared.
                     SwingUtilities.invokeLater(rebuilt::openAppearance);
                 }
             });
 
-            buildAndShowFrame(controller, shutdownHook, frameRef, ModeId.LESSONS, null, JFrame.NORMAL, false);
+            buildAndShowFrame(controller, shutdownHook, frameRef, ModeId.HOME, null, JFrame.NORMAL, false);
         });
     }
 
@@ -114,7 +116,7 @@ public final class VoicingLabApp {
             }
         });
         registerAllViews(frame, controller);
-        frame.selectMode(initialMode == null ? ModeId.LESSONS : initialMode);
+        frame.selectMode(initialMode == null ? ModeId.HOME : initialMode);
         if (dockCollapsed) {
             frame.getPianoDock().setCollapsed(true);
         }
@@ -143,19 +145,52 @@ public final class VoicingLabApp {
             frame.selectMode(target);
         };
 
+        registerStudyViews(frame, controller);
         frame.registerView(ModeId.LESSONS, new LessonsPanel(controller, dock, frame::selectMode));
         frame.registerView(ModeId.GRID, new GridPanel(controller, dock, navigate));
         frame.registerView(ModeId.METRONOME, new MetronomePanel(controller, dock));
-        frame.registerView(ModeId.WORKOUT, new InputPanel(controller, dock, (rootOffset, quality) -> {
-            arpeggioPanel.loadSingleChord(rootOffset, quality);
-            frame.selectMode(ModeId.ARPEGGIO);
-        }));
         frame.registerView(ModeId.EAR, new EarPanel(controller, dock));
         frame.registerView(ModeId.ARPEGGIO, arpeggioPanel);
         frame.registerView(ModeId.VOICE_LEADING, new VoiceLeadingPanel(controller, dock));
         frame.registerView(ModeId.REHARM, new ReharmPanel(controller, dock, navigate));
         frame.registerView(ModeId.INPUT, new JamPanel(controller, dock));
         frame.registerView(ModeId.JAM, new WorkoutPanel(controller, dock));
+    }
+
+    /** Home, theory, exercises and trails send the user to one another. */
+    private static void registerStudyViews(MainFrame frame, AppController controller) {
+        PianoDockPanel dock = frame.getPianoDock();
+        AtomicReference<TheoryPanel> theory = new AtomicReference<>();
+        ExercisesPanel exercises = new ExercisesPanel(controller, dock, lesson -> {
+            if (lesson == ExercisesPanel.LESSON_INDEX) {
+                theory.get().showIndex();
+            } else {
+                theory.get().openLesson(lesson);
+            }
+            controller.switchMode(ModeId.THEORY);
+        });
+        theory.set(new TheoryPanel(controller, dock, lesson -> {
+            if (exercises.startExam(lesson)) {
+                controller.switchMode(ModeId.EXERCISES);
+            }
+        }));
+        TrailsPanel trails = new TrailsPanel(controller, dock, chord -> {
+            exercises.practise(ExerciseKind.TRAIL_CHORDS, chord.rootPc());
+            controller.switchMode(ModeId.EXERCISES);
+        });
+        HomePanel home = new HomePanel(controller, dock, item -> {
+            switch (item.target()) {
+                case THEORY_LESSON -> theory.get().openLesson(item.lesson());
+                case MIXED_EXERCISES -> exercises.practise(ExerciseKind.MIXED, ExercisePicker.ANY_TONIC);
+                case TRAIL -> trails.select(item.chord());
+                case VOICING_LESSON, EAR -> { }
+            }
+            controller.switchMode(item.target().mode());
+        });
+        frame.registerView(ModeId.HOME, home);
+        frame.registerView(ModeId.THEORY, theory.get());
+        frame.registerView(ModeId.EXERCISES, exercises);
+        frame.registerView(ModeId.WORKOUT, trails);
     }
 
     private static int runSelfTest() {

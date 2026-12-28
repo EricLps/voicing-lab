@@ -4,7 +4,7 @@ import com.ericlopes.voicinglab.ShellHarness;
 import com.ericlopes.voicinglab.persistence.StateRepository;
 import com.ericlopes.voicinglab.theory.Area;
 import com.ericlopes.voicinglab.theory.ModeId;
-import com.ericlopes.voicinglab.ui.views.InputPanel;
+import com.ericlopes.voicinglab.ui.views.TrailsPanel;
 import com.ericlopes.voicinglab.ui.views.JamPanel;
 import com.ericlopes.voicinglab.ui.views.WorkoutPanel;
 import org.junit.jupiter.api.AfterEach;
@@ -153,7 +153,7 @@ class ShellTest {
     @Test
     void trailsDetectorAndJamShowTheScreenTheyAreNamedAfter() throws Exception {
         onEdt(() -> {
-            assertInstanceOf(InputPanel.class, frame.getView(ModeId.WORKOUT));
+            assertInstanceOf(TrailsPanel.class, frame.getView(ModeId.WORKOUT));
             assertTrue(ModeId.WORKOUT.guideGoal().contains("18 acordes"));
             assertInstanceOf(JamPanel.class, frame.getView(ModeId.INPUT));
             assertTrue(ModeId.INPUT.guideGoal().contains("descubra o acorde"));
