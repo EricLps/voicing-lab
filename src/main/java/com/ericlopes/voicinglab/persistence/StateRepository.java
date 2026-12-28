@@ -53,7 +53,8 @@ public final class StateRepository {
 
     /**
      * Loads and sanitizes the persisted state, returning defaults if the file is missing,
-     * oversized, unreadable, or malformed.
+     * oversized, unreadable, or malformed. A file that cannot be understood is first copied aside, because
+     * the next save replaces it.
      */
     public AppState load() {
         AppState defaults = new AppState();
@@ -64,7 +65,11 @@ public final class StateRepository {
                 return defaults;
             }
             long fileSize = Files.size(path);
-            if (fileSize <= 0L || fileSize > MAX_STATE_BYTES) {
+            if (fileSize <= 0L) {
+                return defaults;
+            }
+            if (fileSize > MAX_STATE_BYTES) {
+                keepUnreadableFile();
                 return defaults;
             }
             byte[] bytes = readBounded(path, (int) MAX_STATE_BYTES);
@@ -78,8 +83,24 @@ public final class StateRepository {
             }
             loaded.sanitize();
             return loaded;
-        } catch (JsonParseException | IllegalStateException | IOException | SecurityException ex) {
+        } catch (JsonParseException | IllegalStateException ex) {
+            keepUnreadableFile();
             return defaults;
+        } catch (IOException | SecurityException ex) {
+            return defaults;
+        }
+    }
+
+    /** Copies the current file next to itself, one copy per content date, so nothing the user had is lost. */
+    private void keepUnreadableFile() {
+        try {
+            long stamp = Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toMillis();
+            Path copy = path.resolveSibling(path.getFileName() + ".unreadable-" + stamp);
+            if (!Files.exists(copy, LinkOption.NOFOLLOW_LINKS)) {
+                Files.copy(path, copy, StandardCopyOption.COPY_ATTRIBUTES, LinkOption.NOFOLLOW_LINKS);
+            }
+        } catch (IOException | SecurityException ignored) {
+            // Best effort: the application still opens with the defaults.
         }
     }
 

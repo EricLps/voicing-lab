@@ -183,4 +183,19 @@ class TheoryPersistenceTest {
             assertEquals("STRAIGHT", controller.getButtonShape());
         }
     }
+
+    @Test
+    void anUnreadableFileIsKeptAsideBeforeItIsReplaced(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("state.json");
+        String broken = "{\"keyPc\":5,\"completedLessons\":[\"m1-space\"";
+        Files.writeString(file, broken);
+        StateRepository repository = new StateRepository(file);
+        repository.save(repository.load());
+        repository.load();
+        try (var files = Files.list(dir)) {
+            List<Path> copies = files.filter(f -> !f.equals(file)).toList();
+            assertEquals(1, copies.size());
+            assertEquals(broken, Files.readString(copies.get(0)));
+        }
+    }
 }
