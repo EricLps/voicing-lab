@@ -157,6 +157,13 @@ public final class TrailSession {
                 .filter(t -> notes.stream().anyMatch(m -> Math.floorMod(m, 12) == t.pc())).count();
     }
 
+    /** Releases every pressed note. */
+    public void clearPressed() {
+        if (!done) {
+            pressed.clear();
+        }
+    }
+
     public List<Integer> pressed() {
         return pressed.view();
     }

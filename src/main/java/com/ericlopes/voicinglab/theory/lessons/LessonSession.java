@@ -88,6 +88,22 @@ public final class LessonSession {
         return true;
     }
 
+    /** Opens a lesson where the user left it: the card after the last solved challenge. */
+    public boolean resume(int index) {
+        if (!open(index)) {
+            return false;
+        }
+        if (!isCompleted(index)) {
+            for (int i = cardCount() - 1; i >= 0; i--) {
+                if (progress.isChallengeSolved(lesson, i)) {
+                    showCard(Math.min(i + 1, cardCount() - 1));
+                    break;
+                }
+            }
+        }
+        return true;
+    }
+
     /** Goes back to the index of lessons. */
     public void close() {
         lesson = null;
@@ -247,6 +263,14 @@ public final class LessonSession {
 
     private static int lowest(List<Integer> notes) {
         return notes.stream().mapToInt(Integer::intValue).min().orElseThrow();
+    }
+
+    /** Releases every pressed note of an unsolved challenge. */
+    public void clearPressed() {
+        if (!challengeJustSolved) {
+            pressed.clear();
+            message = "";
+        }
     }
 
     /** Pressed MIDI notes in the order they were played. */

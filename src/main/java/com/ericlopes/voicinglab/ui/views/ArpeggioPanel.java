@@ -226,19 +226,6 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
 
     // --- Entry points of the other screens ---
 
-    /** Opens one chord, given by its distance from the tonic, with a pattern that suits it. */
-    public void loadSingleChord(int rootOffset, ChordQuality quality) {
-        stop();
-        closePicker();
-        progressionMode = false;
-        singleOffset = NoteName.wrapPc(rootOffset);
-        singleQuality = quality == null ? ChordQuality.MAJ9 : quality;
-        singleOpening = VoicingStyle.ABERTO;
-        ArpeggioCatalog.byId(CurriculumCatalog.suggestArpPatternForBuilder(singleQuality).id())
-                .ifPresent(p -> selectPattern(p, Variation.ORIGINAL));
-        refresh();
-    }
-
     /** Opens the progression shared with Ritmo and Compor. */
     public void loadCustomSource() {
         stop();

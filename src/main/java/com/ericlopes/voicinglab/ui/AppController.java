@@ -11,13 +11,17 @@ import com.ericlopes.voicinglab.persistence.SavedChordEntry;
 import com.ericlopes.voicinglab.persistence.SavedMastery;
 import com.ericlopes.voicinglab.persistence.StateRepository;
 import com.ericlopes.voicinglab.theory.AccidentalMode;
+import com.ericlopes.voicinglab.theory.ChordQuality;
 import com.ericlopes.voicinglab.theory.ModeId;
 import com.ericlopes.voicinglab.theory.NotationStyle;
 import com.ericlopes.voicinglab.theory.NoteName;
 import com.ericlopes.voicinglab.theory.VoicedChord;
+import com.ericlopes.voicinglab.theory.lessons.ChordKey;
 import com.ericlopes.voicinglab.theory.lessons.ChordMastery;
 import com.ericlopes.voicinglab.theory.lessons.MasteryProgress;
+import com.ericlopes.voicinglab.theory.lessons.StudySessions;
 import com.ericlopes.voicinglab.theory.lessons.TheoryProgress;
+import com.ericlopes.voicinglab.theory.lessons.TrailQuality;
 
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -101,6 +105,7 @@ public final class AppController implements AutoCloseable {
     private final AppState state;
     private final TheoryProgress theoryProgress;
     private final ChordMastery chordMastery;
+    private final StudySessions studySessions;
     private final AudioEngine audioEngine;
     private final SoundFontLoader soundFontLoader;
     private final MidiInputManager midiManager;
@@ -120,7 +125,7 @@ public final class AppController implements AutoCloseable {
     private volatile Timer sequenceTimer;
 
     // Runtime UI state
-    private volatile ModeId currentMode = ModeId.LESSONS;
+    private volatile ModeId currentMode = ModeId.HOME;
     private volatile boolean zenMode;
     private volatile Consumer<ModeId> modeNavigator;
     private volatile Consumer<String> toastHandler;
@@ -142,10 +147,12 @@ public final class AppController implements AutoCloseable {
         this.state.sanitize();
         this.theoryProgress = new TheoryProgress(state.getCompletedTheoryLessons(), state.getSolvedChallenges(),
                 state.isTheoryFreeMode(), this::persistTheoryProgress);
+        creditDiscoveredChords(state);
         Map<String, MasteryProgress> savedMastery = new LinkedHashMap<>();
         state.getChordMastery().forEach((id, m) -> savedMastery.put(id,
                 new MasteryProgress(m.getMemory(), m.getProgression(), m.getExercises())));
         this.chordMastery = new ChordMastery(savedMastery, this::persistChordMastery);
+        this.studySessions = new StudySessions(theoryProgress, chordMastery);
 
         this.soundFontLoader = new SoundFontLoader();
         this.sfLoaderExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -331,6 +338,13 @@ public final class AppController implements AutoCloseable {
             ThemePreset preset = getThemePreset();
             runOnEdt(() -> applier.accept(preset));
         }
+    }
+
+    /** Puts the saved theme, font and button shape in {@link StudioTheme}, before the first window is built. */
+    public void restoreAppearance() {
+        StudioTheme.setFontChoice(FontChoice.fromName(getFontId()));
+        StudioTheme.setButtonShape(ButtonShape.fromId(getButtonShape()));
+        StudioTheme.apply(getThemePreset());
     }
 
     public ModeId getCurrentMode() {
@@ -632,6 +646,32 @@ public final class AppController implements AutoCloseable {
         return chordMastery;
     }
 
+    /** Running lesson, exercise and trail sessions, shared by every window built on this controller. */
+    public StudySessions getStudySessions() {
+        return studySessions;
+    }
+
+    /**
+     * Earlier versions only kept which trail chords had been played once. Each of those is worth one recall from
+     * memory, never more, and the credit is given a single time. The old list stays in the file.
+     */
+    private static void creditDiscoveredChords(AppState state) {
+        if (state.isDiscoveriesMigrated()) {
+            return;
+        }
+        Map<String, SavedMastery> mastery = new LinkedHashMap<>(state.getChordMastery());
+        state.getDiscoveredChords().forEach((root, qualities) -> {
+            for (String quality : qualities) {
+                ChordQuality.fromKey(quality).flatMap(TrailQuality::fromChordQuality)
+                        .flatMap(q -> ChordKey.parse(root + "-" + q.key()))
+                        .ifPresent(key -> mastery.merge(key.id(), new SavedMastery(1, 0, 0), (known, credit) ->
+                                new SavedMastery(Math.max(1, known.getMemory()), known.getProgression(), known.getExercises())));
+            }
+        });
+        state.setChordMastery(mastery);
+        state.setDiscoveriesMigrated(true);
+    }
+
     private void persistTheoryProgress() {
         synchronized (stateLock) {
             state.setCompletedTheoryLessons(new ArrayList<>(theoryProgress.completedLessons()));
@@ -669,6 +709,33 @@ public final class AppController implements AutoCloseable {
             Map<String, String> screens = new LinkedHashMap<>(state.getLastScreens());
             screens.put(area, screen);
             state.setLastScreens(screens);
+            state.sanitize();
+        }
+        saveState();
+    }
+
+    /** Id of the voicing lesson last studied; empty before the first one. */
+    public String getVoicingLesson() {
+        synchronized (stateLock) {
+            return state.getVoicingLesson();
+        }
+    }
+
+    /** Index of the chord last studied inside {@link #getVoicingLesson()}. */
+    public int getVoicingChord() {
+        synchronized (stateLock) {
+            return state.getVoicingChord();
+        }
+    }
+
+    /** Remembers where the user is in Aulas. Views are not notified. */
+    public void setVoicingPosition(String lessonId, int chordIndex) {
+        synchronized (stateLock) {
+            if (Objects.equals(lessonId, state.getVoicingLesson()) && chordIndex == state.getVoicingChord()) {
+                return;
+            }
+            state.setVoicingLesson(lessonId);
+            state.setVoicingChord(chordIndex);
             state.sanitize();
         }
         saveState();
@@ -742,25 +809,6 @@ public final class AppController implements AutoCloseable {
     public void setCustomMetroChords(List<SavedChordEntry> entries) {
         synchronized (stateLock) {
             state.setCustomMetroChords(entries == null ? List.of() : entries);
-            state.sanitize();
-        }
-        saveState();
-        notifyStateChanged();
-    }
-
-    public Map<String, List<String>> getDiscoveredChords() {
-        synchronized (stateLock) {
-            Map<String, List<String>> copy = new LinkedHashMap<>();
-            for (Map.Entry<String, List<String>> entry : state.getDiscoveredChords().entrySet()) {
-                copy.put(entry.getKey(), List.copyOf(entry.getValue()));
-            }
-            return copy;
-        }
-    }
-
-    public void setDiscoveredChords(Map<String, List<String>> discovered) {
-        synchronized (stateLock) {
-            state.setDiscoveredChords(discovered == null ? Map.of() : discovered);
             state.sanitize();
         }
         saveState();

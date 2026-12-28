@@ -43,6 +43,9 @@ import java.util.Set;
  * xvfb-run -a java -cp target/classes:target/test-classes:FLATLAF:GSON \
  *     com.ericlopes.voicinglab.ShellHarness [MODE:THEME:WxH[:button name[>button name]...]]...
  * </pre>
+ *
+ * Several actions are separated by {@code >}; {@code @60} plays a note. {@code -Dshots.state=FILE} starts from a
+ * copy of a saved state.
  */
 public final class ShellHarness {
 
@@ -237,8 +240,12 @@ public final class ShellHarness {
         if (parts.length > 5) {
             StudioTheme.setFontChoice(FontChoice.fromName(parts[5]));
         }
-        AppController controller = new AppController(
-                new StateRepository(Files.createTempDirectory("shots").resolve("state.json")), new SilentAudio());
+        Path state = Files.createTempDirectory("shots").resolve("state.json");
+        String saved = System.getProperty("shots.state");
+        if (saved != null) {
+            Files.copy(Path.of(saved), state);
+        }
+        AppController controller = new AppController(new StateRepository(state), new SilentAudio());
         MainFrame[] frame = new MainFrame[1];
         SwingUtilities.invokeAndWait(() -> {
             controller.setThemePreset(ThemePreset.valueOf(parts[1]));
@@ -254,8 +261,14 @@ public final class ShellHarness {
         });
         Thread.sleep(500);
         if (parts.length > 3 && !parts[3].isEmpty()) {
-            for (String name : parts[3].split(">")) {
-                SwingUtilities.invokeAndWait(() -> findButton(frame[0].getRootPane(), name).doClick());
+            for (String action : parts[3].split(">")) {
+                SwingUtilities.invokeAndWait(() -> {
+                    if (action.startsWith("@")) {
+                        controller.dispatchNoteOn(Integer.parseInt(action.substring(1)), 100);
+                    } else {
+                        findButton(frame[0].getRootPane(), action).doClick();
+                    }
+                });
                 Thread.sleep(300);
             }
         }

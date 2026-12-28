@@ -197,6 +197,11 @@ public final class MainFrame extends JFrame {
                 noteOff(midi);
             }
         });
+        for (Area area : Area.values()) {
+            String saved = controller.getLastScreen(area.name(), "");
+            area.modes().stream().filter(m -> m.name().equals(saved)).forEach(m -> navigation.restore(Map.of(area, m)));
+        }
+        navigation.setListener((area, mode) -> controller.setLastScreen(area.name(), mode.name()));
         controller.addStateListener(stateListener);
         controller.addMidiStatusListener(midiStatusListener);
 
@@ -267,7 +272,7 @@ public final class MainFrame extends JFrame {
         return pianoDock;
     }
 
-    /** Last screen of each area. Persistence can restore it and listen for changes. */
+    /** Last screen of each area, restored from and saved to the controller. */
     public NavigationMemory getNavigation() {
         return navigation;
     }
@@ -294,6 +299,7 @@ public final class MainFrame extends JFrame {
             // What the previous screen lit does not belong to the next one.
             pianoDock.clearMarks();
             pianoDock.setStageVisible(true);
+            pianoDock.setHandLabels(true);
         }
 
         controller.setCurrentModeInternal(mode);

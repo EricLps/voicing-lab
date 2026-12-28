@@ -156,6 +156,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
     @Override
     public void onModeShown() {
         refresh();
+        moveTo(moduleIndex, chordIndex);
     }
 
     @Override
@@ -228,17 +229,32 @@ public final class LessonsPanel extends JPanel implements ModeView {
     // --- Actions ---
 
     private void openModule(int index) {
-        moduleIndex = index;
-        chordIndex = 0;
+        moveTo(index, 0);
         startChord();
         refresh();
     }
 
     private void openChord(int index) {
-        chordIndex = index;
+        moveTo(moduleIndex, index);
         startChord();
         refresh();
         play();
+    }
+
+    private void moveTo(int module, int chord) {
+        moduleIndex = module;
+        chordIndex = chord;
+        controller.setVoicingPosition(modules.get(module).id(), chord);
+    }
+
+    /** Follows the saved position, which the home screen also changes. */
+    private void restorePosition() {
+        for (int i = 0; i < modules.size(); i++) {
+            if (modules.get(i).id().equals(controller.getVoicingLesson())) {
+                moduleIndex = i;
+                chordIndex = Math.max(0, Math.min(controller.getVoicingChord(), modules.get(i).chords().size() - 1));
+            }
+        }
     }
 
     private void startChord() {
@@ -305,6 +321,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
 
     @Override
     public void refresh() {
+        restorePosition();
         LessonModule module = module();
         moduleDropdown.setSelectedIndex(moduleIndex);
 

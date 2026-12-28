@@ -147,6 +147,14 @@ public final class PianoDockPanel extends JPanel {
         return collapsed;
     }
 
+    /** Shows which side of the keyboard belongs to each hand. Turned back on when the screen changes. */
+    public void setHandLabels(boolean show) {
+        if (canvas.handLabels != show) {
+            canvas.handLabels = show;
+            canvas.repaint();
+        }
+    }
+
     /** Uses the low version of the dock, for short windows. */
     public void setCompact(boolean compact) {
         if (canvas.compact != compact) {
@@ -332,6 +340,7 @@ public final class PianoDockPanel extends JPanel {
 
         private boolean compact;
         private boolean stageVisible = true;
+        private boolean handLabels = true;
         private boolean showNotes = true;
         private boolean showQwerty = true;
         private int lastWidth = -1;
@@ -500,8 +509,8 @@ public final class PianoDockPanel extends JPanel {
                 centers[i] = (int) Math.round(keyRects[list.get(i).midi() - MIN_MIDI].getCenterX());
             }
 
-            boolean leftFree = true;
-            boolean rightFree = true;
+            boolean leftFree = handLabels;
+            boolean rightFree = handLabels;
             FontMetrics label = g2.getFontMetrics(StudioTheme.FONT_UI_SM);
             int leftEdge = 16 + label.stringWidth(LEFT_TEXT) + 8;
             int rightEdge = getWidth() - 16 - label.stringWidth(RIGHT_TEXT) - 8;
