@@ -19,6 +19,8 @@
         <flatlaf.version>3.5.4</flatlaf.version>
         <gson.version>2.11.0</gson.version>
         <junit.version>5.11.4</junit.version>
+        <!-- Window tests only run with a display; without one they are reported as skipped. -->
+        <test.headless>true</test.headless>
     </properties>
 
     <dependencies>
@@ -61,7 +63,7 @@
                 <version>3.5.2</version>
                 <configuration>
                     <systemPropertyVariables>
-                        <java.awt.headless>true</java.awt.headless>
+                        <java.awt.headless>${test.headless}</java.awt.headless>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -102,4 +104,18 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>display</id>
+            <activation>
+                <property>
+                    <name>env.DISPLAY</name>
+                </property>
+            </activation>
+            <properties>
+                <test.headless>false</test.headless>
+            </properties>
+        </profile>
+    </profiles>
 </project>
