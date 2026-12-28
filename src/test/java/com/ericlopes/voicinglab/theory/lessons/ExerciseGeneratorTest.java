@@ -81,6 +81,16 @@ class ExerciseGeneratorTest {
     }
 
     @Test
+    void aSemitoneIsNamedLikeTheKeyBeginnersSee() {
+        for (int tonic = 0; tonic < 12; tonic++) {
+            Exercise exercise = generator.generate(ExerciseKind.STEPS, 1, tonic);
+            LessonTone answer = exercise.steps().get(0).tones().get(0);
+            assertEquals(DegreeSpeller.keyName(tonic + 1 == 12 ? 0 : tonic + 1), answer.name());
+            assertEquals((tonic + 1) % 12, answer.pc());
+        }
+    }
+
+    @Test
     void detailsChooseWhatTheirLabelSays() {
         for (int tonic = 0; tonic < 12; tonic++) {
             String key = DegreeSpeller.keyName(tonic);

@@ -155,9 +155,11 @@ public final class ExerciseGenerator {
 
     private Exercise steps(int detail, int pc, String tonic) {
         boolean whole = detail == 0 ? random.nextBoolean() : detail == 2;
+        // Measured in keys, not in letters: the neighbour of Gb is G here, never Abb.
+        String semitone = tonic.endsWith("b") ? "#1" : "b2";
         return single((whole ? "Um tom" : "Um semitom") + " acima de " + tonic,
                 "A nota de partida está marcada no teclado.",
-                ExerciseStep.of(pc, tonic, whole ? "2" : "b2", "").withMarkedRoot());
+                ExerciseStep.of(pc, tonic, whole ? "2" : semitone, "").withMarkedRoot());
     }
 
     private Exercise interval(int detail, int pc, String tonic) {
