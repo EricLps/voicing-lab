@@ -57,7 +57,7 @@ public final class ReharmEngine {
 
         int r = NoteName.wrapPc(rootPc);
         int deg = NoteName.wrapPc(r - keyPc);
-        String origSymbol = q.formatSymbol(r, safeAcc, safeNot);
+        String origSymbol = q.formatSymbol(NoteName.rootInKey(keyPc, r, safeAcc), safeNot);
 
         if (safeStyle == ReharmStyle.ORIG) {
             return new ReharmBar(r, q, origSymbol, r, q, "Original sem alteração.", false);
@@ -256,8 +256,15 @@ public final class ReharmEngine {
                 VoicingEngine.clampMidi(n4)
         };
         List<String> rhLabels = new ArrayList<>(rhFill.length);
-        for (int m : rhFill) {
-            rhLabels.add(NoteName.midiToLabel(m, safeAcc));
+        String fromName = NoteName.format(fromR, safeAcc);
+        String toName = NoteName.format(toR, safeAcc);
+        for (int i = 0; i < rhFill.length; i++) {
+            boolean leaving = i < 2;
+            int root = leaving ? fromR : toR;
+            ChordQuality q = leaving ? fromQ : toQ;
+            String degree = q.labelForOffset(NoteName.wrapPc(rhFill[i] - root));
+            String name = NoteName.spellDegree(leaving ? fromName : toName, degree, rhFill[i]);
+            rhLabels.add(NoteName.withOctave(name, rhFill[i]));
         }
 
         return List.of(

@@ -57,7 +57,9 @@ public final class VoiceLeadingEngine {
         VoicedChord chordA = VoicingEngine.applyVoicing(
                 rootA, pair.fromQuality(), VoicingStyle.ABERTO, safeAcc, safeNot, pair.fromRoman(), null
         );
-        VoicedChord chordB = buildOptimalTarget(chordA, rootB, pair.toQuality(), pair.toRoman(), safeAcc, safeNot);
+        VoicedChord chordB = buildOptimalTarget(
+                chordA, NoteName.rootFromRoman(pair.toRoman(), rootB, safeAcc), pair.toQuality(), pair.toRoman(), safeNot
+        );
 
         List<VoiceLink> links = matchVoices(chordA.tones(), chordB.tones());
 
@@ -83,12 +85,12 @@ public final class VoiceLeadingEngine {
 
     private static VoicedChord buildOptimalTarget(
             VoicedChord chordA,
-            int rootB,
+            String rootNameB,
             ChordQuality qB,
             String romanB,
-            AccidentalMode acc,
             NotationStyle not
     ) {
+        int rootB = NoteName.parseNotePc(rootNameB);
         int[] lhOffB = qB.lhOffsetsRaw();
         int[] rhOffB = qB.rhOffsetsRaw();
 
@@ -201,21 +203,21 @@ public final class VoiceLeadingEngine {
         }
 
         if (!found) {
-            return VoicingEngine.applyVoicing(rootB, qB, VoicingStyle.ABERTO, acc, not, romanB, null);
+            return VoicingEngine.applyVoicing(rootNameB, qB, VoicingStyle.ABERTO, not, romanB, null);
         }
 
         List<ChordTone> tones = new ArrayList<>(5);
         int offLh0 = NoteName.wrapPc(bestLh0 - rootB);
         int offLh1 = NoteName.wrapPc(bestLh1 - rootB);
-        tones.add(VoicingEngine.makeTone(bestLh0, rootB, resolvePreferredOffset(qB, offLh0, lhOffB[0]), qB, acc, Hand.LH));
-        tones.add(VoicingEngine.makeTone(bestLh1, rootB, resolvePreferredOffset(qB, offLh1, lhOffB[1]), qB, acc, Hand.LH));
+        tones.add(VoicingEngine.makeTone(bestLh0, rootB, resolvePreferredOffset(qB, offLh0, lhOffB[0]), qB, rootNameB, Hand.LH));
+        tones.add(VoicingEngine.makeTone(bestLh1, rootB, resolvePreferredOffset(qB, offLh1, lhOffB[1]), qB, rootNameB, Hand.LH));
 
         int offRh0 = NoteName.wrapPc(bestRh0 - rootB);
         int offRh1 = NoteName.wrapPc(bestRh1 - rootB);
         int offRh2 = NoteName.wrapPc(bestRh2 - rootB);
-        tones.add(VoicingEngine.makeTone(bestRh0, rootB, resolvePreferredOffset(qB, offRh0, offRh0), qB, acc, Hand.RH));
-        tones.add(VoicingEngine.makeTone(bestRh1, rootB, resolvePreferredOffset(qB, offRh1, offRh1), qB, acc, Hand.RH));
-        tones.add(VoicingEngine.makeTone(bestRh2, rootB, resolvePreferredOffset(qB, offRh2, offRh2), qB, acc, Hand.RH));
+        tones.add(VoicingEngine.makeTone(bestRh0, rootB, resolvePreferredOffset(qB, offRh0, offRh0), qB, rootNameB, Hand.RH));
+        tones.add(VoicingEngine.makeTone(bestRh1, rootB, resolvePreferredOffset(qB, offRh1, offRh1), qB, rootNameB, Hand.RH));
+        tones.add(VoicingEngine.makeTone(bestRh2, rootB, resolvePreferredOffset(qB, offRh2, offRh2), qB, rootNameB, Hand.RH));
         tones.sort(Comparator.comparingInt(ChordTone::midi));
 
         int[] midiNotes = new int[tones.size()];
@@ -239,7 +241,7 @@ public final class VoiceLeadingEngine {
                 rootB,
                 qB,
                 VoicingStyle.ABERTO,
-                qB.formatSymbol(rootB, acc, not),
+                qB.formatSymbol(rootNameB, not),
                 qB.formula(),
                 qB.vibe(),
                 qB.styles(),

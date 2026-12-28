@@ -26,8 +26,11 @@ public final class VoicingEngine {
      * non-overlapping, strictly inside [{@link NoteName#PIANO_MIN}, {@link NoteName#PIANO_MAX}].
      */
     public static List<ChordTone> buildTeacherTwoHandTones(int rootPc, ChordQuality q, AccidentalMode acc) {
+        return buildTeacherTwoHandTones(rootPc, q, NoteName.format(rootPc, acc));
+    }
+
+    private static List<ChordTone> buildTeacherTwoHandTones(int rootPc, ChordQuality q, String rootName) {
         Objects.requireNonNull(q, "quality");
-        AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
         int rootMod = NoteName.wrapPc(rootPc);
         int[] lhOff = q.lhOffsetsRaw();
         int[] rhOff = q.rhOffsetsRaw();
@@ -93,14 +96,18 @@ public final class VoicingEngine {
 
         List<ChordTone> tones = new ArrayList<>(5);
         for (int i = 0; i < bestLh.length; i++) {
-            tones.add(makeTone(bestLh[i], rootMod, lhOff[i], q, safeAcc, Hand.LH));
+            tones.add(makeTone(bestLh[i], rootMod, lhOff[i], q, rootName, Hand.LH));
         }
         for (int i = 0; i < bestRh.length; i++) {
-            tones.add(makeTone(bestRh[i], rootMod, rhOff[i], q, safeAcc, Hand.RH));
+            tones.add(makeTone(bestRh[i], rootMod, rhOff[i], q, rootName, Hand.RH));
         }
         return tones;
     }
 
+    /**
+     * Realizes a chord. The root is spelled from the roman numeral when there is one, otherwise by the
+     * accidental mode; every other note takes the letter of its degree above that root.
+     */
     public static VoicedChord applyVoicing(
             int rootPc,
             ChordQuality q,
@@ -110,21 +117,36 @@ public final class VoicingEngine {
             String roman,
             String tipOverride
     ) {
+        return applyVoicing(NoteName.rootFromRoman(roman, rootPc, acc), q, style, not, roman, tipOverride);
+    }
+
+    /**
+     * Realizes a chord over an already spelled root, such as {@code "F#"} or {@code "Cb"}.
+     */
+    public static VoicedChord applyVoicing(
+            String rootName,
+            ChordQuality q,
+            VoicingStyle style,
+            NotationStyle not,
+            String roman,
+            String tipOverride
+    ) {
         Objects.requireNonNull(q, "quality");
         VoicingStyle safeStyle = style == null ? VoicingStyle.ABERTO : style;
-        AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
-        NotationStyle safeNot = not == null ? NotationStyle.BR : not;
-        int rootMod = NoteName.wrapPc(rootPc);
+        int rootMod = NoteName.parseNotePc(rootName);
+        if (rootMod < 0) {
+            throw new IllegalArgumentException("Not a note name: " + rootName);
+        }
 
         List<ChordTone> tones = switch (safeStyle) {
-            case ABERTO -> buildTeacherTwoHandTones(rootMod, q, safeAcc);
-            case FECHADO -> buildClosedTones(rootMod, q, safeAcc, 0);
-            case DROP2 -> buildDrop2Tones(rootMod, q, safeAcc);
-            case ROOTLESS -> buildRootlessTones(rootMod, q, safeAcc);
-            case INVERSAO -> buildClosedTones(rootMod, q, safeAcc, q == ChordQuality.MAJ7_OVER_3 ? 2 : 1);
+            case ABERTO -> buildTeacherTwoHandTones(rootMod, q, rootName);
+            case FECHADO -> buildClosedTones(rootMod, q, rootName, 0);
+            case DROP2 -> buildDrop2Tones(rootMod, q, rootName);
+            case ROOTLESS -> buildRootlessTones(rootMod, q, rootName);
+            case INVERSAO -> buildClosedTones(rootMod, q, rootName, q == ChordQuality.MAJ7_OVER_3 ? 2 : 1);
         };
 
-        tones = sanitizeTones(tones, rootMod, q, safeAcc);
+        tones = sanitizeTones(tones, rootMod, q, rootName);
 
         int[] midiNotes = new int[tones.size()];
         List<String> noteNames = new ArrayList<>(tones.size());
@@ -143,7 +165,7 @@ public final class VoicingEngine {
             }
         }
 
-        String symbol = q.formatSymbol(rootMod, safeAcc, safeNot);
+        String symbol = q.formatSymbol(rootName, not);
         String tip = (tipOverride != null && !tipOverride.isBlank()) ? tipOverride : q.tip();
 
         return new VoicedChord(
@@ -164,16 +186,16 @@ public final class VoicingEngine {
         );
     }
 
-    static ChordTone makeTone(int midi, int rootMod, int rawOffset, ChordQuality q, AccidentalMode acc, Hand hand) {
+    static ChordTone makeTone(int midi, int rootMod, int rawOffset, ChordQuality q, String rootName, Hand hand) {
         int pc = NoteName.wrapPc(midi);
         String label = q.labelForOffset(rawOffset);
         ToneRole role = q.roleForOffset(rawOffset);
-        String name = NoteName.format(pc, acc);
-        String fullName = NoteName.midiToLabel(midi, acc);
+        String name = NoteName.spellDegree(rootName, label, pc);
+        String fullName = NoteName.withOctave(name, midi);
         return new ChordTone(midi, pc, rawOffset, label, role, name, fullName, hand);
     }
 
-    private static List<ChordTone> buildClosedTones(int rootMod, ChordQuality q, AccidentalMode acc, int inversion) {
+    private static List<ChordTone> buildClosedTones(int rootMod, ChordQuality q, String rootName, int inversion) {
         int[] pcOffsets = q.uniquePitchClassOffsetsRaw();
         int[] midis = new int[pcOffsets.length];
         int anchor = 60 + rootMod;
@@ -208,12 +230,12 @@ public final class VoicingEngine {
         for (int i = 0; i < midis.length; i++) {
             int off = NoteName.wrapPc(midis[i] - rootMod);
             Hand hand = i == 0 ? Hand.LH : Hand.RH;
-            tones.add(makeTone(midis[i], rootMod, off, q, acc, hand));
+            tones.add(makeTone(midis[i], rootMod, off, q, rootName, hand));
         }
         return tones;
     }
 
-    private static List<ChordTone> buildDrop2Tones(int rootMod, ChordQuality q, AccidentalMode acc) {
+    private static List<ChordTone> buildDrop2Tones(int rootMod, ChordQuality q, String rootName) {
         int[] pcOffsets = q.uniquePitchClassOffsetsRaw();
         int[] midis = new int[pcOffsets.length];
         int anchor = 60 + rootMod;
@@ -242,12 +264,12 @@ public final class VoicingEngine {
         for (int i = 0; i < midis.length; i++) {
             int off = NoteName.wrapPc(midis[i] - rootMod);
             Hand hand = i < lhCount ? Hand.LH : Hand.RH;
-            tones.add(makeTone(midis[i], rootMod, off, q, acc, hand));
+            tones.add(makeTone(midis[i], rootMod, off, q, rootName, hand));
         }
         return tones;
     }
 
-    private static List<ChordTone> buildRootlessTones(int rootMod, ChordQuality q, AccidentalMode acc) {
+    private static List<ChordTone> buildRootlessTones(int rootMod, ChordQuality q, String rootName) {
         int[] pcOffsets = q.uniquePitchClassOffsetsRaw();
         List<Integer> filtered = new ArrayList<>(pcOffsets.length);
         for (int off : pcOffsets) {
@@ -289,7 +311,7 @@ public final class VoicingEngine {
         for (int i = 0; i < midis.length; i++) {
             int off = NoteName.wrapPc(midis[i] - rootMod);
             Hand hand = (midis.length <= 2 || i < split) ? Hand.LH : Hand.RH;
-            tones.add(makeTone(midis[i], rootMod, off, q, acc, hand));
+            tones.add(makeTone(midis[i], rootMod, off, q, rootName, hand));
         }
         return tones;
     }
@@ -333,7 +355,7 @@ public final class VoicingEngine {
         }
     }
 
-    private static List<ChordTone> sanitizeTones(List<ChordTone> raw, int rootMod, ChordQuality q, AccidentalMode acc) {
+    private static List<ChordTone> sanitizeTones(List<ChordTone> raw, int rootMod, ChordQuality q, String rootName) {
         List<ChordTone> sorted = new ArrayList<>(raw);
         sorted.sort(Comparator.comparingInt(ChordTone::midi));
 
@@ -348,7 +370,7 @@ public final class VoicingEngine {
             if (clamped == t.midi()) {
                 result.add(t);
             } else {
-                result.add(makeTone(clamped, rootMod, t.offset(), q, acc, t.hand()));
+                result.add(makeTone(clamped, rootMod, t.offset(), q, rootName, t.hand()));
             }
         }
         return result;

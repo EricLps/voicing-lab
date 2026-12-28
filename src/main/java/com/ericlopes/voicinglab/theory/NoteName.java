@@ -1,5 +1,7 @@
 package com.ericlopes.voicinglab.theory;
 
+import java.util.Locale;
+
 /**
  * Pitch-class formatting, MIDI note naming, parsing, and safe chord symbol splitting.
  */
@@ -21,6 +23,8 @@ public final class NoteName {
     };
 
     private static final int MAX_SYMBOL_LENGTH = 64;
+    private static final String LETTERS = "CDEFGAB";
+    private static final int[] DIATONIC_STEP = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};
 
     private NoteName() {
     }
@@ -53,6 +57,116 @@ public final class NoteName {
     public static String midiToLabel(int midi, AccidentalMode mode) {
         int octave = Math.floorDiv(midi, 12) - 1;
         return format(midi, mode) + octave;
+    }
+
+    /**
+     * Names a pitch class with the letter found {@code step} letters above the reference note
+     * (0 = same letter, 2 = a third, 6 = a seventh), adding as many accidentals as needed.
+     * A third above A is always some kind of C, so {@code spell("A", 2, 1)} is C#, never Db.
+     */
+    public static String spell(String referenceName, int step, int pc) {
+        int index = Math.floorMod(LETTERS.indexOf(letterOf(referenceName)) + step, 7);
+        char letter = LETTERS.charAt(index);
+        int delta = Math.floorMod(pc - letterToBasePc(letter) + 6, 12) - 6;
+        return letter + (delta >= 0 ? "#".repeat(delta) : "b".repeat(-delta));
+    }
+
+    /**
+     * Names a chord tone from its degree label ({@code "b3"}, {@code "7M"}, {@code "#11"}).
+     * Labels without a number fall back to the plain spelling of the given mode.
+     */
+    public static String spellDegree(String rootName, String degreeLabel, int pc) {
+        int degree = 0;
+        for (int i = 0; i < degreeLabel.length(); i++) {
+            char c = degreeLabel.charAt(i);
+            if (c >= '0' && c <= '9') {
+                degree = degree * 10 + (c - '0');
+            } else if (degree > 0) {
+                break;
+            }
+        }
+        if (degree == 0) {
+            return format(pc, rootName.indexOf('#') > 0 ? AccidentalMode.SHARP : AccidentalMode.FLAT);
+        }
+        return spell(rootName, degree - 1, pc);
+    }
+
+    /**
+     * Names a chord root inside a key. Scale degrees always take the letter of the major scale;
+     * chromatic roots are a lowered degree in {@link AccidentalMode#FLAT} (bII, bIII, bV, bVI, bVII)
+     * and the plain sharp-side name in {@link AccidentalMode#SHARP}. The tonic follows the chosen mode.
+     */
+    public static String rootInKey(int keyPc, int rootPc, AccidentalMode mode) {
+        int offset = wrapPc(rootPc - keyPc);
+        int step = DIATONIC_STEP[offset];
+        if (step < 0) {
+            if (mode == AccidentalMode.SHARP) {
+                return format(rootPc, mode);
+            }
+            step = DIATONIC_STEP[offset + 1];
+        }
+        return spell(format(keyPc, mode), step, rootPc);
+    }
+
+    /**
+     * Names a chord root from its roman numeral, which identifies both the key and the letter:
+     * a {@code iii} on pitch class 6 belongs to D major and is F#, a {@code bII7} on 1 belongs to C and is Db.
+     * Without a usable numeral (blank, or relative to another chord as in {@code V7/ii}) the mode decides.
+     */
+    public static String rootFromRoman(String roman, int rootPc, AccidentalMode mode) {
+        String s = roman == null ? "" : roman.trim();
+        int slash = s.indexOf('/');
+        if (slash >= 0 && (slash == s.length() - 1 || !Character.isDigit(s.charAt(slash + 1)))) {
+            return format(rootPc, mode);
+        }
+        int pos = 0;
+        int alteration = 0;
+        if (s.startsWith("b")) {
+            alteration = -1;
+            pos = 1;
+        } else if (s.startsWith("#")) {
+            alteration = 1;
+            pos = 1;
+        }
+        int end = pos;
+        while (end < s.length() && "IViv".indexOf(s.charAt(end)) >= 0) {
+            end++;
+        }
+        int step = switch (s.substring(pos, end).toUpperCase(Locale.ROOT)) {
+            case "I" -> 0;
+            case "II" -> 1;
+            case "III" -> 2;
+            case "IV" -> 3;
+            case "V" -> 4;
+            case "VI" -> 5;
+            case "VII" -> 6;
+            default -> -1;
+        };
+        if (step < 0) {
+            return format(rootPc, mode);
+        }
+        int tonicPc = rootPc - letterToBasePc(LETTERS.charAt(step)) - alteration;
+        return spell(format(tonicPc, mode), step, rootPc);
+    }
+
+    /**
+     * Adds the octave to an already spelled note. The octave belongs to the letter, so MIDI 59 is
+     * both B3 and Cb4.
+     */
+    public static String withOctave(String name, int midi) {
+        int accidentals = 0;
+        for (int i = 1; i < name.length(); i++) {
+            accidentals += name.charAt(i) == '#' ? 1 : -1;
+        }
+        return name + (Math.floorDiv(midi - accidentals, 12) - 1);
+    }
+
+    private static char letterOf(String name) {
+        char letter = name == null || name.isEmpty() ? 0 : Character.toUpperCase(name.charAt(0));
+        if (letterToBasePc(letter) < 0) {
+            throw new IllegalArgumentException("Not a note name: " + name);
+        }
+        return letter;
     }
 
     /**
@@ -109,6 +223,10 @@ public final class NoteName {
             char c = s.charAt(rootEnd);
             if (c == 'b' || c == '#' || c == '\u266D' || c == '\u266F') {
                 rootEnd++;
+                // Theoretical roots such as Bbb or F##.
+                if (rootEnd < s.length() && s.charAt(rootEnd) == c) {
+                    rootEnd++;
+                }
             }
         }
         String root = Character.toUpperCase(first) + normalizeAccidentals(s.substring(1, rootEnd));
@@ -145,18 +263,21 @@ public final class NoteName {
 
     private static boolean isSimpleNoteName(String candidate) {
         int len = candidate.length();
-        if (len < 1 || len > 2) {
+        if (len < 1 || len > 3) {
             return false;
         }
         char letter = candidate.charAt(0);
         if (letter < 'A' || letter > 'G') {
             return false;
         }
-        if (len == 2) {
-            char acc = candidate.charAt(1);
-            return acc == 'b' || acc == '#' || acc == '\u266D' || acc == '\u266F';
+        if (len == 1) {
+            return true;
         }
-        return true;
+        char acc = candidate.charAt(1);
+        if (len == 3 && candidate.charAt(2) != acc) {
+            return false;
+        }
+        return acc == 'b' || acc == '#' || acc == '\u266D' || acc == '\u266F';
     }
 
     private static String normalizeAccidentals(String s) {

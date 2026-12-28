@@ -340,11 +340,18 @@ public enum ChordQuality {
 
     public String formatSymbol(int rootPc, AccidentalMode acc, NotationStyle not) {
         AccidentalMode safeAcc = acc == null ? AccidentalMode.FLAT : acc;
+        return formatSymbol(NoteName.format(rootPc, safeAcc), not);
+    }
+
+    /**
+     * Formats the symbol over an already spelled root, such as one from
+     * {@link NoteName#rootInKey(int, int, AccidentalMode)}.
+     */
+    public String formatSymbol(String rootName, NotationStyle not) {
         NotationStyle safeNot = not == null ? NotationStyle.BR : not;
-        String rootName = NoteName.format(rootPc, safeAcc);
         if (this == MAJ7_OVER_3) {
             String baseSuffix = safeNot == NotationStyle.BR ? "7M" : suffix(safeNot);
-            return rootName + baseSuffix + "/" + NoteName.format(rootPc + 4, safeAcc);
+            return rootName + baseSuffix + "/" + NoteName.spell(rootName, 2, NoteName.parseNotePc(rootName) + 4);
         }
         return rootName + suffix(safeNot);
     }

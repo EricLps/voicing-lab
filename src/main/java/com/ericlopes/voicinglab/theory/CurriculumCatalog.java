@@ -644,8 +644,8 @@ public final class CurriculumCatalog {
             rootPc = NoteName.wrapPc(keyPc + diatonic[safeRng.nextInt(diatonic.length)]);
             ChordQuality q = ChordQuality.MAJ;
             int midi = VoicingEngine.clampMidi(60 + rootPc);
-            String noteName = NoteName.format(rootPc, safeAcc);
-            String fullName = NoteName.midiToLabel(midi, safeAcc);
+            String noteName = NoteName.rootInKey(keyPc, rootPc, safeAcc);
+            String fullName = NoteName.withOctave(noteName, midi);
             ChordTone tone = new ChordTone(midi, rootPc, 0, "1", ToneRole.ROOT, noteName, fullName, Hand.RH);
             VoicedChord single = new VoicedChord(
                     rootPc, q, VoicingStyle.FECHADO, noteName, "Nota única",
@@ -660,7 +660,9 @@ public final class CurriculumCatalog {
         int[] roots = {0, 2, 4, 5, 7, 9, 11};
         rootPc = NoteName.wrapPc(keyPc + roots[safeRng.nextInt(roots.length)]);
         ChordQuality answer = pool.get(safeRng.nextInt(pool.size()));
-        VoicedChord chord = VoicingEngine.applyVoicing(rootPc, answer, VoicingStyle.ABERTO, safeAcc, safeNot, "", null);
+        VoicedChord chord = VoicingEngine.applyVoicing(
+                NoteName.rootInKey(keyPc, rootPc, safeAcc), answer, VoicingStyle.ABERTO, safeNot, "", null
+        );
 
         List<ChordQuality> options = new ArrayList<>(4);
         options.add(answer);
