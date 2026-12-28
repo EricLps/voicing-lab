@@ -176,7 +176,7 @@ public final class VoicingEngine {
     private static List<ChordTone> buildClosedTones(int rootMod, ChordQuality q, AccidentalMode acc, int inversion) {
         int[] pcOffsets = q.uniquePitchClassOffsetsRaw();
         int[] midis = new int[pcOffsets.length];
-        int anchor = 56 + rootMod;
+        int anchor = 60 + rootMod;
         while (anchor > 64) {
             anchor -= 12;
         }
@@ -263,7 +263,7 @@ public final class VoicingEngine {
         }
 
         int[] midis = new int[filtered.size()];
-        int base = 54 + rootMod;
+        int base = 60 + rootMod;
         while (base > 62) {
             base -= 12;
         }

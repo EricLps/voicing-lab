@@ -117,4 +117,37 @@ class VoicingEngineTest {
         assertEquals(orig, chord.midiNotes()[0]);
         assertNotEquals(99, chord.bassMidi());
     }
+
+    @Test
+    void everyStyleSoundsTheChordItNames() {
+        for (VoicingStyle style : VoicingStyle.values()) {
+            for (int root = 0; root < 12; root++) {
+                for (ChordQuality q : ChordQuality.values()) {
+                    VoicedChord chord = VoicingEngine.applyVoicing(
+                            root, q, style, AccidentalMode.FLAT, NotationStyle.BR, "", null);
+                    String ctx = style + " " + chord.symbol();
+                    Set<Integer> allowed = new HashSet<>();
+                    for (int off : q.offsets()) {
+                        allowed.add((root + off) % 12);
+                    }
+                    Set<Integer> sounding = new HashSet<>();
+                    for (ChordTone tone : chord.tones()) {
+                        assertNotEquals("?", tone.label(), ctx);
+                        sounding.add(tone.pc());
+                    }
+                    assertTrue(allowed.containsAll(sounding), ctx + " sounds " + sounding);
+                    if (style == VoicingStyle.ROOTLESS) {
+                        assertFalse(sounding.contains(root), ctx + " must leave the root out");
+                        allowed.remove(root);
+                    }
+                    if (style != VoicingStyle.ABERTO) {
+                        assertEquals(allowed, sounding, ctx);
+                    }
+                }
+            }
+        }
+        VoicedChord c = VoicingEngine.applyVoicing(
+                0, ChordQuality.MAJ, VoicingStyle.FECHADO, AccidentalMode.FLAT, NotationStyle.BR, "", null);
+        assertEquals(List.of("C4", "E4", "G4"), c.tones().stream().map(ChordTone::fullName).toList());
+    }
 }
