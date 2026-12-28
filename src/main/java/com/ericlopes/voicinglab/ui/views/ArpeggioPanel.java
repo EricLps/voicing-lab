@@ -142,7 +142,6 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         patternCombo.setFont(StudioTheme.FONT_UI_SM);
         patternCombo.setBackground(StudioTheme.CARD);
         patternCombo.setForeground(StudioTheme.FG);
-        patternCombo.setFocusable(false);
         patternCombo.setRenderer(new MatteRenderer());
         patternCombo.setPreferredSize(new Dimension(210, 28));
         headerSub.add(patternCombo);
@@ -164,7 +163,6 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         sourceCombo.setFont(StudioTheme.FONT_UI_SM);
         sourceCombo.setBackground(StudioTheme.BG);
         sourceCombo.setForeground(StudioTheme.FG);
-        sourceCombo.setFocusable(false);
         sourceCombo.setRenderer(new MatteRenderer());
         leftControls.add(sourceCombo);
 
@@ -172,7 +170,6 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         qualityCombo.setFont(StudioTheme.FONT_UI_SM);
         qualityCombo.setBackground(StudioTheme.BG);
         qualityCombo.setForeground(StudioTheme.FG);
-        qualityCombo.setFocusable(false);
         qualityCombo.setRenderer(new MatteRenderer());
         qualityCombo.setPreferredSize(new Dimension(112, 28));
         selectQualityInCombo(singleQuality);
@@ -192,8 +189,6 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
 
         bpmSlider = new JSlider(MIN_BPM, MAX_BPM, bpm);
         bpmSlider.setPreferredSize(new Dimension(116, 24));
-        bpmSlider.setBackground(StudioTheme.CARD);
-        bpmSlider.setFocusable(false);
         loopControls.add(bpmSlider);
 
         bpmLabel = new JLabel(bpm + " BPM");
@@ -497,12 +492,10 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         boolean match = (midi == expectedTone.midi())
                 || (NoteName.wrapPc(midi) == NoteName.wrapPc(expectedTone.midi()));
         if (match) {
-            controller.playNote(expectedTone.midi(), 0.75);
             feedbackLabel.setText("Correto: " + expectedTone.fullName() + " (" + handLabel(expectedStep.hand()) + ")");
             feedbackLabel.setForeground(StudioTheme.SUCCESS);
             advanceStep(false);
         } else {
-            controller.playNote(midi, 0.35);
             String played = NoteName.midiToLabel(midi, controller.getAccidentalMode());
             feedbackLabel.setText("Tocada: " + played + "  ·  Esperada: " + expectedTone.fullName());
             feedbackLabel.setForeground(StudioTheme.ERROR);
@@ -732,7 +725,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
             Color borderColor = active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.BORDER);
             float thickness = active ? 2.0f : 1.0f;
             Color beatColor = active ? StudioTheme.PRIMARY : (done ? StudioTheme.SUCCESS : StudioTheme.MUTED);
-            Color handColor = step.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3;
+            Color handColor = StudioTheme.colorForHand(step.hand());
 
             StudioComponents.RoundedPanel cell = ref.panel();
             if (!bg.equals(cell.getBackground())) {
@@ -831,7 +824,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
     private void updatePianoDockFor(VoicedChord chord, int activeMidi, String readout) {
         Map<Integer, PianoDockPanel.KeyColor> colors = new HashMap<>(chord.tones().size() * 2);
         for (ChordTone tone : chord.tones()) {
-            Color c = tone.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3;
+            Color c = StudioTheme.colorForHand(tone.hand());
             colors.put(tone.midi(), new PianoDockPanel.KeyColor(c));
         }
         Set<Integer> glow = activeMidi >= 0 ? Set.of(activeMidi) : Collections.emptySet();

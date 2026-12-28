@@ -122,7 +122,6 @@ public final class LessonsPanel extends JPanel implements ModeView {
         moduleCombo.setFont(StudioTheme.FONT_UI_SM);
         moduleCombo.setBackground(StudioTheme.CARD);
         moduleCombo.setForeground(StudioTheme.FG);
-        moduleCombo.setFocusable(false);
         moduleCombo.setPreferredSize(new Dimension(260, 28));
         moduleCombo.setRenderer(new ModuleComboRenderer());
         moduleCombo.addActionListener(e -> {
@@ -482,13 +481,19 @@ public final class LessonsPanel extends JPanel implements ModeView {
                 stepChord(1);
                 yield true;
             }
+            // Without Shift this letter is a piano key.
             case KeyEvent.VK_V -> {
-                cycleVoicing();
-                yield true;
+                if (shift) {
+                    cycleVoicing();
+                }
+                yield shift;
             }
+            // Without Shift this letter is a piano key.
             case KeyEvent.VK_R -> {
-                toggleReveal();
-                yield true;
+                if (shift) {
+                    toggleReveal();
+                }
+                yield shift;
             }
             default -> false;
         };
@@ -662,7 +667,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
 
         for (int i = 0; i < sorted.size(); i++) {
             ChordTone t = sorted.get(i);
-            Color roleColor = StudioTheme.colorForRole(t.role());
+            Color handColor = StudioTheme.colorForHand(t.hand());
 
             StudioComponents.RoundedPanel row = new StudioComponents.RoundedPanel(new BorderLayout(10, 0), 14);
             row.setBackground(StudioTheme.BG);
@@ -675,7 +680,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
             left.setOpaque(false);
 
             StudioComponents.RoundedPanel swatch = new StudioComponents.RoundedPanel(new BorderLayout(), 10);
-            swatch.setBackground(roleColor);
+            swatch.setBackground(handColor);
             swatch.setBorderColor(null);
             swatch.setPreferredSize(new Dimension(10, 10));
             left.add(swatch);
@@ -688,7 +693,7 @@ public final class LessonsPanel extends JPanel implements ModeView {
 
             JLabel intLbl = new JLabel(t.label());
             intLbl.setFont(StudioTheme.FONT_MONO);
-            intLbl.setForeground(roleColor);
+            intLbl.setForeground(handColor);
             intLbl.setPreferredSize(new Dimension(34, 18));
             left.add(intLbl);
 
@@ -699,11 +704,10 @@ public final class LessonsPanel extends JPanel implements ModeView {
 
             row.add(left, BorderLayout.CENTER);
 
-            Color handFg = t.hand() == Hand.LH ? StudioTheme.PRIMARY : StudioTheme.CHART3;
             StudioComponents.RoundedBadge handLbl = StudioComponents.pillBadge(
                     t.hand() == Hand.LH ? "LH" : "RH",
-                    StudioTheme.surfaceTint(StudioTheme.CARD, handFg, 0.16f),
-                    handFg
+                    StudioTheme.surfaceTint(StudioTheme.CARD, handColor, 0.16f),
+                    handColor
             );
             handLbl.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
             row.add(handLbl, BorderLayout.EAST);
