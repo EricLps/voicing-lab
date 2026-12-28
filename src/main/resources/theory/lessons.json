@@ -452,7 +452,7 @@
       {
        "label": "Quarta justa",
        "degrees": "1 4",
-       "caption": "Como o começo da Marcha Nupcial"
+       "caption": "Como o começo da Marcha Nupcial de Wagner"
       },
       {
        "label": "Quinta justa",
@@ -542,7 +542,7 @@
       {
        "label": "Raspa com elegância",
        "degrees": "1 5 7M 2 3",
-       "caption": "A mesma distância escondida em um 7M(9)"
+       "caption": "O mesmo atrito, bem espaçado em um 7M(9)"
       }
      ],
      "tip": "Quando duas notas brigam, afaste uma delas em uma oitava. A briga vira brilho.",
@@ -775,10 +775,10 @@
     },
     {
      "title": "Estudar pelos 12 tons",
-     "text": "Praticar em C, C#, D cansa e não ensina a ligação. Pelo círculo, cada tom novo muda uma nota só e já prepara o anterior.",
+     "text": "Praticar em C, C#, D cansa e não ensina a ligação. Pelo círculo, cada tom novo muda uma nota só e o anterior já prepara o próximo.",
      "examples": [
       {
-       "label": "{k}",
+       "label": "{k}7M",
        "degrees": "1 3 5 7M",
        "caption": "Comece aqui"
       },
@@ -879,7 +879,7 @@
       },
       {
        "label": "Resolvendo",
-       "degrees": "7M 2 4 | 1 3 5",
+       "degrees": "7M 2 4 | 8 3 5",
        "caption": "O diminuto sobe meio tom"
       }
      ],
@@ -1055,7 +1055,7 @@
       },
       {
        "label": "Ligado",
-       "degrees": "1 3 5 | 1 4 6 | 7M 2 5",
+       "degrees": "8 3 5 | 8 4 6 | 7M 2 5",
        "caption": "As mãos quase não saem"
       }
      ],
@@ -1064,7 +1064,7 @@
     },
     {
      "title": "Reconhecer pelo desenho",
-     "text": "Na fundamental há dois espaços iguais de terça. Quando aparece um espaço maior, de quarta, a nota de cima desse espaço é a tônica.",
+     "text": "Na fundamental há dois espaços de terça. Quando aparece um espaço maior, de quarta, a nota de cima desse espaço é a tônica.",
      "examples": [
       {
        "label": "Fundamental",
@@ -1191,7 +1191,7 @@
       },
       {
        "label": "vii° e I",
-       "degrees": "7M 2 4 | 1 3 5",
+       "degrees": "7M 2 4 | 8 3 5",
        "caption": "Resolve subindo meio tom"
       },
       {
@@ -1488,8 +1488,8 @@
       },
       {
        "label": "Só o trítono resolvendo",
-       "degrees": "7M 4 | 1 3",
-       "caption": "Cada nota anda meio tom ou um tom"
+       "degrees": "7M 4 | 8 3",
+       "caption": "Cada nota anda só meio tom"
       },
       {
        "label": "V7 I",
@@ -1637,7 +1637,7 @@
      "examples": [
       {
        "label": "Descendo",
-       "degrees": "1 3 5 | 7M 2 5 | 6 1 3 | 5 1 3 | 4 6 1",
+       "degrees": "8 3 5 | 7M 2 5 | 6 1 3 | 5 1 3 | 4 6 1",
        "caption": "{1}, {7M}, {6}, {5}, {4}"
       },
       {
@@ -2256,7 +2256,7 @@
    "cards": [
     {
      "title": "Alterar é aumentar o puxão",
-     "text": "No dominante, desça ou suba a 9 e a 13 meio tom. Cada alteração cria mais uma nota que resolve por semitom no próximo acorde.",
+     "text": "No dominante, mexa meio tom nas tensões: a 9 desce ou sobe, a 11 sobe e a 13 desce. Cada alteração cria mais uma nota que resolve por semitom no próximo acorde.",
      "examples": [
       {
        "label": "{k}7",
@@ -2294,7 +2294,7 @@
       {
        "label": "O diminuto dentro",
        "degrees": "3 5 b7 b9",
-       "caption": "{3} diminuto"
+       "caption": "{3}°7"
       },
       {
        "label": "Resolvendo em menor",
@@ -2340,7 +2340,7 @@
       },
       {
        "label": "Descendo meio tom",
-       "degrees": "1 3 b7 9 #11 | 7M #2 #4 b7",
+       "degrees": "8 3 #11 b7 | 7M #2 #4 #6",
        "caption": "Uso típico: cai em {7M}"
       }
      ],
@@ -2577,7 +2577,7 @@
       },
       {
        "label": "Conduzido",
-       "degrees": "1 3 5 | 1 4 6 | 7M 2 5 | 1 3 5",
+       "degrees": "8 3 5 | 8 4 6 | 7M 2 5 | 8 3 5",
        "caption": "Vizinhas"
       }
      ],
@@ -2618,7 +2618,7 @@
       },
       {
        "label": "Com o baixo",
-       "degrees": "2 4 1 | 5 7M 4 | 1 3 7M",
+       "degrees": "2 1 4 | 5 7M 4 | 1 7M 3",
        "caption": "Três notas e já é jazz"
       }
      ],
@@ -2662,7 +2662,7 @@
       },
       {
        "label": "Topo descendo",
-       "degrees": "1 3 5 | 6 1 4 | 5 7M 3",
+       "degrees": "8 3 5 | 6 1 4 | 5 7M 3",
        "caption": "{5}, {4}, {3}"
       }
      ],
@@ -2730,7 +2730,7 @@
     },
     {
      "title": "A nota de fora",
-     "text": "Cada dominante secundário traz uma nota que não é da escala. Ela é a sensível do destino e está meio tom abaixo dele.",
+     "text": "Todo dominante secundário traz nota de fora da escala. Quase sempre é a sensível do destino, meio tom abaixo dele. No V7/IV é a {b7}, que desce para {6}.",
      "examples": [
       {
        "label": "{#1} para {2}",
@@ -2988,7 +2988,7 @@
       },
       {
        "label": "Final heroico",
-       "degrees": "b6 1 b3 | b7 2 4 | 1 3 5",
+       "degrees": "b6 1 b3 | b7 2 4 | 8 3 5",
        "caption": "Sobe em blocos"
       }
      ],
@@ -3441,7 +3441,7 @@
       },
       {
        "label": "bVI bVII I",
-       "degrees": "b6 1 b3 | b7 2 4 | 1 3 5",
+       "degrees": "b6 1 b3 | b7 2 4 | 8 3 5",
        "caption": "Heroico"
       }
      ],
