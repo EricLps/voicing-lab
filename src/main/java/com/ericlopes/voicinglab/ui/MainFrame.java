@@ -414,6 +414,10 @@ public final class MainFrame extends JFrame {
 
     /** Opens the appearance panel; also used to reopen it after the shell was rebuilt by it. */
     public void openAppearance() {
+        if (disposedCleanly) {
+            // Another change already replaced this shell; a popover here would keep its listeners for ever.
+            return;
+        }
         openPanel(appearanceButton, () -> SettingsPanels.appearance(controller));
     }
 
