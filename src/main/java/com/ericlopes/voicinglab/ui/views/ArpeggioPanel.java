@@ -846,8 +846,10 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
         public void doLayout() {
             boolean narrow = StudyKit.isNarrow(getWidth() + 2 * StudyKit.SIDE);
             int half = ROW_HEIGHT / 2;
-            sourceChips.buttons().get(0).setBounds(0, 0, 104, half);
-            sourceChips.buttons().get(1).setBounds(0, half, 104, half);
+            int source = sourceChips.buttons().stream().mapToInt(b -> b.getPreferredSize().width).max().orElse(0);
+            source = Math.max(104, source);
+            sourceChips.buttons().get(0).setBounds(0, 0, source, half);
+            sourceChips.buttons().get(1).setBounds(0, half, source, half);
             int playWidth = narrow ? 96 : 116;
             int tempoWidth = narrow ? 104 : 150;
             int right = getWidth();
@@ -857,7 +859,7 @@ public final class ArpeggioPanel extends JPanel implements ModeView {
             // The track starts a few pixels inside the slider.
             bpmSlider.setBounds(right - 11, 34, tempoWidth + 18, 24);
             right -= narrow ? 12 : 24;
-            int left = 104 + (narrow ? 12 : 20);
+            int left = source + (narrow ? 12 : 20);
             chordButton.setBounds(left, 0, Math.min(right - left, chordButton.getPreferredSize().width), ROW_HEIGHT);
             int build = 66;
             slots.setBounds(left, 0, right - left - build - 6, ROW_HEIGHT);
