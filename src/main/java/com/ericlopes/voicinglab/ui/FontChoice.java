@@ -9,8 +9,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Interface typefaces. Nothing is downloaded: each choice lists the intended family first and then
- * close system equivalents, and is offered only when one of them is installed.
+ * Interface typefaces. The four intended families are bundled in the jar and registered on first
+ * use; nothing is downloaded. Each choice still lists close system equivalents after its own
+ * family, used only if a bundled file cannot be loaded.
  */
 public enum FontChoice {
     INSTRUMENT("Neutra e firme", "Instrument Sans", "Inter", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Ubuntu"),
@@ -88,6 +89,7 @@ public enum FontChoice {
         private static final Set<String> FAMILIES = read();
 
         private static Set<String> read() {
+            BundledFonts.register();
             try {
                 return new HashSet<>(List.of(GraphicsEnvironment.getLocalGraphicsEnvironment()
                         .getAvailableFontFamilyNames(Locale.ROOT)));
