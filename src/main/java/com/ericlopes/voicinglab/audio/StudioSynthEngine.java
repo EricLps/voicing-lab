@@ -12,10 +12,21 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class StudioSynthEngine implements AudioEngine {
 
+    /** Sample rate used when none is asked for; the delays tuned for it scale with any other rate. */
     public static final int SAMPLE_RATE = 44_100;
+    public static final int MIN_SAMPLE_RATE = 22_050;
+    public static final int MAX_SAMPLE_RATE = 192_000;
     public static final int CHANNELS = 2;
     public static final int BLOCK_FRAMES = 256;
+    public static final int MIN_BLOCK_FRAMES = 32;
+    public static final int MAX_BLOCK_FRAMES = 2_048;
+    /** How many blocks the Java Sound line holds ahead of the speakers. */
+    public static final int DEFAULT_LINE_BLOCKS = 8;
+    public static final int MIN_LINE_BLOCKS = 2;
+    public static final int MAX_LINE_BLOCKS = 16;
     public static final int MAX_VOICES = 48;
+    /** Loudness of a note when nothing says how hard the key was hit. */
+    public static final float DEFAULT_NOTE_VELOCITY = 0.72f;
     public static final int DEFAULT_REVERB_PERCENT = 20;
     public static final int MIN_REVERB_PERCENT = 0;
     public static final int MAX_REVERB_PERCENT = 70;
@@ -23,18 +34,13 @@ public final class StudioSynthEngine implements AudioEngine {
     private static final int QUEUE_CAPACITY = 256;
     private static final int QUEUE_MASK = QUEUE_CAPACITY - 1;
     private static final int BYTES_PER_FRAME = CHANNELS * 2;
-    private static final int LINE_BUFFER_BYTES = BLOCK_FRAMES * BYTES_PER_FRAME * 8;
     private static final long THREAD_JOIN_TIMEOUT_MS = 1_500L;
 
-    private static final double INV_SAMPLE_RATE = 1.0 / SAMPLE_RATE;
     private static final double TWO_PI = Math.PI * 2.0;
-    private static final double NYQUIST = SAMPLE_RATE * 0.5;
-    private static final double HARMONIC_GUARD_HZ = NYQUIST * 0.90;
     private static final double PAD_DETUNE_UP = Math.pow(2.0, 4.0 / 1200.0);
     private static final double PAD_DETUNE_DOWN = Math.pow(2.0, -4.0 / 1200.0);
     private static final float DENORMAL_EPS = 1e-18f;
     private static final float IDLE_ENERGY_EPS = 1e-6f;
-    private static final int REVERB_IDLE_THRESHOLD_SAMPLES = SAMPLE_RATE * 2;
     private static final float MASTER_GAIN = 0.62f;
 
     private static final double[] MIDI_FREQ_LUT = new double[128];
@@ -65,9 +71,16 @@ public final class StudioSynthEngine implements AudioEngine {
     private static final float ALLPASS_FEEDBACK = 0.50f;
     private static final float REVERB_WET_SCALE = 0.58f;
 
-    private static final float MAX_SAFE_LP_HZ = (float) (SAMPLE_RATE * 0.42);
     private static final double ARPEGGIO_STEP_SEC = 0.028;
     private static final double CHIME_STEP_SEC = 0.055;
+
+    private final int sampleRate;
+    private final int blockFrames;
+    private final int lineBufferBytes;
+    private final double invSampleRate;
+    private final double harmonicGuardHz;
+    private final float maxSafeLowpassHz;
+    private final int reverbIdleThresholdSamples;
 
     private final NoteEvent[] eventQueue;
     private final AtomicInteger writePos = new AtomicInteger(0);
@@ -87,9 +100,36 @@ public final class StudioSynthEngine implements AudioEngine {
 
     private Thread audioThread;
     private volatile SourceDataLine dataLine;
-    private int reverbSilentSamples = REVERB_IDLE_THRESHOLD_SAMPLES;
+    private int reverbSilentSamples;
+    private volatile int queuedFramesAtLastWrite;
 
     public StudioSynthEngine() {
+        this(SAMPLE_RATE, BLOCK_FRAMES, DEFAULT_LINE_BLOCKS);
+    }
+
+    /**
+     * @param sampleRate  frames per second the synthesizer renders and the line is opened with
+     * @param blockFrames frames rendered per step; also the smallest time a new note can wait
+     * @param lineBlocks  blocks the output line may hold ahead of the speakers (its latency)
+     */
+    public StudioSynthEngine(int sampleRate, int blockFrames, int lineBlocks) {
+        if (sampleRate < MIN_SAMPLE_RATE || sampleRate > MAX_SAMPLE_RATE) {
+            throw new IllegalArgumentException("Unsupported sample rate: " + sampleRate);
+        }
+        if (blockFrames < MIN_BLOCK_FRAMES || blockFrames > MAX_BLOCK_FRAMES) {
+            throw new IllegalArgumentException("Unsupported block size: " + blockFrames);
+        }
+        if (lineBlocks < MIN_LINE_BLOCKS || lineBlocks > MAX_LINE_BLOCKS) {
+            throw new IllegalArgumentException("Unsupported line size: " + lineBlocks);
+        }
+        this.sampleRate = sampleRate;
+        this.blockFrames = blockFrames;
+        this.lineBufferBytes = blockFrames * BYTES_PER_FRAME * lineBlocks;
+        this.invSampleRate = 1.0 / sampleRate;
+        this.harmonicGuardHz = sampleRate * 0.5 * 0.90;
+        this.maxSafeLowpassHz = (float) (sampleRate * 0.42);
+        this.reverbIdleThresholdSamples = sampleRate * 2;
+        this.reverbSilentSamples = reverbIdleThresholdSamples;
         this.eventQueue = new NoteEvent[QUEUE_CAPACITY];
         for (int i = 0; i < QUEUE_CAPACITY; i++) {
             this.eventQueue[i] = new NoteEvent(i);
@@ -98,10 +138,41 @@ public final class StudioSynthEngine implements AudioEngine {
         for (int i = 0; i < MAX_VOICES; i++) {
             this.voices[i] = new SynthVoice();
         }
-        this.reverb = new StereoReverb();
-        this.mixL = new float[BLOCK_FRAMES];
-        this.mixR = new float[BLOCK_FRAMES];
-        this.pcmBytes = new byte[BLOCK_FRAMES * BYTES_PER_FRAME];
+        this.reverb = new StereoReverb(sampleRate);
+        this.mixL = new float[blockFrames];
+        this.mixR = new float[blockFrames];
+        this.pcmBytes = new byte[blockFrames * BYTES_PER_FRAME];
+    }
+
+    /**
+     * Loudness for a MIDI velocity from 1 to 127. Velocity 94, the strength the screen gives its
+     * own notes, maps to {@link #DEFAULT_NOTE_VELOCITY}; harder keys get louder and brighter.
+     */
+    public static float gainForMidiVelocity(int midiVelocity) {
+        int clamped = clampInt(midiVelocity, 1, 127);
+        double gain = DEFAULT_NOTE_VELOCITY * Math.pow(clamped / 94.0, 0.8);
+        return clampFloat((float) gain, 0.04f, 1.0f);
+    }
+
+    public int getSampleRate() {
+        return sampleRate;
+    }
+
+    public int getBlockFrames() {
+        return blockFrames;
+    }
+
+    /**
+     * Rough time between a note being asked for and the end of the block that holds it, counting
+     * what the line still has to play first. It is a software-side estimate measured from the
+     * fullness of the line, not a loopback measurement, so the output device adds to it.
+     */
+    public double estimatedLatencyMillis() {
+        int queued = queuedFramesAtLastWrite;
+        if (queued <= 0) {
+            queued = lineBufferBytes / BYTES_PER_FRAME - blockFrames;
+        }
+        return (queued + blockFrames) * 1000.0 / sampleRate;
     }
 
     @Override
@@ -109,12 +180,12 @@ public final class StudioSynthEngine implements AudioEngine {
         if (closed || running) {
             return;
         }
-        AudioFormat format = new AudioFormat(SAMPLE_RATE, 16, CHANNELS, true, false);
+        AudioFormat format = new AudioFormat(sampleRate, 16, CHANNELS, true, false);
         SourceDataLine openedLine = null;
         boolean started = false;
         try {
             openedLine = AudioSystem.getSourceDataLine(format);
-            openedLine.open(format, LINE_BUFFER_BYTES);
+            openedLine.open(format, lineBufferBytes);
             openedLine.start();
 
             dataLine = openedLine;
@@ -150,10 +221,15 @@ public final class StudioSynthEngine implements AudioEngine {
 
     @Override
     public void playNote(int midi, double durationSec) {
+        playNote(midi, durationSec, DEFAULT_NOTE_VELOCITY);
+    }
+
+    @Override
+    public void playNote(int midi, double durationSec, float velocity) {
         if (closed) {
             return;
         }
-        enqueueNote(midi, durationSec, 0.72f, timbre, 0);
+        enqueueNote(midi, durationSec, velocity, timbre, 0);
     }
 
     @Override
@@ -164,7 +240,7 @@ public final class StudioSynthEngine implements AudioEngine {
         Timbre currentTimbre = timbre;
         int noteCount = midis.length;
         float velocity = chordVelocity(noteCount);
-        int stepSamples = arpeggio ? (int) (ARPEGGIO_STEP_SEC * SAMPLE_RATE) : 0;
+        int stepSamples = arpeggio ? (int) (ARPEGGIO_STEP_SEC * sampleRate) : 0;
 
         int delayIndex = 0;
         for (int midi : midis) {
@@ -188,7 +264,7 @@ public final class StudioSynthEngine implements AudioEngine {
         if (closed) {
             return;
         }
-        int stepSamples = (int) (CHIME_STEP_SEC * SAMPLE_RATE);
+        int stepSamples = (int) (CHIME_STEP_SEC * sampleRate);
         for (int i = 0; i < SUCCESS_CHIME_MIDIS.length; i++) {
             enqueueNote(
                     SUCCESS_CHIME_MIDIS[i],
@@ -286,7 +362,7 @@ public final class StudioSynthEngine implements AudioEngine {
             }
         }
 
-        if (activeVoiceCount == 0 && reverbSilentSamples >= REVERB_IDLE_THRESHOLD_SAMPLES) {
+        if (activeVoiceCount == 0 && reverbSilentSamples >= reverbIdleThresholdSamples) {
             return;
         }
 
@@ -322,8 +398,8 @@ public final class StudioSynthEngine implements AudioEngine {
 
         if (hasEnergy) {
             reverbSilentSamples = 0;
-        } else if (reverbSilentSamples < REVERB_IDLE_THRESHOLD_SAMPLES) {
-            reverbSilentSamples = Math.min(REVERB_IDLE_THRESHOLD_SAMPLES, reverbSilentSamples + frames);
+        } else if (reverbSilentSamples < reverbIdleThresholdSamples) {
+            reverbSilentSamples = Math.min(reverbIdleThresholdSamples, reverbSilentSamples + frames);
         }
     }
 
@@ -372,9 +448,10 @@ public final class StudioSynthEngine implements AudioEngine {
                 if (line == null || !line.isOpen()) {
                     break;
                 }
-                renderBlock(mixL, mixR, BLOCK_FRAMES);
-                encodePcm16StereoLE(mixL, mixR, pcmBytes, BLOCK_FRAMES);
+                renderBlock(mixL, mixR, blockFrames);
+                encodePcm16StereoLE(mixL, mixR, pcmBytes, blockFrames);
                 try {
+                    queuedFramesAtLastWrite = (line.getBufferSize() - line.available()) / BYTES_PER_FRAME;
                     int written = line.write(pcmBytes, 0, pcmBytes.length);
                     if (written < 0) {
                         break;
@@ -435,7 +512,7 @@ public final class StudioSynthEngine implements AudioEngine {
         double clampedDur = clampDouble(durationSec, 0.03, 10.0);
         float clampedVel = clampFloat(velocity, 0.02f, 1.0f);
         int clampedDelay = Math.max(0, delaySamples);
-        int durSamples = Math.max(1, (int) Math.round(clampedDur * SAMPLE_RATE));
+        int durSamples = Math.max(1, (int) Math.round(clampedDur * sampleRate));
 
         NoteEvent slot = claimWriteSlot();
         if (slot == null) {
@@ -458,7 +535,7 @@ public final class StudioSynthEngine implements AudioEngine {
         }
         slot.type = EVENT_CLICK;
         slot.midi = 0;
-        slot.durationSamples = downbeat ? (int) (0.045 * SAMPLE_RATE) : (int) (0.036 * SAMPLE_RATE);
+        slot.durationSamples = downbeat ? (int) (0.045 * sampleRate) : (int) (0.036 * sampleRate);
         slot.velocity = downbeat ? 0.42f : 0.28f;
         slot.timbre = Timbre.PIANO;
         slot.delaySamples = 0;
@@ -572,9 +649,9 @@ public final class StudioSynthEngine implements AudioEngine {
         return Math.abs(x) < DENORMAL_EPS ? 0.0f : x;
     }
 
-    private static float lowpassAlpha(float cutoffHz) {
-        float clamped = clampFloat(cutoffHz, 60.0f, MAX_SAFE_LP_HZ);
-        return 1.0f - (float) Math.exp(-TWO_PI * clamped * INV_SAMPLE_RATE);
+    private float lowpassAlpha(float cutoffHz) {
+        float clamped = clampFloat(cutoffHz, 60.0f, maxSafeLowpassHz);
+        return 1.0f - (float) Math.exp(-TWO_PI * clamped * invSampleRate);
     }
 
     private static void closeLineQuietly(SourceDataLine line) {
@@ -633,7 +710,7 @@ public final class StudioSynthEngine implements AudioEngine {
         }
     }
 
-    private static final class SynthVoice {
+    private final class SynthVoice {
         boolean active;
         boolean isClick;
         Timbre timbre = Timbre.PIANO;
@@ -699,18 +776,18 @@ public final class StudioSynthEngine implements AudioEngine {
             int safeMidi = clampInt(midi, 0, 127);
             this.baseFreq = MIDI_FREQ_LUT[safeMidi];
             this.phase = 0.0;
-            this.phaseInc = baseFreq * INV_SAMPLE_RATE;
+            this.phaseInc = baseFreq * invSampleRate;
             this.phaseUp = 0.0;
-            this.phaseUpInc = (baseFreq * PAD_DETUNE_UP) * INV_SAMPLE_RATE;
+            this.phaseUpInc = (baseFreq * PAD_DETUNE_UP) * invSampleRate;
             this.phaseDown = 0.0;
-            this.phaseDownInc = (baseFreq * PAD_DETUNE_DOWN) * INV_SAMPLE_RATE;
+            this.phaseDownInc = (baseFreq * PAD_DETUNE_DOWN) * invSampleRate;
 
             this.velocity = vel;
             this.gainL = PAN_GAIN_L[safeMidi];
             this.gainR = PAN_GAIN_R[safeMidi];
 
-            this.harm2Guard = (baseFreq * 2.0 < HARMONIC_GUARD_HZ) ? 1.0f : 0.0f;
-            this.harm3Guard = (baseFreq * 3.0 < HARMONIC_GUARD_HZ) ? 1.0f : 0.0f;
+            this.harm2Guard = (baseFreq * 2.0 < harmonicGuardHz) ? 1.0f : 0.0f;
+            this.harm3Guard = (baseFreq * 3.0 < harmonicGuardHz) ? 1.0f : 0.0f;
 
             this.env = 0.0f;
             this.fastEnv = 1.0f;
@@ -726,7 +803,7 @@ public final class StudioSynthEngine implements AudioEngine {
 
             switch (noteTimbre) {
                 case PIANO -> {
-                    this.attackInc = 1.0f / (float) (0.0025 * SAMPLE_RATE);
+                    this.attackInc = 1.0f / (float) (0.0025 * sampleRate);
                     this.fastDecayMul = expCoeff(0.16 * pitchDecayScale);
                     this.slowDecayMul = expCoeff(2.15 * pitchDecayScale);
                     this.releaseMul = expCoeff(0.055);
@@ -740,7 +817,7 @@ public final class StudioSynthEngine implements AudioEngine {
                     this.lpAlphaStep = 0.00018f;
                 }
                 case RHODES -> {
-                    this.attackInc = 1.0f / (float) (0.004 * SAMPLE_RATE);
+                    this.attackInc = 1.0f / (float) (0.004 * sampleRate);
                     this.fastDecayMul = expCoeff(0.28 * pitchDecayScale);
                     this.slowDecayMul = expCoeff(2.60 * pitchDecayScale);
                     this.releaseMul = expCoeff(0.065);
@@ -754,7 +831,7 @@ public final class StudioSynthEngine implements AudioEngine {
                     this.lpAlphaStep = 0.00009f;
                 }
                 case FELT -> {
-                    this.attackInc = 1.0f / (float) (0.018 * SAMPLE_RATE);
+                    this.attackInc = 1.0f / (float) (0.018 * sampleRate);
                     this.fastDecayMul = expCoeff(0.32 * pitchDecayScale);
                     this.slowDecayMul = expCoeff(2.10 * pitchDecayScale);
                     this.releaseMul = expCoeff(0.085);
@@ -766,7 +843,7 @@ public final class StudioSynthEngine implements AudioEngine {
                     this.lpAlphaStep = 0.00012f;
                 }
                 case PAD -> {
-                    this.attackInc = 1.0f / (float) (0.220 * SAMPLE_RATE);
+                    this.attackInc = 1.0f / (float) (0.220 * sampleRate);
                     this.fastDecayMul = expCoeff(1.80);
                     this.slowDecayMul = expCoeff(4.20);
                     this.releaseMul = expCoeff(0.220);
@@ -929,9 +1006,9 @@ public final class StudioSynthEngine implements AudioEngine {
 
         private float nextClickSample() {
             elapsedSamples++;
-            float progress = Math.min(1.0f, elapsedSamples / (float) (0.012 * SAMPLE_RATE));
+            float progress = Math.min(1.0f, elapsedSamples / (float) (0.012 * sampleRate));
             float freq = clickStartFreq + (clickEndFreq - clickStartFreq) * progress;
-            phase += freq * INV_SAMPLE_RATE;
+            phase += freq * invSampleRate;
             if (phase >= 1.0) {
                 phase -= 1.0;
             }
@@ -953,8 +1030,8 @@ public final class StudioSynthEngine implements AudioEngine {
             return current;
         }
 
-        private static float expCoeff(double tauSeconds) {
-            return (float) Math.exp(-1.0 / (tauSeconds * SAMPLE_RATE));
+        private float expCoeff(double tauSeconds) {
+            return (float) Math.exp(-1.0 / (tauSeconds * sampleRate));
         }
     }
 
@@ -967,19 +1044,27 @@ public final class StudioSynthEngine implements AudioEngine {
         float outL;
         float outR;
 
-        StereoReverb() {
+        StereoReverb(int sampleRate) {
             this.combsL = new CombFilter[COMB_LENGTHS_L.length];
             this.combsR = new CombFilter[COMB_LENGTHS_R.length];
             for (int i = 0; i < COMB_LENGTHS_L.length; i++) {
-                combsL[i] = new CombFilter(COMB_LENGTHS_L[i], COMB_FEEDBACK, COMB_DAMP);
-                combsR[i] = new CombFilter(COMB_LENGTHS_R[i], COMB_FEEDBACK, COMB_DAMP);
+                combsL[i] = new CombFilter(scaledLength(COMB_LENGTHS_L[i], sampleRate), COMB_FEEDBACK, COMB_DAMP);
+                combsR[i] = new CombFilter(scaledLength(COMB_LENGTHS_R[i], sampleRate), COMB_FEEDBACK, COMB_DAMP);
             }
             this.allpassL = new AllpassFilter[ALLPASS_LENGTHS_L.length];
             this.allpassR = new AllpassFilter[ALLPASS_LENGTHS_R.length];
             for (int i = 0; i < ALLPASS_LENGTHS_L.length; i++) {
-                allpassL[i] = new AllpassFilter(ALLPASS_LENGTHS_L[i], ALLPASS_FEEDBACK);
-                allpassR[i] = new AllpassFilter(ALLPASS_LENGTHS_R[i], ALLPASS_FEEDBACK);
+                allpassL[i] = new AllpassFilter(scaledLength(ALLPASS_LENGTHS_L[i], sampleRate), ALLPASS_FEEDBACK);
+                allpassR[i] = new AllpassFilter(scaledLength(ALLPASS_LENGTHS_R[i], sampleRate), ALLPASS_FEEDBACK);
             }
+        }
+
+        /** The delay lengths were tuned at 44.1 kHz; keep their duration in seconds at any rate. */
+        private static int scaledLength(int lengthAt44k, int sampleRate) {
+            if (sampleRate == SAMPLE_RATE) {
+                return lengthAt44k;
+            }
+            return Math.max(1, (int) Math.round(lengthAt44k * (double) sampleRate / SAMPLE_RATE));
         }
 
         void process(float inL, float inR) {
