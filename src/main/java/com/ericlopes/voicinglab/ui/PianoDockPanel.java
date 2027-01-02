@@ -332,7 +332,12 @@ public final class PianoDockPanel extends JPanel {
         private static final String LEFT_TEXT = "Mão esquerda";
         private static final String RIGHT_TEXT = "Mão direita";
 
+        /** Width of a white key at which the text keeps its base size; wider keys scale it up. */
+        private static final double BASE_WHITE_KEY = 52.0;
+        private static final float MAX_TEXT_SCALE = 1.4f;
+
         private final Rectangle2D.Double[] keyRects = new Rectangle2D.Double[KEY_COUNT];
+        private float textScale = 1f;
         private final Map<Integer, Mark> marks = new TreeMap<>();
         private final Set<Integer> ghosts = new HashSet<>();
         private final Set<Integer> glow = new HashSet<>();
@@ -434,6 +439,7 @@ public final class PianoDockPanel extends JPanel {
             lastWidth = w;
             lastHeight = h;
             double whiteW = (double) w / WHITE_KEY_COUNT;
+            textScale = (float) Math.max(1.0, Math.min(MAX_TEXT_SCALE, whiteW / BASE_WHITE_KEY));
             double top = stageHeight() + FELT_HEIGHT;
             double whiteH = Math.max(20.0, h - top);
             double blackW = whiteW * 0.62;
@@ -493,10 +499,16 @@ public final class PianoDockPanel extends JPanel {
         // --- Markers ---
 
         /** Text sizes tried in turn until every marker fits. A note size of 0 hides the note name. */
+        /** Marker text sizes, biggest first; the two largest grow with the keys. */
         private int[][] textSizes() {
-            return compact
+            int[][] base = compact
                     ? new int[][]{{18, 13}, {15, 12}, {14, 0}, {12, 0}}
                     : new int[][]{{21, 13}, {17, 12}, {14, 0}, {12, 0}};
+            for (int i = 0; i < 2; i++) {
+                base[i][0] = Math.round(base[i][0] * textScale);
+                base[i][1] = Math.round(base[i][1] * textScale);
+            }
+            return base;
         }
 
         private void paintStage(Graphics2D g2) {
@@ -511,7 +523,7 @@ public final class PianoDockPanel extends JPanel {
 
             boolean leftFree = handLabels;
             boolean rightFree = handLabels;
-            FontMetrics label = g2.getFontMetrics(StudioTheme.FONT_UI_SM);
+            FontMetrics label = g2.getFontMetrics(StudioTheme.FONT_UI_SM.deriveFont(Font.BOLD, 13f * textScale));
             int leftEdge = 16 + label.stringWidth(LEFT_TEXT) + 8;
             int rightEdge = getWidth() - 16 - label.stringWidth(RIGHT_TEXT) - 8;
 
@@ -560,7 +572,7 @@ public final class PianoDockPanel extends JPanel {
                 break;
             }
 
-            g2.setFont(StudioTheme.FONT_UI_SM.deriveFont(Font.BOLD));
+            g2.setFont(StudioTheme.FONT_UI_SM.deriveFont(Font.BOLD, 13f * textScale));
             int baseline = stage - 9;
             if (leftFree) {
                 g2.setColor(StudioTheme.LEFT_HAND);
@@ -691,17 +703,17 @@ public final class PianoDockPanel extends JPanel {
             g2.setColor(ink);
             int baseline = y + h - (black ? 7 : 10);
             if (name != null) {
-                Font font = StudioTheme.FONT_KEY_LABEL;
+                Font font = StudioTheme.FONT_KEY_LABEL.deriveFont(13f * textScale);
                 if (black && g2.getFontMetrics(font).stringWidth(name) > w - 2) {
-                    font = font.deriveFont(11f);
+                    font = font.deriveFont(11f * textScale);
                 }
                 g2.setFont(font);
                 g2.drawString(name, x + (w - g2.getFontMetrics().stringWidth(name)) / 2, baseline);
-                baseline -= 17;
+                baseline -= Math.round(17 * textScale);
             }
             String cap = showQwerty ? AppController.MIDI_TO_QWERTY_LABEL.get(midi) : null;
             if (cap != null) {
-                g2.setFont(StudioTheme.FONT_KEY_CAP);
+                g2.setFont(StudioTheme.FONT_KEY_CAP.deriveFont(12f * textScale));
                 g2.drawString(cap, x + (w - g2.getFontMetrics().stringWidth(cap)) / 2, baseline);
             }
         }
