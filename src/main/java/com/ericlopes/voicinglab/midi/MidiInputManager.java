@@ -9,24 +9,39 @@ import javax.sound.midi.Sequencer;
 import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Synthesizer;
 import javax.sound.midi.Transmitter;
-import javax.swing.SwingUtilities;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
- * Manages hardware/virtual MIDI input devices and dispatches validated note events on the Swing EDT.
+ * Manages hardware/virtual MIDI input devices and dispatches validated note events in two steps.
+ *
+ * <p>The <em>direct</em> listener runs on the MIDI thread, in the same call that received the
+ * message, so sound never waits for the user interface. It must not block or allocate heavily.
+ * The <em>interface</em> listener runs afterwards through the supplied {@link Executor}, so the
+ * screen is told in parallel and can never hold the sound back.</p>
  */
 public final class MidiInputManager implements AutoCloseable {
 
-    private final MidiNoteListener listener;
+    private final MidiNoteListener direct;
+    private final MidiNoteListener interfaceListener;
+    private final Executor interfaceExecutor;
     private final List<MidiDevice> openDevices = new ArrayList<>();
     private final List<Transmitter> openTransmitters = new ArrayList<>();
     private final List<NoteReceiver> openReceivers = new ArrayList<>();
     private final List<String> connectedDeviceNames = new ArrayList<>();
 
-    public MidiInputManager(MidiNoteListener listener) {
-        this.listener = Objects.requireNonNull(listener, "listener must not be null");
+    /**
+     * @param direct            called on the MIDI thread, before anything else; may be {@code null}
+     * @param interfaceListener called through {@code interfaceExecutor}; may be {@code null}
+     * @param interfaceExecutor where the interface listener runs; never used for {@code direct}
+     */
+    public MidiInputManager(MidiNoteListener direct, MidiNoteListener interfaceListener, Executor interfaceExecutor) {
+        this.direct = direct;
+        this.interfaceListener = interfaceListener;
+        this.interfaceExecutor = Objects.requireNonNull(interfaceExecutor, "interfaceExecutor must not be null");
     }
 
     /**
@@ -54,7 +69,7 @@ public final class MidiInputManager implements AutoCloseable {
                 }
                 device.open();
                 transmitter = device.getTransmitter();
-                receiver = new NoteReceiver(listener);
+                receiver = new NoteReceiver(direct, interfaceListener, interfaceExecutor);
                 transmitter.setReceiver(receiver);
 
                 openDevices.add(device);
@@ -109,6 +124,11 @@ public final class MidiInputManager implements AutoCloseable {
         disconnect();
     }
 
+    /** Receiver used by {@link #connect()}, exposed so tests can feed it messages without hardware. */
+    static Receiver newReceiver(MidiNoteListener direct, MidiNoteListener interfaceListener, Executor interfaceExecutor) {
+        return new NoteReceiver(direct, interfaceListener, interfaceExecutor);
+    }
+
     private static void closeQuietly(NoteReceiver receiver) {
         if (receiver != null) {
             try {
@@ -144,13 +164,17 @@ public final class MidiInputManager implements AutoCloseable {
         private static final int MAX_EVENTS_PER_SEC = 500;
         private static final long RATE_WINDOW_NANOS = 1_000_000_000L;
 
-        private final MidiNoteListener listener;
+        private final MidiNoteListener direct;
+        private final MidiNoteListener interfaceListener;
+        private final Executor interfaceExecutor;
         private volatile boolean closed;
         private long windowStartNanos = System.nanoTime();
         private int eventsInWindow = 0;
 
-        private NoteReceiver(MidiNoteListener listener) {
-            this.listener = listener;
+        private NoteReceiver(MidiNoteListener direct, MidiNoteListener interfaceListener, Executor interfaceExecutor) {
+            this.direct = direct;
+            this.interfaceListener = interfaceListener;
+            this.interfaceExecutor = interfaceExecutor;
         }
 
         @Override
@@ -168,13 +192,30 @@ public final class MidiInputManager implements AutoCloseable {
                 if (!allowEvent()) {
                     return;
                 }
-                SwingUtilities.invokeLater(() -> listener.onNoteOn(note, velocity));
+                if (direct != null) {
+                    direct.onNoteOn(note, velocity);
+                }
+                notifyInterface(() -> interfaceListener.onNoteOn(note, velocity));
             } else if (command == ShortMessage.NOTE_OFF
                     || (command == ShortMessage.NOTE_ON && velocity == 0)) {
                 if (!allowEvent()) {
                     return;
                 }
-                SwingUtilities.invokeLater(() -> listener.onNoteOff(note));
+                if (direct != null) {
+                    direct.onNoteOff(note);
+                }
+                notifyInterface(() -> interfaceListener.onNoteOff(note));
+            }
+        }
+
+        private void notifyInterface(Runnable task) {
+            if (interfaceListener == null) {
+                return;
+            }
+            try {
+                interfaceExecutor.execute(task);
+            } catch (RejectedExecutionException ignored) {
+                // The screen is closing; the sound already went out.
             }
         }
 

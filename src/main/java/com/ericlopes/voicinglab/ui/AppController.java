@@ -172,52 +172,82 @@ public final class AppController implements AutoCloseable {
 
         scheduleRestoreSavedSoundFont();
 
-        this.midiManager = new MidiInputManager(new MidiNoteListener() {
-            @Override
-            public void onNoteOn(int midi, int velocity) {
-                dispatchNoteOn(midi, velocity);
-            }
+        // A device note sounds on the MIDI thread itself; the screen is told afterwards on the EDT.
+        this.midiManager = new MidiInputManager(
+                new MidiNoteListener() {
+                    @Override
+                    public void onNoteOn(int midi, int velocity) {
+                        soundNoteNow(midi);
+                    }
 
-            @Override
-            public void onNoteOff(int midi) {
-                dispatchNoteOff(midi);
-            }
-        });
+                    @Override
+                    public void onNoteOff(int midi) {
+                        // The built-in voices end by themselves.
+                    }
+                },
+                new MidiNoteListener() {
+                    @Override
+                    public void onNoteOn(int midi, int velocity) {
+                        notifyNoteOn(midi, velocity);
+                    }
+
+                    @Override
+                    public void onNoteOff(int midi) {
+                        notifyNoteOff(midi);
+                    }
+                },
+                AppController::runOnEdt);
     }
 
     /**
-     * Installs the shell handler that sounds, lights and forwards every external note, so MIDI
-     * input behaves the same in every mode. Without a handler the note still sounds.
+     * Installs the shell handler that lights and forwards every external note, so MIDI input
+     * behaves the same in every mode. The note has already sounded when the handler is called,
+     * and it sounds even when there is no handler.
      */
     public void setNoteInputHandler(MidiNoteListener handler) {
         this.noteInputHandler = handler;
     }
 
-    /** Entry point of notes coming from MIDI devices. */
+    /**
+     * Note from a MIDI device, in one call: it sounds first, on the calling thread, and the screen
+     * is told afterwards on the EDT. Real devices reach {@link MidiInputManager}, which does the
+     * same in two steps; this entry point serves tests and other callers that already hold a note.
+     */
     public void dispatchNoteOn(int midi, int velocity) {
         if (closed.get()) {
             return;
         }
-        runOnEdt(() -> {
-            MidiNoteListener handler = this.noteInputHandler;
-            if (handler != null) {
-                handler.onNoteOn(midi, velocity);
-            } else {
-                playNote(midi, 1.1);
-            }
-        });
+        soundNoteNow(midi);
+        runOnEdt(() -> notifyNoteOn(midi, velocity));
     }
 
     public void dispatchNoteOff(int midi) {
         if (closed.get()) {
             return;
         }
-        runOnEdt(() -> {
-            MidiNoteListener handler = this.noteInputHandler;
-            if (handler != null) {
-                handler.onNoteOff(midi);
-            }
-        });
+        runOnEdt(() -> notifyNoteOff(midi));
+    }
+
+    /** Sounds a live note without touching the interface; safe on any thread. */
+    private void soundNoteNow(int midi) {
+        if (closed.get()) {
+            return;
+        }
+        playNote(midi, 1.1);
+    }
+
+    private void notifyNoteOn(int midi, int velocity) {
+        MidiNoteListener handler = this.noteInputHandler;
+        if (!closed.get() && handler != null) {
+            handler.onNoteOn(midi, velocity);
+        }
+    }
+
+    private void notifyNoteOff(int midi) {
+        MidiNoteListener handler = this.noteInputHandler;
+        if (!closed.get() && handler != null) {
+            handler.onNoteOff(midi);
+        }
     }
 
     private void scheduleRestoreSavedSoundFont() {

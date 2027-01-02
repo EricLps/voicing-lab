@@ -189,7 +189,7 @@ public final class MainFrame extends JFrame {
         controller.setNoteInputHandler(new MidiNoteListener() {
             @Override
             public void onNoteOn(int midi, int velocity) {
-                noteOn(midi, velocity);
+                lightAndForwardNoteOn(midi, velocity);
             }
 
             @Override
@@ -464,12 +464,17 @@ public final class MainFrame extends JFrame {
     // --- Notes ---
 
     /**
-     * Single path of every played note, whatever its source (mouse, computer keyboard or MIDI): it
-     * lights the key, sounds, and only then reaches the active view.
+     * Single path of every note played on this screen (mouse or computer keyboard): it sounds
+     * first, then lights the key and reaches the active view. MIDI notes have already sounded.
      */
     private void noteOn(int midi, int velocity) {
-        pianoDock.setPressedKey(midi, true);
         controller.playNote(midi, 1.1);
+        lightAndForwardNoteOn(midi, velocity);
+    }
+
+    /** Same as {@link #noteOn} for a note that already sounded, as MIDI input does on its own thread. */
+    private void lightAndForwardNoteOn(int midi, int velocity) {
+        pianoDock.setPressedKey(midi, true);
         activeView().onMidiNoteOn(midi, velocity);
     }
 
