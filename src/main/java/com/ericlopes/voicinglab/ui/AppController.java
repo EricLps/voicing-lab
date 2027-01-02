@@ -177,7 +177,7 @@ public final class AppController implements AutoCloseable {
                 new MidiNoteListener() {
                     @Override
                     public void onNoteOn(int midi, int velocity) {
-                        soundNoteNow(midi);
+                        soundNoteNow(midi, velocity);
                     }
 
                     @Override
@@ -217,7 +217,7 @@ public final class AppController implements AutoCloseable {
         if (closed.get()) {
             return;
         }
-        soundNoteNow(midi);
+        soundNoteNow(midi, velocity);
         runOnEdt(() -> notifyNoteOn(midi, velocity));
     }
 
@@ -228,12 +228,12 @@ public final class AppController implements AutoCloseable {
         runOnEdt(() -> notifyNoteOff(midi));
     }
 
-    /** Sounds a live note without touching the interface; safe on any thread. */
-    private void soundNoteNow(int midi) {
+    /** Sounds a live note, as hard as the key was hit, without touching the interface; safe on any thread. */
+    private void soundNoteNow(int midi, int velocity) {
         if (closed.get()) {
             return;
         }
-        playNote(midi, 1.1);
+        playNote(midi, 1.1, velocity);
     }
 
     private void notifyNoteOn(int midi, int velocity) {
@@ -992,6 +992,23 @@ public final class AppController implements AutoCloseable {
             return;
         }
         audioEngine.playNote(midi, safeDur);
+    }
+
+    /**
+     * Plays a note as hard as a key was hit, with {@code midiVelocity} from 1 to 127. The built-in
+     * voices change in loudness and brightness; a loaded SoundFont picks its own sample layer.
+     */
+    public void playNote(int midi, double durationSec, int midiVelocity) {
+        if (closed.get() || midi < 0 || midi > 127) {
+            return;
+        }
+        int velocity = Math.max(1, Math.min(127, midiVelocity));
+        double safeDur = Math.max(0.05, Math.min(10.0, durationSec));
+        if (soundFontLoader.isLoaded()) {
+            scheduleSoundFontNote(midi, velocity, safeDur, 0L);
+            return;
+        }
+        audioEngine.playNote(midi, safeDur, StudioSynthEngine.gainForMidiVelocity(velocity));
     }
 
     public void playChord(VoicedChord chord) {
